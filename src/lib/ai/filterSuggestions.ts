@@ -7,7 +7,7 @@
 import { writeObject } from "@/lib/ai/writer";
 import { z } from "zod";
 
-// No system prompt: the lead's casts the model as a news editor writing
+// No system prompt: the lead's system prompt casts the model as a news editor writing
 // previews, which is the wrong role for naming topics to exclude.
 const suggestionSchema = z.object({
   suggestions: z
@@ -93,7 +93,7 @@ export const writeFilterSuggestions = async ({
   userId,
   articleId,
   title,
-  summary,
+  leadOrDescription,
   existingDisinterests,
   existingInterests,
 }: {
@@ -102,7 +102,7 @@ export const writeFilterSuggestions = async ({
   articleId: number;
   title: string;
   /** The article's lead, or its feed description when it has none. */
-  summary: string;
+  leadOrDescription: string;
   /** The feed's disinterest filters. */
   existingDisinterests: string[];
   /** The feed's interest filters. */
@@ -115,7 +115,7 @@ export const writeFilterSuggestions = async ({
     schema: suggestionSchema,
     prompt: buildFilterSuggestionPrompt(
       title,
-      summary,
+      leadOrDescription,
       existingDisinterests,
       existingInterests,
     ),

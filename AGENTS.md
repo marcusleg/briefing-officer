@@ -44,9 +44,9 @@ projects out of code, comments, commits and PRs.
 ## Checks
 
 In a fresh checkout or worktree, run `npm ci` and `npx prisma generate`, and
-copy `.env` from the main checkout. The app needs a configured AI provider:
-`src/lib/ai/services/leadService.ts` loads its model at import, so anything
-importing it fails without one, and tests mock it.
+copy `.env` from the main checkout. The app needs a configured AI provider to
+write anything; tests write with a mock language model through
+`substituteLanguageModel` in `src/lib/ai/writer.ts`.
 
 A Husky pre-commit hook runs `eslint --fix` and Prettier on staged files. Never
 bypass it or CI (`--no-verify`, `gh pr merge --admin`, disabling a job); fix the

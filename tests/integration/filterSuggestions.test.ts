@@ -33,7 +33,7 @@ const write = (
     userId,
     articleId: 7,
     title: "A Title",
-    summary: "A summary.",
+    leadOrDescription: "A summary.",
     existingDisinterests,
     existingInterests,
   });

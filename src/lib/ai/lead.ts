@@ -37,7 +37,7 @@ ${entries.map((entry) => `- ${entry}`).join("\n")}
  * Faroe Islands"). No fixed precedence between the lists satisfies both;
  * specificity satisfies both.
  *
- * Clause 4 is the only thing that produces "only…" behaviour. There is no mode
+ * Clause 4 is the only thing that produces "only…" behavior. There is no mode
  * flag anywhere — a non-empty interest list is the mode.
  */
 const relevanceDirective = (interests: string[], disinterests: string[]) => {
@@ -145,10 +145,10 @@ const leadSchema = z.object({
 // reasoning is written to justify.
 //
 // The boolean is named for exclusion, not for matching. Structured output is
-// steered by key names as much as by the prompt, and `matchesInterests` — what
-// this was called first — inverts against the common "everything except X"
-// profile: an article about none of the named topics is not a "match", so the
-// model sets false and the article is filtered. Naming the decision after the
+// steered by key names as much as by the prompt, and a name like
+// `matchesInterests` inverts against the common "everything except X" profile:
+// an article about none of the named topics is not a "match", so the model
+// sets false and the article is filtered. Naming the decision after the
 // action it triggers removes that trap.
 const filteringLeadSchema = leadSchema.extend({
   exclusionReason: z
