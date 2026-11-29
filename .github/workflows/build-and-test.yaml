@@ -6,7 +6,58 @@ permissions:
   contents: read
 
 jobs:
+  # Decides which jobs below are worth running, from every file the branch
+  # changes relative to main. Pushes to main and tags, and changes to this
+  # workflow, run everything. The other jobs run unless an output is exactly
+  # "false", so a failure here runs them rather than letting a skip pass their
+  # required checks.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.filter.outputs.node }}
+      helm: ${{ steps.filter.outputs.helm }}
+      helm-readme: ${{ steps.filter.outputs.helm-readme }}
+      actions: ${{ steps.filter.outputs.actions }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect Changed Areas
+        id: filter
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          set_all() {
+            for output in node helm helm-readme actions; do
+              echo "$output=$1" >> "$GITHUB_OUTPUT"
+            done
+          }
+          if [[ "$REF" == refs/heads/main || "$REF" == refs/tags/* ]]; then
+            set_all true
+            exit 0
+          fi
+          git diff --name-only --no-renames \
+            "$(git merge-base origin/main HEAD)" HEAD > changed-files.txt
+          cat changed-files.txt
+          if grep -qx '.github/workflows/build-and-test.yaml' changed-files.txt; then
+            set_all true
+            exit 0
+          fi
+          matches() { grep -qE "$@" changed-files.txt && echo true || echo false; }
+          {
+            # Docs, skills, Markdown and the Helm chart are checked elsewhere
+            # or not at all by the Node jobs.
+            echo "node=$(matches -v '^(docs/|\.claude/|helm-chart/)|\.md$')"
+            echo "helm=$(matches '^helm-chart/')"
+            echo "helm-readme=$(matches '^(helm-chart/|package(-lock)?\.json$)')"
+            echo "actions=$(matches '^\.github/workflows/')"
+          } >> "$GITHUB_OUTPUT"
+
   format-check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.node != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -22,6 +73,8 @@ jobs:
         run: npm run format:check
 
   lint:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.node != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -37,6 +90,8 @@ jobs:
         run: npm run lint
 
   typecheck:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.node != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -54,6 +109,8 @@ jobs:
         run: npm run typecheck
 
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.node != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -71,6 +128,8 @@ jobs:
         run: npm run test
 
   build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.node != 'false' }}
     runs-on: ubuntu-latest
 
     env:
@@ -140,6 +199,8 @@ jobs:
   # or a locked pin no longer verifies upstream. Rerun `gh actions-lock` after
   # changing any `uses:` to fix it.
   verify-actions-lock:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.actions != 'false' }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -155,6 +216,8 @@ jobs:
   # Fails when a value in helm-chart/values.yaml has no @param annotation or
   # helm-chart/README.md is stale. Run `npm run helm:readme` to fix it.
   helm-chart-readme:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.helm-readme != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -172,6 +235,8 @@ jobs:
         run: git diff --exit-code -- helm-chart/README.md
 
   render-helm-chart:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.helm != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
