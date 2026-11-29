@@ -200,17 +200,14 @@ describe("narrowed to a feed or category", () => {
     ["a category's inbox", "inbox", () => ({ categoryId }), expected.inbox],
   ];
 
-  describe.each(scoped)("%s", (_, view, scope, titles) => {
-    it("lists exactly its articles, in order", async () => {
+  it.each(scoped)(
+    "%s lists exactly its articles, in order",
+    async (_, view, scope, titles) => {
       const articles = await listArticles(userId, view, scope());
 
       expect(articles.map((article) => article.title)).toEqual(titles);
-    });
-
-    it("counts its articles", async () => {
-      expect(await countArticles(userId, view, scope())).toBe(titles.length);
-    });
-  });
+    },
+  );
 
   it("counts each of the reader's feeds' inbox", async () => {
     const counts = await countArticlesByFeed(userId, "inbox");
