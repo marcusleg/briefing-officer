@@ -13,7 +13,7 @@ const ReadLaterPage = async () => {
     return null;
   }
 
-  const articles = await listArticles(session.user.id, "readLater");
+  const { articles } = await listArticles(session.user.id, "readLater");
 
   return (
     <div className="flex flex-col gap-4">

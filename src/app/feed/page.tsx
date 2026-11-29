@@ -31,7 +31,7 @@ const MyFeeds = async () => {
     orderBy: { lastFetched: "desc" },
   });
 
-  const articles = await listArticles(session.user.id, "inbox");
+  const { articles } = await listArticles(session.user.id, "inbox");
   const unreadCount = articles.filter(
     (article) => article.status === "UNREAD",
   ).length;

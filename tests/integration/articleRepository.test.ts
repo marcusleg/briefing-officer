@@ -1,11 +1,13 @@
 import type { ArticleStatus } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
 import {
+  type ArticlePage,
   type ArticleScope,
   type ArticleView,
   countArticles,
   countArticlesByFeed,
   listArticles,
+  type PageRequest,
   searchArticles,
   setArticleArchived,
 } from "@/lib/repository/articleRepository";
@@ -133,7 +135,7 @@ describe.each(
   Object.entries(expected) as [Exclude<ArticleView, "all">, string[]][],
 )("the %s view", (view, titles) => {
   it("lists exactly its articles, in order", async () => {
-    const articles = await listArticles(userId, view);
+    const { articles } = await listArticles(userId, view);
 
     expect(articles.map((article) => article.title)).toEqual(titles);
   });
@@ -143,41 +145,148 @@ describe.each(
   });
 });
 
-describe.each([
-  ["filtered", "FILTERED"],
-  ["history", "DISMISSED"],
-] as const)("the %s view", (view, status) => {
-  it("lists the 50 most recent but counts them all", async () => {
-    const feed = await createFeed({ userId });
-    for (let n = 1; n <= 51; n++) {
-      await createArticle({
+interface PagedFixture {
+  /** Creates one of the view's articles, sorted by `at`. */
+  create: (feedId: number, at: Date) => Promise<{ id: number }>;
+  /** Takes an article out of the view. */
+  remove: (articleId: number) => Promise<unknown>;
+}
+
+const minute = (n: number) => new Date(Date.UTC(2027, 0, 1, 0, n));
+
+const pagedFixtures: Record<
+  Exclude<ArticleView, "inbox" | "readLater">,
+  PagedFixture
+> = {
+  archived: {
+    create: (feedId, at) =>
+      createArticle({ userId, feedId, archived: true, publicationDate: at }),
+    remove: (id) =>
+      prisma.article.update({ where: { id }, data: { archived: false } }),
+  },
+  filtered: {
+    create: (feedId, at) =>
+      createArticle({
         userId,
-        feedId: feed.id,
-        title: `extra ${n}`,
-        status,
-        statusChangedAt: new Date(Date.UTC(2027, 0, 1, 0, n)),
-      });
-    }
+        feedId,
+        status: "FILTERED",
+        statusChangedAt: at,
+      }),
+    remove: (id) =>
+      prisma.article.update({ where: { id }, data: { status: "UNREAD" } }),
+  },
+  history: {
+    create: (feedId, at) =>
+      createArticle({
+        userId,
+        feedId,
+        status: "DISMISSED",
+        statusChangedAt: at,
+      }),
+    remove: (id) =>
+      prisma.article.update({ where: { id }, data: { status: "UNREAD" } }),
+  },
+  all: {
+    create: (feedId, at) =>
+      createArticle({ userId, feedId, publicationDate: at }),
+    remove: (id) => prisma.article.delete({ where: { id } }),
+  },
+};
 
-    const articles = await listArticles(userId, view);
+describe.each(Object.entries(pagedFixtures) as [ArticleView, PagedFixture][])(
+  "paging the %s view",
+  (view, { create, remove }) => {
+    let scope: ArticleScope;
+    /** The feed's articles in the view's order: newest first, then by id. */
+    let ids: number[];
 
-    expect(articles).toHaveLength(50);
-    expect(articles[0].title).toBe("extra 51");
-    expect(articles.at(-1)?.title).toBe("extra 2");
-    expect(await countArticles(userId, view)).toBe(51 + expected[view].length);
-  });
+    const list = (page?: PageRequest) =>
+      listArticles(userId, view, { scope, page });
+    const idsOf = ({ articles }: ArticlePage) =>
+      articles.map((article) => article.id);
 
-  it("lists at most 50 of one feed's articles", async () => {
-    const feed = await createFeed({ userId });
-    for (let n = 1; n <= 51; n++) {
-      await createArticle({ userId, feedId: feed.id, status });
-    }
+    beforeEach(async () => {
+      const feed = await createFeed({ userId });
+      scope = { feedId: feed.id };
+      // 120 articles, three to a sort value, so ties straddle page boundaries.
+      const created: { id: number; at: number }[] = [];
+      for (let n = 0; n < 120; n++) {
+        const at = Math.floor(n / 3);
+        created.push({ id: (await create(feed.id, minute(at))).id, at });
+      }
+      ids = created
+        .sort((a, b) => b.at - a.at || b.id - a.id)
+        .map(({ id }) => id);
+    });
 
-    expect(await listArticles(userId, view, { feedId: feed.id })).toHaveLength(
-      50,
+    it("lists every article once, 50 to a page, counting them all", async () => {
+      const first = await list();
+      const second = await list(first.older);
+      const third = await list(second.older);
+
+      expect([idsOf(first), idsOf(second), idsOf(third)]).toEqual([
+        ids.slice(0, 50),
+        ids.slice(50, 100),
+        ids.slice(100),
+      ]);
+      expect([first.total, second.total, third.total]).toEqual([120, 120, 120]);
+      expect(first.newer).toBeUndefined();
+      expect(third.older).toBeUndefined();
+    });
+
+    it("lists the same page again for the same request", async () => {
+      const { older } = await list();
+
+      expect(idsOf(await list(older))).toEqual(idsOf(await list(older)));
+    });
+
+    it("returns to exactly the page before with Newer", async () => {
+      const first = await list();
+      const second = await list(first.older);
+      const third = await list(second.older);
+
+      expect(second.newer).toEqual({});
+      expect(idsOf(await list(second.newer))).toEqual(idsOf(first));
+      expect(idsOf(await list(third.newer))).toEqual(idsOf(second));
+    });
+
+    it("neither skips nor repeats an article when one leaves page one", async () => {
+      await remove((await list()).articles[10].id);
+
+      const first = await list();
+      const second = await list(first.older);
+
+      const remaining = ids.filter((_, index) => index !== 10);
+      expect([...idsOf(first), ...idsOf(second)]).toEqual(
+        remaining.slice(0, 100),
+      );
+    });
+
+    it("lists the first page for Newer when less than a page is newer", async () => {
+      const second = await list((await list()).older);
+      const third = await list(second.older);
+      for (const id of ids.slice(0, 60)) {
+        await remove(id);
+      }
+
+      expect(idsOf(await list(third.newer))).toEqual(ids.slice(60, 110));
+    });
+
+    it.each(["", "garbage", "12_", "_3", "1.5_3", "99999999999999999_1"])(
+      "lists the first page for the malformed cursor %j",
+      async (cursor) => {
+        const first = idsOf(await list());
+
+        expect(idsOf(await list({ older: cursor }))).toEqual(first);
+        expect(idsOf(await list({ newer: cursor }))).toEqual(first);
+      },
     );
-  });
-});
+
+    it("lists the first page for a cursor beyond the last article", async () => {
+      expect(idsOf(await list({ older: "0_0" }))).toEqual(ids.slice(0, 50));
+    });
+  },
+);
 
 describe("narrowed to a feed or category", () => {
   let otherFeedId: number;
@@ -221,7 +330,9 @@ describe("narrowed to a feed or category", () => {
   it.each(scoped)(
     "%s lists exactly its articles, in order",
     async (_, view, scope, titles) => {
-      const articles = await listArticles(userId, view, scope());
+      const { articles } = await listArticles(userId, view, {
+        scope: scope(),
+      });
 
       expect(articles.map((article) => article.title)).toEqual(titles);
     },
@@ -332,7 +443,9 @@ describe("searchArticles", () => {
 });
 
 it("includes the feed, lead and scrape the article card renders", async () => {
-  const [article] = await listArticles(userId, "inbox");
+  const {
+    articles: [article],
+  } = await listArticles(userId, "inbox");
 
   expect(article.feed.userId).toBe(userId);
   expect(article).toHaveProperty("lead", null);

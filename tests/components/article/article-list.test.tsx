@@ -106,6 +106,34 @@ describe("ArticleList", () => {
     expect(cardOf("Article 3")).not.toHaveClass("border-primary");
   });
 
+  it("shows articles arriving below the last one on screen at once", () => {
+    const { rerender } = render(
+      <ArticleList articles={[article(3), article(2)]} />,
+    );
+
+    rerender(<ArticleList articles={[article(2), article(1)]} />);
+
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(headings.map((h) => h.textContent)).toEqual([
+      "Article 2",
+      "Article 1",
+    ]);
+    expect(screen.queryByRole("button", { name: /new article/ })).toBeNull();
+  });
+
+  it("holds back an article arriving between ones on screen", () => {
+    const { rerender } = render(
+      <ArticleList articles={[article(3), article(1)]} />,
+    );
+
+    rerender(<ArticleList articles={[article(3), article(2), article(1)]} />);
+
+    expect(screen.queryByText("Article 2")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Show 1 new article" }),
+    ).toBeInTheDocument();
+  });
+
   it("updates an article already on screen in place", () => {
     const { rerender } = render(<ArticleList articles={[article(1)]} />);
 
