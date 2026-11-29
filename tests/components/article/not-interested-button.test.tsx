@@ -1,6 +1,9 @@
 import NotInterestedButton from "@/components/article/not-interested-button";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
-import { markArticleAsNotInteresting } from "@/lib/repository/articleRepository";
+import {
+  markArticleAsNotInteresting,
+  restoreArticleStatus,
+} from "@/lib/repository/articleRepository";
 import { addFeedFilter } from "@/lib/repository/feedRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/repository/articleRepository", () => ({
-  markArticleAsNotInteresting: vi.fn().mockResolvedValue(undefined),
+  markArticleAsNotInteresting: vi.fn().mockResolvedValue("UNREAD"),
   restoreArticleStatus: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -38,6 +41,16 @@ const openPopover = async () => {
 };
 
 describe("NotInterestedButton", () => {
+  it("undoes back to the status the server reports the article held", async () => {
+    vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+    vi.mocked(markArticleAsNotInteresting).mockResolvedValueOnce("DISMISSED");
+
+    await openPopover();
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    expect(restoreArticleStatus).toHaveBeenCalledWith(1, "DISMISSED");
+  });
+
   it("dismisses the article as soon as it is clicked", async () => {
     vi.mocked(suggestFilterKeywords).mockResolvedValue(["a", "b", "c"]);
 

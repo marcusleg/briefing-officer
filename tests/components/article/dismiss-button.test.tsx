@@ -1,5 +1,9 @@
 import DismissButton from "@/components/article/dismiss-button";
-import { restoreArticleStatus } from "@/lib/repository/articleRepository";
+import {
+  dismissArticle,
+  markArticleAsUnread,
+  restoreArticleStatus,
+} from "@/lib/repository/articleRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Action, toast } from "sonner";
@@ -7,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/repository/articleRepository", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
-  restoreArticleToInbox: vi.fn().mockResolvedValue(undefined),
+  markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
   restoreArticleStatus: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -74,9 +78,12 @@ describe("DismissButton", () => {
     expect(screen.queryByRole("button", { name: /restore/i })).not.toBeTruthy();
   });
 
-  it("undoes a restore back to the status the article actually held", async () => {
-    const filtered = { ...unreadArticle, status: "FILTERED" };
-    render(<DismissButton article={filtered} />);
+  it("undoes a restore back to the status the server reports the article held", async () => {
+    // The page may be stale: the server's answer is what the article held.
+    vi.mocked(markArticleAsUnread).mockResolvedValueOnce("FILTERED");
+    render(
+      <DismissButton article={{ ...unreadArticle, status: "DISMISSED" }} />,
+    );
 
     await userEvent.click(screen.getByRole("button", { name: /restore/i }));
 
@@ -84,5 +91,17 @@ describe("DismissButton", () => {
     await (options!.action as Action).onClick({} as never);
 
     expect(restoreArticleStatus).toHaveBeenCalledWith(1, "FILTERED");
+  });
+
+  it("undoes a dismissal back to the status the server reports the article held", async () => {
+    vi.mocked(dismissArticle).mockResolvedValueOnce("READ_LATER");
+    render(<DismissButton article={unreadArticle} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+
+    const [, options] = vi.mocked(toast).mock.calls[0];
+    await (options!.action as Action).onClick({} as never);
+
+    expect(restoreArticleStatus).toHaveBeenCalledWith(1, "READ_LATER");
   });
 });

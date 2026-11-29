@@ -60,9 +60,15 @@ Every arrow also writes `statusChangedAt = now()`.
 Dismiss and Restore are one button: it renders as _Dismiss_ for an inbox article
 and as _Restore_ otherwise.
 
-Undo does not apply an inverse — the caller captures the previous status and
-hands it back, so undoing a dismiss on a `READ_LATER` article returns it to
-`READ_LATER`, not `UNREAD`.
+Undo does not apply an inverse. Each action returns the status the article held
+before, as the server found it, and undo hands that back, so undoing a dismiss
+on a `READ_LATER` article returns it to `READ_LATER`, and undoing Read Later on
+a `DISMISSED` article returns it to `DISMISSED`. Undoing a restore of a
+`FILTERED` article puts it back with the reason it still holds.
+
+Every action except Not interested revalidates `/feed` as a layout, which
+covers every list a status change can affect: the feeds, the inbox, Read
+Later, Filtered, History and the navigation counts.
 
 ## Bulk and background writes
 
@@ -71,26 +77,27 @@ hands it back, so undoing a dismiss on a `READ_LATER` article returns it to
 - **Delete older than N days** — removes any article that is not `READ_LATER`
   and not `archived`, regardless of status.
 
-## Two rules the code depends on
+## The rule the code depends on
 
-1. Status is written only through `changeArticleStatus` in `src/lib/triage.ts`
-   (the chat) and `src/lib/articleStatus.ts` (everything else). Both always
-   write `status` and `statusChangedAt` together. Writing one without the other
-   breaks History, which reads `statusChangedAt` as the dismissal time. The
-   triage module also leaves articles already in the target status untouched,
-   so a second dismiss keeps the first dismissal time.
-2. There is exactly one deliberate exception: the AI filter verdict in
-   `leadService.ts`, which writes both fields itself inside the same update that
-   stores the lead. Don't add a second one without revisiting the design.
+Status is written only through the triage module, `src/lib/triage.ts`: the
+buttons, hotkeys and undo through the server actions in
+`src/lib/repository/articleRepository.ts`, the chat, the bulk dismissal and the
+AI filter verdict. The server actions only resolve the signed-in reader and
+forward to it. It always writes `status` and `statusChangedAt` together;
+writing one without the other breaks History, which reads `statusChangedAt` as
+the dismissal time. It leaves articles already in the target status untouched,
+so a second dismiss, from a button, a hotkey or the chat, keeps the first
+dismissal time.
 
 ## Gotchas
 
 - `filterReason` survives a restore. It is only ever written, never reset, and
   the UI simply stops showing it once the status is no longer `FILTERED`.
-- The AI filter is guarded on `status === "UNREAD"`. Leads are also backfilled
-  lazily from the client for already-rendered articles; without that guard a
-  late verdict could pull a `READ_LATER` article out of the queue or clobber a
-  dismissal time.
+- The AI filter is guarded on `status === "UNREAD"` in the same statement that
+  writes it. The reader may act while the model is still writing, and a retried
+  job can reach an article long triaged; without that guard a late verdict
+  could pull a `READ_LATER` article out of the queue or clobber a dismissal
+  time. The verdict is written just before the lead, in a separate statement.
 - `markArticleAsNotInteresting` deliberately does **not** revalidate. Its caller
   keeps a popover open over the article it just filtered and revalidates once
   that popover closes.

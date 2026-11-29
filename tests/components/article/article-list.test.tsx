@@ -10,8 +10,7 @@ vi.mock("@/lib/repository/articleRepository", () => ({
   archiveArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsNotInteresting: vi.fn().mockResolvedValue(undefined),
   restoreArticleStatus: vi.fn().mockResolvedValue(undefined),
-  restoreArticleToInbox: vi.fn().mockResolvedValue(undefined),
-  unmarkArticleAsReadLater: vi.fn().mockResolvedValue(undefined),
+  markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
   unarchiveArticle: vi.fn().mockResolvedValue(undefined),
 }));
 

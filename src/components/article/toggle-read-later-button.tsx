@@ -8,7 +8,8 @@ import {
 import { Article } from "@/generated/prisma/client";
 import {
   markArticleAsReadLater,
-  unmarkArticleAsReadLater,
+  markArticleAsUnread,
+  restoreArticleStatus,
 } from "@/lib/repository/articleRepository";
 import { BookmarkIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -23,25 +24,25 @@ const ToggleReadLaterButton = ({
   const isReadLater = article.status === "READ_LATER";
 
   const handleReadLaterClick = async () => {
-    await markArticleAsReadLater(article.id);
+    const previous = await markArticleAsReadLater(article.id);
 
     toast("Article Added To Read Later", {
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: async () => await unmarkArticleAsReadLater(article.id),
+        onClick: () => restoreArticleStatus(article.id, previous),
       },
     });
   };
 
   const handleRemoveFromReadLaterClick = async () => {
-    await unmarkArticleAsReadLater(article.id);
+    const previous = await markArticleAsUnread(article.id);
 
     toast("Article Removed From Read Later", {
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: async () => await markArticleAsReadLater(article.id),
+        onClick: () => restoreArticleStatus(article.id, previous),
       },
     });
   };

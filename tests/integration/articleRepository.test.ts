@@ -5,10 +5,9 @@ import {
   dismissArticlesOlderThanXDays,
   markArticleAsNotInteresting,
   markArticleAsReadLater,
+  markArticleAsUnread,
   restoreArticleStatus,
-  restoreArticleToInbox,
   unarchiveArticle,
-  unmarkArticleAsReadLater,
 } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +20,9 @@ vi.mock("@/lib/repository/userRepository", () => ({
 let userId: string;
 let feedId: number;
 
+const reload = (id: number) =>
+  prisma.article.findUniqueOrThrow({ where: { id } });
+
 beforeEach(async () => {
   const user = await createUser();
   userId = user.id;
@@ -30,83 +32,29 @@ beforeEach(async () => {
 });
 
 describe("articleRepository", () => {
-  it("dismisses an article", async () => {
+  // The rules behind these actions are tested in triage.test.ts; these check
+  // that the actions act for the signed-in reader and hand undo what it needs.
+  it("returns the status the article held, which undo puts back", async () => {
     const article = await createArticle({
       userId,
       feedId,
-      status: "READ_LATER",
+      status: "DISMISSED",
     });
 
-    await dismissArticle(article.id);
+    expect(await markArticleAsReadLater(article.id)).toBe("DISMISSED");
+    await restoreArticleStatus(article.id, "DISMISSED");
 
-    const updated = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
-    });
-    expect(updated.status).toBe("DISMISSED");
+    expect((await reload(article.id)).status).toBe("DISMISSED");
   });
-
-  it("marks an article as read later", async () => {
-    const article = await createArticle({ userId, feedId });
-
-    await markArticleAsReadLater(article.id);
-
-    const updated = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
-    });
-    expect(updated.status).toBe("READ_LATER");
-  });
-
-  it.each(["DISMISSED", "FILTERED"] as const)(
-    "returns a %s article to the inbox",
-    async (status) => {
-      const article = await createArticle({
-        userId,
-        feedId,
-        status,
-        filterReason: status === "FILTERED" ? "Off topic." : null,
-      });
-
-      await restoreArticleToInbox(article.id);
-
-      const updated = await prisma.article.findUniqueOrThrow({
-        where: { id: article.id },
-      });
-      expect(updated.status).toBe("UNREAD");
-      if (status === "FILTERED") {
-        expect(updated.filterReason).toBe("Off topic.");
-      }
-    },
-  );
 
   it("files a reader rejection as FILTERED with a reason", async () => {
     const article = await createArticle({ userId, feedId });
 
-    await markArticleAsNotInteresting(article.id);
+    expect(await markArticleAsNotInteresting(article.id)).toBe("UNREAD");
 
-    const updated = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
-    });
-
+    const updated = await reload(article.id);
     expect(updated.status).toBe("FILTERED");
     expect(updated.filterReason).toBe("You marked this as not interested.");
-  });
-
-  it("moves statusChangedAt forward on every status change", async () => {
-    const longAgo = new Date("2020-01-01T00:00:00.000Z");
-    const article = await createArticle({
-      userId,
-      feedId,
-      statusChangedAt: longAgo,
-    });
-
-    await dismissArticle(article.id);
-
-    const updated = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
-    });
-    expect(updated.statusChangedAt.getTime()).toBeGreaterThan(
-      longAgo.getTime(),
-    );
   });
 
   it("archives and unarchives an article", async () => {
@@ -188,8 +136,7 @@ describe("articleRepository ownership", () => {
     ["dismissArticle", dismissArticle],
     ["markArticleAsReadLater", markArticleAsReadLater],
     ["markArticleAsNotInteresting", markArticleAsNotInteresting],
-    ["restoreArticleToInbox", restoreArticleToInbox],
-    ["unmarkArticleAsReadLater", unmarkArticleAsReadLater],
+    ["markArticleAsUnread", markArticleAsUnread],
     ["archiveArticle", archiveArticle],
     ["unarchiveArticle", unarchiveArticle],
     [

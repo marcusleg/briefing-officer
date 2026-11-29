@@ -10,11 +10,11 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import { articleAuthor, isInInbox } from "@/lib/article";
+import { articleAuthor, FEED_FILTER_REASON, isInInbox } from "@/lib/article";
 import type { ListedArticle } from "@/lib/articleViews";
 import {
   dismissArticle,
-  restoreArticleToInbox,
+  markArticleAsUnread,
 } from "@/lib/repository/articleRepository";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,7 +72,7 @@ const ArticleCard = (props: ArticleCardProps) => {
       if (isInInbox(props.article.status)) {
         await dismissArticle(props.article.id);
       } else {
-        await restoreArticleToInbox(props.article.id);
+        await markArticleAsUnread(props.article.id);
       }
     }),
   );
@@ -141,8 +141,7 @@ const ArticleCard = (props: ArticleCardProps) => {
       <CardContent className="flex flex-col gap-3 px-4 md:px-6">
         {props.article.status === "FILTERED" && (
           <p className="text-muted-foreground border-l-2 pl-3 text-sm italic">
-            {props.article.filterReason ||
-              "Filtered against this feed's keywords."}
+            {props.article.filterReason || FEED_FILTER_REASON}
           </p>
         )}
         {description()}
