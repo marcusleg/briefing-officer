@@ -2,10 +2,11 @@ import type { ArticleStatus, Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
 
 /**
- * The only writers of `status` and `statusChangedAt`. Pairing the two writes
- * here is what lets History treat `statusChangedAt` as the dismissal time: for a
- * DISMISSED article it is, by construction, the moment it was dismissed. Anything
- * that writes one without the other breaks that.
+ * Together with `@/lib/triage`, the only writers of `status` and
+ * `statusChangedAt`. Pairing the two writes here is what lets History treat
+ * `statusChangedAt` as the dismissal time: for a DISMISSED article it is, by
+ * construction, the moment it was dismissed. Anything that writes one without
+ * the other breaks that.
  *
  * `filterReason` is optional and only ever set alongside `FILTERED`. It is
  * accepted here rather than written separately so a rejection cannot land as a

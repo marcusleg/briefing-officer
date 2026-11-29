@@ -120,10 +120,10 @@ export const generateAiLead = async (articleId: number) => {
   const language = normalizeLanguage(object.language);
 
   // Filtering happens in this same write rather than through
-  // `setArticleStatus`, the chokepoint that otherwise owns every status change.
-  // Routing it there would mean a second round trip or a row that briefly holds
-  // a lead with no verdict. It writes `statusChangedAt` alongside `status` just
-  // as the chokepoint does. Do not add a second exception without revisiting
+  // `@/lib/triage` or `@/lib/articleStatus`, which otherwise own every status
+  // change. Routing it there would mean a second round trip or a row that
+  // briefly holds a lead with no verdict. It writes `statusChangedAt` alongside
+  // `status` just as they do. Do not add a second exception without revisiting
   // the design.
 
   // This function is not only called at ingest, where the design intends

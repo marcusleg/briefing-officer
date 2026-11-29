@@ -73,10 +73,12 @@ hands it back, so undoing a dismiss on a `READ_LATER` article returns it to
 
 ## Two rules the code depends on
 
-1. `setArticleStatus` in `src/lib/repository/articleRepository.ts` is the
-   chokepoint: it always writes `status` and `statusChangedAt` together. Writing
-   one without the other breaks History, which reads `statusChangedAt` as the
-   dismissal time.
+1. Status is written only through `changeArticleStatus` in `src/lib/triage.ts`
+   (the chat) and `src/lib/articleStatus.ts` (everything else). Both always
+   write `status` and `statusChangedAt` together. Writing one without the other
+   breaks History, which reads `statusChangedAt` as the dismissal time. The
+   triage module also leaves articles already in the target status untouched,
+   so a second dismiss keeps the first dismissal time.
 2. There is exactly one deliberate exception: the AI filter verdict in
    `leadService.ts`, which writes both fields itself inside the same update that
    stores the lead. Don't add a second one without revisiting the design.
