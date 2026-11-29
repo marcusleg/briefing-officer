@@ -1,8 +1,8 @@
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import Typography from "@/components/ui/typography";
+import { listArticles } from "@/lib/articleViews";
 import { auth } from "@/lib/auth";
-import prisma from "@/lib/prismaClient";
 import { headers } from "next/headers";
 import FeedTitle from "../feed-title";
 
@@ -13,20 +13,7 @@ const ArchivedArticlesPage = async () => {
     return null;
   }
 
-  const articles = await prisma.article.findMany({
-    include: {
-      feed: true,
-      lead: true,
-      scrape: true,
-    },
-    where: {
-      archived: true,
-      userId: session.user.id,
-    },
-    orderBy: {
-      publicationDate: "desc",
-    },
-  });
+  const articles = await listArticles(session.user.id, "archived");
 
   return (
     <div className="flex flex-col gap-4">

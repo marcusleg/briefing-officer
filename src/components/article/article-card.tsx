@@ -10,8 +10,8 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import { Prisma } from "@/generated/prisma/client";
 import { articleAuthor, isInInbox } from "@/lib/article";
+import type { ListedArticle } from "@/lib/articleViews";
 import {
   dismissArticle,
   restoreArticleToInbox,
@@ -22,9 +22,7 @@ import { useEffect, useRef } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
 interface ArticleCardProps {
-  article: Prisma.ArticleGetPayload<{
-    include: { feed: true; lead: true; scrape: true };
-  }>;
+  article: ListedArticle;
   className?: string;
   onClick?: () => void;
   selected?: boolean;

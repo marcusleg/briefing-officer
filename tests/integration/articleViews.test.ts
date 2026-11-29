@@ -1,0 +1,148 @@
+import type { ArticleStatus } from "@/generated/prisma/client";
+import {
+  type ArticleView,
+  countArticles,
+  listArticles,
+} from "@/lib/articleViews";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createArticle, createFeed, createUser } from "../helpers/factories";
+
+const day = (n: number) => new Date(Date.UTC(2026, 8, n));
+
+interface Fixture {
+  title: string;
+  status: ArticleStatus;
+  published: number;
+  statusChanged?: number;
+  archived?: boolean;
+}
+
+/**
+ * Publication and status-change days differ in order, so each view's
+ * expected order shows which of the two it sorts by.
+ */
+const fixtures: Fixture[] = [
+  { title: "unread old", status: "UNREAD", published: 1 },
+  { title: "unread new", status: "UNREAD", published: 10 },
+  { title: "unread archived", status: "UNREAD", published: 5, archived: true },
+  { title: "later old", status: "READ_LATER", published: 2 },
+  { title: "later new", status: "READ_LATER", published: 20 },
+  {
+    title: "dismissed first",
+    status: "DISMISSED",
+    published: 15,
+    statusChanged: 21,
+  },
+  {
+    title: "dismissed last",
+    status: "DISMISSED",
+    published: 3,
+    statusChanged: 25,
+  },
+  {
+    title: "dismissed archived",
+    status: "DISMISSED",
+    published: 4,
+    statusChanged: 22,
+    archived: true,
+  },
+  {
+    title: "filtered first",
+    status: "FILTERED",
+    published: 12,
+    statusChanged: 23,
+  },
+  {
+    title: "filtered last",
+    status: "FILTERED",
+    published: 6,
+    statusChanged: 24,
+  },
+];
+
+const createFixtures = async (userId: string, prefix = "") => {
+  const feed = await createFeed({ userId });
+  for (const fixture of fixtures) {
+    await createArticle({
+      userId,
+      feedId: feed.id,
+      title: prefix + fixture.title,
+      status: fixture.status,
+      publicationDate: day(fixture.published),
+      statusChangedAt: day(fixture.statusChanged ?? fixture.published),
+      archived: fixture.archived ?? false,
+    });
+  }
+};
+
+/** Each view's articles, in order; every other fixture is left out. */
+const expected: Record<ArticleView, string[]> = {
+  inbox: [
+    "unread new",
+    "unread archived",
+    "unread old",
+    "later old",
+    "later new",
+  ],
+  readLater: ["later old", "later new"],
+  archived: ["unread archived", "dismissed archived"],
+  filtered: ["filtered last", "filtered first"],
+  history: ["dismissed last", "dismissed archived", "dismissed first"],
+};
+
+let userId: string;
+
+beforeEach(async () => {
+  userId = (await createUser()).id;
+  await createFixtures(userId);
+  // Another reader with an article in every view, none of which may show up.
+  await createFixtures((await createUser()).id, "someone else's ");
+});
+
+describe.each(Object.entries(expected) as [ArticleView, string[]][])(
+  "the %s view",
+  (view, titles) => {
+    it("lists exactly its articles, in order", async () => {
+      const articles = await listArticles(userId, view);
+
+      expect(articles.map((article) => article.title)).toEqual(titles);
+    });
+
+    it("counts its articles", async () => {
+      expect(await countArticles(userId, view)).toBe(titles.length);
+    });
+  },
+);
+
+describe.each([
+  ["filtered", "FILTERED"],
+  ["history", "DISMISSED"],
+] as const)("the %s view", (view, status) => {
+  it("lists the 50 most recent but counts them all", async () => {
+    const feed = await createFeed({ userId });
+    for (let n = 1; n <= 51; n++) {
+      await createArticle({
+        userId,
+        feedId: feed.id,
+        title: `extra ${n}`,
+        status,
+        statusChangedAt: new Date(Date.UTC(2027, 0, 1, 0, n)),
+      });
+    }
+
+    const articles = await listArticles(userId, view);
+
+    expect(articles).toHaveLength(50);
+    expect(articles[0].title).toBe("extra 51");
+    expect(articles.at(-1)?.title).toBe("extra 2");
+    expect(await countArticles(userId, view)).toBe(51 + expected[view].length);
+  });
+});
+
+it("includes the feed, lead and scrape the article card renders", async () => {
+  const [article] = await listArticles(userId, "inbox");
+
+  expect(article.feed.userId).toBe(userId);
+  expect(article).toHaveProperty("lead", null);
+  expect(article).toHaveProperty("scrape", null);
+});
