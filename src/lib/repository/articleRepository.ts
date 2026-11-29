@@ -62,8 +62,7 @@ const readLater: Segment = {
  * filter decisions: to the reader they are one pile of articles that did not
  * make the cut.
  *
- * All is every article whatever its status, newest first. It is uncapped, so
- * callers narrow it to one feed.
+ * All is every article whatever its status, newest first, and uncapped.
  */
 const views: Record<ArticleView, Segment[]> = {
   inbox: [unread, readLater],
@@ -97,7 +96,8 @@ const scopeWhere = (scope?: ArticleScope): Prisma.ArticleWhereInput =>
 
 /**
  * The reader's articles in a view, in the order the view shows them,
- * optionally narrowed to one feed or category.
+ * optionally narrowed to one feed or category. The `all` view is uncapped, so
+ * narrow it to one feed.
  */
 export const listArticles = async (
   userId: string,
@@ -118,20 +118,14 @@ export const listArticles = async (
   return segments.flat();
 };
 
-/**
- * How many of the reader's articles are in a view, optionally narrowed to one
- * feed or category, ignoring any list cap.
- */
+/** How many of the reader's articles are in a view, ignoring any list cap. */
 export const countArticles = async (
   userId: string,
   view: ArticleView,
-  scope?: ArticleScope,
 ): Promise<number> => {
   const counts = await Promise.all(
     views[view].map(({ where }) =>
-      prisma.article.count({
-        where: { ...where, ...scopeWhere(scope), userId },
-      }),
+      prisma.article.count({ where: { ...where, userId } }),
     ),
   );
 
