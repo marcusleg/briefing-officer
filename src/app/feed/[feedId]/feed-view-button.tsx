@@ -46,7 +46,7 @@ const FeedViewButton = () => {
             value="unread"
             onClick={() => router.push(`?show=unread`)}
           >
-            Unread only
+            Inbox
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem
             value="filtered"

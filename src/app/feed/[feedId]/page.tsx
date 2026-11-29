@@ -6,23 +6,34 @@ import NoFilteredArticles from "@/app/feed/[feedId]/no-filtered-articles";
 import NoUnreadArticles from "@/app/feed/[feedId]/no-unread-articles";
 import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
 import FeedTitle from "@/app/feed/feed-title";
+import ReadLaterHeading from "@/app/feed/read-later-heading";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
-import { listedArticleInclude } from "@/lib/repository/articleRepository";
+import {
+  type ArticleView,
+  listArticles,
+} from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
 interface FeedByIdProps {
   params: Promise<{ feedId: string }>;
-  searchParams: Promise<{ show: "all" | "unread" | "filtered" }>;
+  searchParams: Promise<{ show?: string }>;
 }
+
+/** The View menu's `?show=` values; anything else shows the feed's inbox. */
+const feedViews = new Map<string, ArticleView>([
+  ["all", "all"],
+  ["unread", "inbox"],
+  ["filtered", "filtered"],
+]);
 
 const FeedById = async (props: FeedByIdProps) => {
   const searchParams = await props.searchParams;
   const params = await props.params;
   const feedId = parseInt(params.feedId);
-  const showSearchParam = searchParams["show"] || "unread";
+  const view = feedViews.get(searchParams.show ?? "") ?? "inbox";
 
   const userId = await getUserId();
 
@@ -33,20 +44,7 @@ const FeedById = async (props: FeedByIdProps) => {
     notFound();
   }
 
-  const articles = await prisma.article.findMany({
-    include: listedArticleInclude,
-    where: {
-      feedId: feedId,
-      status:
-        showSearchParam === "all"
-          ? { in: ["UNREAD", "DISMISSED"] }
-          : showSearchParam === "filtered"
-            ? "FILTERED"
-            : "UNREAD",
-      userId,
-    },
-    orderBy: { publicationDate: "desc" },
-  });
+  const articles = await listArticles(userId, view, { feedId });
 
   return (
     <div className="flex flex-col gap-4">
@@ -68,7 +66,7 @@ const FeedById = async (props: FeedByIdProps) => {
           <FeedViewButton />
           <RefreshFeedButton feedId={feedId} />
           <DismissOlderButton
-            disabled={showSearchParam === "filtered" || articles.length === 0}
+            disabled={view === "filtered" || articles.length === 0}
             feedId={feedId}
           />
           <EditFeedButton feed={feed} />
@@ -78,8 +76,14 @@ const FeedById = async (props: FeedByIdProps) => {
 
       <div className="flex flex-col gap-4">
         {articles.length > 0 ? (
-          <ArticleList key={showSearchParam} articles={articles} />
-        ) : showSearchParam === "filtered" ? (
+          <ArticleList
+            key={view}
+            articles={articles}
+            readLaterHeading={
+              view === "inbox" && <ReadLaterHeading articles={articles} />
+            }
+          />
+        ) : view === "filtered" ? (
           <NoFilteredArticles feed={feed} />
         ) : (
           <NoUnreadArticles feed={feed} />
