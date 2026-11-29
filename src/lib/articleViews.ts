@@ -32,6 +32,9 @@ interface Segment {
   take?: number;
 }
 
+/** How many articles Filtered and History list, most recent first. */
+const RECENT_LIMIT = 50;
+
 const unread: Segment = {
   where: { status: "UNREAD" },
   orderBy: { publicationDate: "desc" },
@@ -65,14 +68,14 @@ const views: Record<ArticleView, Segment[]> = {
     {
       where: { status: "FILTERED" },
       orderBy: { statusChangedAt: "desc" },
-      take: 50,
+      take: RECENT_LIMIT,
     },
   ],
   history: [
     {
       where: { status: "DISMISSED" },
       orderBy: { statusChangedAt: "desc" },
-      take: 50,
+      take: RECENT_LIMIT,
     },
   ],
 };

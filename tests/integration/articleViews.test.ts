@@ -13,20 +13,31 @@ interface Fixture {
   title: string;
   status: ArticleStatus;
   published: number;
-  statusChanged?: number;
+  statusChanged: number;
   archived?: boolean;
 }
 
 /**
- * Publication and status-change days differ in order, so each view's
- * expected order shows which of the two it sorts by.
+ * Within each view, publication and status-change days run in opposite
+ * orders, so the expected order shows which of the two the view sorts by.
  */
 const fixtures: Fixture[] = [
-  { title: "unread old", status: "UNREAD", published: 1 },
-  { title: "unread new", status: "UNREAD", published: 10 },
-  { title: "unread archived", status: "UNREAD", published: 5, archived: true },
-  { title: "later old", status: "READ_LATER", published: 2 },
-  { title: "later new", status: "READ_LATER", published: 20 },
+  { title: "unread old", status: "UNREAD", published: 1, statusChanged: 18 },
+  { title: "unread new", status: "UNREAD", published: 10, statusChanged: 11 },
+  {
+    title: "unread archived",
+    status: "UNREAD",
+    published: 5,
+    statusChanged: 14,
+    archived: true,
+  },
+  { title: "later old", status: "READ_LATER", published: 2, statusChanged: 17 },
+  {
+    title: "later new",
+    status: "READ_LATER",
+    published: 20,
+    statusChanged: 16,
+  },
   {
     title: "dismissed first",
     status: "DISMISSED",
@@ -69,7 +80,7 @@ const createFixtures = async (userId: string, prefix = "") => {
       title: prefix + fixture.title,
       status: fixture.status,
       publicationDate: day(fixture.published),
-      statusChangedAt: day(fixture.statusChanged ?? fixture.published),
+      statusChangedAt: day(fixture.statusChanged),
       archived: fixture.archived ?? false,
     });
   }
