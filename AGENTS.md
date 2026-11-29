@@ -32,6 +32,12 @@ in the app in exactly one of two ways:
 
 When in doubt, ask the user whether they want a demo, screenshots or neither.
 
+A **dispatched issue** is the exception: a `ready-for-agent` issue you were
+started on unattended, with a review agent judging your pull request. Merge it
+once the review agent's verdict is `APPROVE` and CI is green, without waiting
+for the user, and show a visible change as before and after screenshots in the
+PR description instead of a demo.
+
 This repository is public: keep personal details, private links and unrelated
 projects out of code, comments, commits and PRs.
 
