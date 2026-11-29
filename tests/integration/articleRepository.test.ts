@@ -6,8 +6,8 @@ import {
   markArticleAsNotInteresting,
   markArticleAsReadLater,
   markArticleAsUnread,
-  restoreArticleStatus,
   unarchiveArticle,
+  undoArticleStatusChange,
 } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -42,7 +42,7 @@ describe("articleRepository", () => {
     });
 
     expect(await markArticleAsReadLater(article.id)).toBe("DISMISSED");
-    await restoreArticleStatus(article.id, "DISMISSED");
+    await undoArticleStatusChange(article.id, "DISMISSED");
 
     expect((await reload(article.id)).status).toBe("DISMISSED");
   });
@@ -140,8 +140,8 @@ describe("articleRepository ownership", () => {
     ["archiveArticle", archiveArticle],
     ["unarchiveArticle", unarchiveArticle],
     [
-      "restoreArticleStatus",
-      (id: number) => restoreArticleStatus(id, "DISMISSED"),
+      "undoArticleStatusChange",
+      (id: number) => undoArticleStatusChange(id, "DISMISSED"),
     ],
   ])("%s refuses an article that belongs to someone else", async (_, act) => {
     const other = await createUser();

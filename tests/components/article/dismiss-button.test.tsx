@@ -2,7 +2,7 @@ import DismissButton from "@/components/article/dismiss-button";
 import {
   dismissArticle,
   markArticleAsUnread,
-  restoreArticleStatus,
+  undoArticleStatusChange,
 } from "@/lib/repository/articleRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/repository/articleRepository", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
-  restoreArticleStatus: vi.fn().mockResolvedValue(undefined),
+  undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("sonner", () => ({
@@ -90,7 +90,7 @@ describe("DismissButton", () => {
     const [, options] = vi.mocked(toast).mock.calls[0];
     await (options!.action as Action).onClick({} as never);
 
-    expect(restoreArticleStatus).toHaveBeenCalledWith(1, "FILTERED");
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "FILTERED");
   });
 
   it("undoes a dismissal back to the status the server reports the article held", async () => {
@@ -102,6 +102,6 @@ describe("DismissButton", () => {
     const [, options] = vi.mocked(toast).mock.calls[0];
     await (options!.action as Action).onClick({} as never);
 
-    expect(restoreArticleStatus).toHaveBeenCalledWith(1, "READ_LATER");
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "READ_LATER");
   });
 });

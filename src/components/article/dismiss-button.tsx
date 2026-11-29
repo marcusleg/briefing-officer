@@ -5,7 +5,7 @@ import { isInInbox } from "@/lib/article";
 import {
   dismissArticle,
   markArticleAsUnread,
-  restoreArticleStatus,
+  undoArticleStatusChange,
 } from "@/lib/repository/articleRepository";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
@@ -33,7 +33,7 @@ const DismissButton = ({
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: () => restoreArticleStatus(article.id, previous),
+        onClick: () => undoArticleStatusChange(article.id, previous),
       },
     });
   };
@@ -47,7 +47,7 @@ const DismissButton = ({
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: () => restoreArticleStatus(article.id, previous),
+        onClick: () => undoArticleStatusChange(article.id, previous),
       },
     });
   };

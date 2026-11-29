@@ -7,7 +7,7 @@ import { getUserId } from "@/lib/repository/userRepository";
 import {
   changeOneArticleStatus,
   dismissUnreadPublishedBefore,
-  revertArticleStatus,
+  undoStatusChange,
   type StatusChange,
 } from "@/lib/triage";
 import { revalidatePath } from "next/cache";
@@ -18,7 +18,7 @@ import { revalidatePath } from "next/cache";
  * the signed-in reader and hand the change to `@/lib/triage`, which owns every
  * rule about it; an article that is not the reader's fails just like a missing
  * one. Each returns the status the article held before, which is what its
- * undo hands to `restoreArticleStatus`.
+ * undo hands to `undoArticleStatusChange`.
  */
 const changeStatus = async (articleId: number, change: StatusChange) =>
   changeOneArticleStatus(await getUserId(), articleId, change);
@@ -60,7 +60,7 @@ export const markArticleAsUnread = async (articleId: number) => {
 };
 
 // Deliberately does not revalidate. Its only caller (NotInterestedButton)
-// keeps a popover open over the article this just dismissed, so that the
+// keeps a popover open over the article this just filtered, so that the
 // reader can teach the feed's filter; revalidating here would refresh the
 // inbox list out from under it — the article drops out of the UNREAD query,
 // its ArticleCard unmounts, and the popover vanishes before the reader can
@@ -72,11 +72,11 @@ export const markArticleAsNotInteresting = async (articleId: number) =>
   });
 
 /** Undo: takes the status one of the actions above returned. */
-export const restoreArticleStatus = async (
+export const undoArticleStatusChange = async (
   articleId: number,
   previousStatus: ArticleStatus,
 ) => {
-  await revertArticleStatus(await getUserId(), articleId, previousStatus);
+  await undoStatusChange(await getUserId(), articleId, previousStatus);
   revalidateArticleLists();
 };
 

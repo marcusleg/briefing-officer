@@ -2,7 +2,7 @@ import ToggleReadLaterButton from "@/components/article/toggle-read-later-button
 import {
   markArticleAsReadLater,
   markArticleAsUnread,
-  restoreArticleStatus,
+  undoArticleStatusChange,
 } from "@/lib/repository/articleRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/repository/articleRepository", () => ({
   markArticleAsReadLater: vi.fn(),
   markArticleAsUnread: vi.fn(),
-  restoreArticleStatus: vi.fn().mockResolvedValue(undefined),
+  undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("sonner", () => ({
@@ -39,7 +39,7 @@ describe("ToggleReadLaterButton", () => {
     await clickUndo();
 
     expect(markArticleAsReadLater).toHaveBeenCalledWith(1);
-    expect(restoreArticleStatus).toHaveBeenCalledWith(1, "DISMISSED");
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "DISMISSED");
   });
 
   it("undoes taking an article out of Read Later back to Read Later", async () => {
@@ -52,6 +52,6 @@ describe("ToggleReadLaterButton", () => {
     await clickUndo();
 
     expect(markArticleAsUnread).toHaveBeenCalledWith(1);
-    expect(restoreArticleStatus).toHaveBeenCalledWith(1, "READ_LATER");
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "READ_LATER");
   });
 });
