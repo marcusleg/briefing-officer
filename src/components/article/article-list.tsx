@@ -3,14 +3,11 @@
 import ArticleCard from "@/components/article/article-card";
 import { useLiveUpdates } from "@/components/live-updates";
 import { Button } from "@/components/ui/button";
-import { ArticleStatus, Prisma } from "@/generated/prisma/client";
+import type { ArticleStatus } from "@/generated/prisma/client";
+import type { ListedArticle } from "@/lib/articleViews";
 import { ArrowUpIcon } from "lucide-react";
 import { Fragment, ReactNode, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-
-type ListedArticle = Prisma.ArticleGetPayload<{
-  include: { feed: true; lead: true; scrape: true };
-}>;
 
 interface ArticleListProps {
   articles: ListedArticle[];

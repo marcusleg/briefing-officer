@@ -6,6 +6,7 @@ import FeedTitle from "@/app/feed/feed-title";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
+import { listedArticleInclude } from "@/lib/articleViews";
 import prisma from "@/lib/prismaClient";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
@@ -34,11 +35,7 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
   }
 
   const articles = await prisma.article.findMany({
-    include: {
-      feed: true,
-      lead: true,
-      scrape: true,
-    },
+    include: listedArticleInclude,
     where: {
       status: "UNREAD",
       userId,

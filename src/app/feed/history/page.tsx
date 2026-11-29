@@ -1,7 +1,7 @@
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
+import { listArticles } from "@/lib/articleViews";
 import { auth } from "@/lib/auth";
-import prisma from "@/lib/prismaClient";
 import { headers } from "next/headers";
 import FeedTitle from "../feed-title";
 
@@ -12,21 +12,7 @@ const HistoryPage = async () => {
     return null;
   }
 
-  const articles = await prisma.article.findMany({
-    include: {
-      feed: true,
-      lead: true,
-      scrape: true,
-    },
-    where: {
-      status: "DISMISSED",
-      userId: session.user.id,
-    },
-    orderBy: {
-      statusChangedAt: "desc",
-    },
-    take: 50,
-  });
+  const articles = await listArticles(session.user.id, "history");
 
   return (
     <div className="flex flex-col gap-4">

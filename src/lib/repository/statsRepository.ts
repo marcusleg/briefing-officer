@@ -1,6 +1,7 @@
 "use server";
 
 import { ArticleStatus } from "@/generated/prisma/client";
+import { countArticles } from "@/lib/articleViews";
 import prisma from "@/lib/prismaClient";
 import {
   ArticlesPerFeedData,
@@ -9,15 +10,8 @@ import {
 } from "@/lib/repository/statsTransforms";
 import { getUserId } from "@/lib/repository/userRepository";
 
-export const getNumberOfReadLaterArticles = async () => {
-  const userId = await getUserId();
-  return prisma.article.count({
-    where: {
-      status: "READ_LATER",
-      userId,
-    },
-  });
-};
+export const getNumberOfReadLaterArticles = async () =>
+  countArticles(await getUserId(), "readLater");
 
 export const getNumberOfUnreadArticles = async () => {
   const userId = await getUserId();

@@ -2,8 +2,8 @@ import FeedTitle from "@/app/feed/feed-title";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import Typography from "@/components/ui/typography";
+import { listArticles } from "@/lib/articleViews";
 import { auth } from "@/lib/auth";
-import prisma from "@/lib/prismaClient";
 import { headers } from "next/headers";
 
 const ReadLaterPage = async () => {
@@ -13,20 +13,7 @@ const ReadLaterPage = async () => {
     return null;
   }
 
-  const articles = await prisma.article.findMany({
-    include: {
-      feed: true,
-      lead: true,
-      scrape: true,
-    },
-    where: {
-      status: "READ_LATER",
-      userId: session.user.id,
-    },
-    orderBy: {
-      publicationDate: "asc",
-    },
-  });
+  const articles = await listArticles(session.user.id, "readLater");
 
   return (
     <div className="flex flex-col gap-4">

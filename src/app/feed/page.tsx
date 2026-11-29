@@ -5,8 +5,8 @@ import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
+import { listArticles } from "@/lib/articleViews";
 import { auth } from "@/lib/auth";
-import { getInboxArticles } from "@/lib/inbox";
 import prisma from "@/lib/prismaClient";
 import { headers } from "next/headers";
 
@@ -30,7 +30,7 @@ const MyFeeds = async () => {
     orderBy: { lastFetched: "desc" },
   });
 
-  const articles = await getInboxArticles(session.user.id);
+  const articles = await listArticles(session.user.id, "inbox");
   const unreadCount = articles.filter(
     (article) => article.status === "UNREAD",
   ).length;

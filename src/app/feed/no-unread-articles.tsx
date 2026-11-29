@@ -6,15 +6,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import prisma from "@/lib/prismaClient";
+import { countArticles } from "@/lib/articleViews";
 import { getUserId } from "@/lib/repository/userRepository";
 import { CheckCircle } from "lucide-react";
 
 const NoUnreadArticles = async () => {
   const userId = await getUserId();
-  const readLaterCount = await prisma.article.count({
-    where: { userId, status: "READ_LATER" },
-  });
+  const readLaterCount = await countArticles(userId, "readLater");
 
   return (
     <Empty>

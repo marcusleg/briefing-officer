@@ -3,6 +3,7 @@
 import FeedTitle from "@/app/feed/feed-title";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
+import { listedArticleInclude } from "@/lib/articleViews";
 import prisma from "@/lib/prismaClient";
 import { getUserId } from "@/lib/repository/userRepository";
 
@@ -30,11 +31,7 @@ const ArticleSearchResultsPage = async ({
   const articleCount = await prisma.article.count({ where });
 
   const articles = await prisma.article.findMany({
-    include: {
-      feed: true,
-      lead: true,
-      scrape: true,
-    },
+    include: listedArticleInclude,
     where,
     take: 20,
     orderBy: {
