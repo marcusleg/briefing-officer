@@ -14,7 +14,7 @@ export const generateAiLead = async (articleId: number) => {
     where: { id: articleId },
   });
 
-  const filtersOfKind = (kind: FeedFilterKind) =>
+  const keywordsOfKind = (kind: FeedFilterKind) =>
     article.feed.filters
       .filter((filter) => filter.kind === kind)
       .map((filter) => filter.text);
@@ -24,8 +24,8 @@ export const generateAiLead = async (articleId: number) => {
     articleId,
     title: article.title,
     text: article.scrape?.textContent ?? "",
-    interests: filtersOfKind("INTEREST"),
-    disinterests: filtersOfKind("DISINTEREST"),
+    interests: keywordsOfKind("INTEREST"),
+    disinterests: keywordsOfKind("DISINTEREST"),
   });
 
   // A verdict only lands on an article still UNREAD: the reader may have saved,

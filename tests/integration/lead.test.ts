@@ -210,10 +210,10 @@ describe("how the answer is read", () => {
     expect(exclusionReason).toBe("This is a funding round announcement.");
   });
 
-  // Against an "everything except X" profile, an article about none of the
-  // named topics was once filtered: the model's reasoning was right, but the
-  // schema asked whether the article matched. Nothing here can stop a model
-  // returning the wrong boolean, so this pins what can: `false` means keep.
+  // Under an "everything except X" profile, an article about none of the named
+  // topics must stay, however the model words its reasoning. Nothing here can
+  // stop a model returning the wrong boolean, so this pins what can: `false`
+  // means keep.
   it("keeps an article the model did not exclude, whatever its reasoning says", async () => {
     const { exclusionReason } = await write(
       answering({
