@@ -41,7 +41,7 @@ interface PagedView {
 }
 
 /** How many articles one page of a paged view lists. */
-export const PAGE_SIZE = 50;
+const PAGE_SIZE = 50;
 
 /** How many results a search lists. */
 const SEARCH_LIMIT = 50;
@@ -239,50 +239,56 @@ const listPage = async (
 
   const firstPage = async () => {
     const articles = await beyond("older", undefined, PAGE_SIZE + 1);
-    return pageOf(articles.slice(0, PAGE_SIZE), articles.length > PAGE_SIZE);
+    return withLinks(articles.slice(0, PAGE_SIZE), articles.length > PAGE_SIZE);
   };
 
-  /**
-   * Links to the pages around `articles`. A newer page that would reach the
-   * top of the view links to the first page instead, so paging back always
-   * ends on the first page as it stands.
-   */
-  const pageOf = async (articles: ListedArticle[], hasOlder: boolean) => {
+  /** The link to the page of articles newer than `first`, if any; queries. */
+  const newerLink = async (
+    first: ListedArticle,
+  ): Promise<PageRequest | undefined> => {
+    const newerCount = (await beyond("newer", cursorOf(first), PAGE_SIZE + 1))
+      .length;
+    if (newerCount === 0) {
+      return undefined;
+    }
+    // A newer page that would reach the top of the view is the first page,
+    // so paging back always ends on the first page as it stands.
+    if (newerCount <= PAGE_SIZE) {
+      return {};
+    }
+    return { newer: formatCursor(cursorOf(first)) };
+  };
+
+  /** `articles` with the links to the pages around them; queries. */
+  const withLinks = async (articles: ListedArticle[], hasOlder: boolean) => {
     const first = articles.at(0);
     const last = articles.at(-1);
     if (!first || !last) {
       return { articles };
     }
-    const newerCount = (await beyond("newer", cursorOf(first), PAGE_SIZE + 1))
-      .length;
     return {
       articles,
       older: hasOlder ? { older: formatCursor(cursorOf(last)) } : undefined,
-      newer:
-        newerCount === 0
-          ? undefined
-          : newerCount <= PAGE_SIZE
-            ? {}
-            : { newer: formatCursor(cursorOf(first)) },
+      newer: await newerLink(first),
     };
   };
 
-  const newer = parseCursor(page.newer);
-  if (newer) {
-    const articles = await beyond("newer", newer, PAGE_SIZE + 1);
+  const newerCursor = parseCursor(page.newer);
+  if (newerCursor) {
+    const articles = await beyond("newer", newerCursor, PAGE_SIZE + 1);
     if (articles.length <= PAGE_SIZE) {
       return firstPage();
     }
-    return pageOf(articles.slice(0, PAGE_SIZE).reverse(), true);
+    return withLinks(articles.slice(0, PAGE_SIZE).reverse(), true);
   }
 
-  const older = parseCursor(page.older);
-  if (older) {
-    const articles = await beyond("older", older, PAGE_SIZE + 1);
+  const olderCursor = parseCursor(page.older);
+  if (olderCursor) {
+    const articles = await beyond("older", olderCursor, PAGE_SIZE + 1);
     if (articles.length === 0) {
       return firstPage();
     }
-    return pageOf(articles.slice(0, PAGE_SIZE), articles.length > PAGE_SIZE);
+    return withLinks(articles.slice(0, PAGE_SIZE), articles.length > PAGE_SIZE);
   }
 
   return firstPage();

@@ -288,6 +288,28 @@ describe.each(Object.entries(pagedFixtures) as [ArticleView, PagedFixture][])(
   },
 );
 
+it("pages the History view across all the reader's feeds", async () => {
+  const feed = await createFeed({ userId });
+  for (let n = 0; n < 60; n++) {
+    await createArticle({
+      userId,
+      feedId: feed.id,
+      status: "DISMISSED",
+      statusChangedAt: new Date(Date.UTC(2027, 0, 1, 0, n)),
+    });
+  }
+
+  const first = await listArticles(userId, "history");
+  const second = await listArticles(userId, "history", { page: first.older });
+
+  expect(first.articles).toHaveLength(50);
+  expect(second.articles.map((article) => article.title).slice(-3)).toEqual(
+    expected.history,
+  );
+  expect(second.total).toBe(60 + expected.history.length);
+  expect(second.older).toBeUndefined();
+});
+
 describe("narrowed to a feed or category", () => {
   let otherFeedId: number;
 
