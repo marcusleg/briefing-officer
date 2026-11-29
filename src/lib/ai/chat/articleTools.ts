@@ -1,5 +1,9 @@
 import type { ArticleStatus, Prisma } from "@/generated/prisma/client";
 import { articlePath } from "@/lib/ai/chat/articlePath";
+import type {
+  ArticleReference,
+  ChatStatusTarget,
+} from "@/lib/ai/chat/toolRegistry";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
 import { searchDocuments, type SearchSort } from "@/lib/search/searchIndex";
@@ -17,16 +21,13 @@ export const ARTICLE_TEXT_LIMIT = 60_000;
 // Status and archived filters run after the index lookup, so ask for plenty.
 const CANDIDATES = 200;
 
-export interface ChatArticle {
-  id: number;
-  title: string;
+export interface ChatArticle extends ArticleReference {
   feed: string;
   /** `YYYY-MM-DD` */
   published: string;
   status: ArticleStatus;
   archived: boolean;
   lead: string | null;
-  path: string;
 }
 
 export interface SearchArticlesInput {
@@ -138,11 +139,8 @@ export const getArticleForUser = async (
 };
 
 /** The article a chat was opened on, as its instructions carry it. */
-export interface OpenedArticle {
-  id: number;
-  title: string;
+export interface OpenedArticle extends ArticleReference {
   feed: string;
-  path: string;
   language: string | null;
   text: string;
   /** Whether `text` stops short of the whole article text. */
@@ -177,17 +175,6 @@ export const getOpenedArticleForUser = async (
     truncated: articleText.length > ARTICLE_TEXT_LIMIT,
   };
 };
-
-/** The statuses the chat may set. Archiving and Not Interested stay manual. */
-export const CHAT_STATUS_TARGETS = [
-  "DISMISSED",
-  "UNREAD",
-  "READ_LATER",
-] as const;
-export type ChatStatusTarget = (typeof CHAT_STATUS_TARGETS)[number];
-
-/** Keeps one confirmation card readable. */
-export const MAX_STATUS_CHANGE_IDS = 50;
 
 export interface SetArticleStatusInput {
   ids: number[];

@@ -1,3 +1,4 @@
+import { articleIdFromPath } from "@/lib/ai/chat/articlePath";
 import {
   ARTICLE_TEXT_LIMIT,
   changeArticleStatusForUser,
@@ -6,6 +7,7 @@ import {
   searchArticlesForUser,
   type SearchArticlesInput,
 } from "@/lib/ai/chat/articleTools";
+import { compactToolOutput } from "@/lib/ai/chat/compactHistory";
 import prisma from "@/lib/prismaClient";
 import { indexArticle } from "@/lib/search/articleIndexing";
 import * as searchIndex from "@/lib/search/searchIndex";
@@ -181,6 +183,30 @@ describe("searchArticlesForUser", () => {
     expect(
       await searchArticlesForUser(userId, input({ terms: ["Zeppelin"] })),
     ).toEqual({ results: [] });
+  });
+});
+
+describe("compacting the tools' outputs", () => {
+  it("keeps a reference to each article that the answers can cite", async () => {
+    const article = await indexed({
+      userId,
+      feedId,
+      title: "Alphabet beats estimates",
+    });
+    const reference = {
+      id: article.id,
+      title: "Alphabet beats estimates",
+      path: `/feed/${feedId}/article/${article.id}/text-summary`,
+    };
+
+    const search = await searchArticlesForUser(userId, input());
+    const opened = await getArticleForUser(userId, article.id);
+
+    expect(compactToolOutput("searchArticles", search)).toEqual({
+      results: [reference],
+    });
+    expect(compactToolOutput("getArticle", opened)).toEqual(reference);
+    expect(articleIdFromPath(reference.path)).toBe(article.id);
   });
 });
 

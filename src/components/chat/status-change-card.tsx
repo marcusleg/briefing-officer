@@ -3,7 +3,7 @@
 import { loadArticlesForStatusChange } from "@/app/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import type { ChatStatusTarget } from "@/lib/ai/chat/articleTools";
+import { articleCount, statusChangeWording } from "@/lib/ai/chat/toolRegistry";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import type { StatusChangeArticles } from "@/lib/repository/chatRepository";
 import { useEffect, useState } from "react";
@@ -16,38 +16,6 @@ export type StatusChangePart = Extract<
 export type ApprovalResponse = { id: string; approved: boolean };
 
 const LIST_PREVIEW = 10;
-
-const articles = (count: number) =>
-  count === 1 ? "1 article" : `${count} articles`;
-
-const wording: Record<
-  ChatStatusTarget,
-  {
-    propose: (n: number) => string;
-    already: string;
-    applied: (n: number) => string;
-    declined: (n: number) => string;
-  }
-> = {
-  DISMISSED: {
-    propose: (n) => `Dismiss ${articles(n)}?`,
-    already: "already dismissed",
-    applied: (n) => `Dismissed ${articles(n)}`,
-    declined: (n) => `You declined: dismiss ${articles(n)}`,
-  },
-  UNREAD: {
-    propose: (n) => `Mark ${articles(n)} as unread?`,
-    already: "already unread",
-    applied: (n) => `Marked ${articles(n)} as unread`,
-    declined: (n) => `You declined: mark ${articles(n)} as unread`,
-  },
-  READ_LATER: {
-    propose: (n) => `Save ${articles(n)} for later?`,
-    already: "already saved for later",
-    applied: (n) => `Saved ${articles(n)} for later`,
-    declined: (n) => `You declined: save ${articles(n)} for later`,
-  },
-};
 
 type Lookup =
   | { state: "loading" }
@@ -139,7 +107,7 @@ const StatusChangeCard = ({
     );
   }
 
-  const words = wording[status];
+  const words = statusChangeWording(status);
   const loaded = lookup.state === "loaded" ? lookup.result : undefined;
   const already =
     loaded?.articles.filter((item) => item.status === status).length ?? 0;
@@ -299,7 +267,7 @@ const StatusChangeCard = ({
       )}
       {loaded.notFound > 0 && (
         <p className="text-muted-foreground">
-          {articles(loaded.notFound)} not found
+          {articleCount(loaded.notFound)} not found
         </p>
       )}
       <Actions>
