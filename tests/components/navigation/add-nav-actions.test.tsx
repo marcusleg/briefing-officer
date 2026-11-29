@@ -3,13 +3,13 @@ import { SidebarMenu, SidebarProvider } from "@/components/ui/sidebar";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-// The dialogs behind both rows import server actions from the feed repository,
+// The dialogs behind both rows import the feed server actions,
 // which would otherwise pull Prisma into jsdom.
-vi.mock("@/lib/repository/feedRepository", () => ({
+vi.mock("@/app/feed/actions", () => ({
   createCategory: vi.fn(),
   createFeed: vi.fn(),
   getFeedFilters: vi.fn(),
-  getUserCategories: vi.fn(),
+  getCategories: vi.fn(),
   updateCategory: vi.fn(),
   updateFeed: vi.fn(),
 }));

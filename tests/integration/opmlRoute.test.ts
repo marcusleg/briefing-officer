@@ -45,5 +45,6 @@ describe("GET /api/opml", () => {
     );
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response.text()).toBe('<opml version="2.0"/>');
+    expect(exportOpml).toHaveBeenCalledWith("user-1");
   });
 });

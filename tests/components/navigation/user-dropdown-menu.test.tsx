@@ -8,7 +8,7 @@ vi.mock("@/lib/auth-client", () => ({
   authClient: { signOut: vi.fn() },
 }));
 
-vi.mock("@/lib/repository/opmlRepository", () => ({
+vi.mock("@/app/feed/actions", () => ({
   importOpml: vi.fn(),
 }));
 

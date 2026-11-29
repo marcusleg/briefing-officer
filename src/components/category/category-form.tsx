@@ -1,5 +1,6 @@
 "use client";
 
+import { createCategory, updateCategory } from "@/app/feed/actions";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
 import {
@@ -12,10 +13,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { FeedCategory } from "@/generated/prisma/client";
-import {
-  createCategory,
-  updateCategory,
-} from "@/lib/repository/feedRepository";
 import { categorySchema, CategorySchema } from "@/lib/repository/feedSchema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle } from "lucide-react";

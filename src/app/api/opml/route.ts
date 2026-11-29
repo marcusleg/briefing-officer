@@ -2,9 +2,9 @@ import { auth } from "@/lib/auth";
 import { exportOpml } from "@/lib/repository/opmlRepository";
 import { headers } from "next/headers";
 
-// The session is checked here rather than relying on exportOpml's getUserId
-// throwing, so that a missing session is a 401 and a database failure stays
-// a 500 instead of both collapsing into one.
+// The route resolves the reader from the session itself, so a missing session
+// is a 401 and a database failure stays a 500 instead of both collapsing into
+// one.
 export const GET = async () => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
@@ -16,7 +16,7 @@ export const GET = async () => {
     });
   }
 
-  const opml = await exportOpml();
+  const opml = await exportOpml(session.user.id);
 
   return new Response(opml, {
     status: 200,

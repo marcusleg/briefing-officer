@@ -1,8 +1,8 @@
 "use client";
 
+import { refreshFeeds } from "@/app/feed/actions";
 import { useLiveUpdates } from "@/components/live-updates";
 import { Button } from "@/components/ui/button";
-import { refreshFeeds } from "@/lib/repository/feedRepository";
 import { LoaderCircleIcon, RotateCwIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";

@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  createFeed,
+  getCategories,
+  getFeedFilters,
+  updateFeed,
+} from "@/app/feed/actions";
 import KeywordListField from "@/components/feed/keyword-list-field";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
@@ -16,12 +22,6 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Feed, FeedCategory } from "@/generated/prisma/client";
 import { DEFAULT_DISINTERESTS, describeFilters } from "@/lib/feedFilters";
-import {
-  createFeed,
-  getFeedFilters,
-  getUserCategories,
-  updateFeed,
-} from "@/lib/repository/feedRepository";
 import { feedSchema, FeedSchema } from "@/lib/repository/feedSchema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle } from "lucide-react";
@@ -76,7 +76,7 @@ const FeedForm = ({ editFeed, onSubmitComplete }: FeedFormProps) => {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const userCategories = await getUserCategories();
+        const userCategories = await getCategories();
         setCategories(userCategories);
       } catch (error) {
         console.error("Failed to fetch categories:", error);
@@ -97,7 +97,7 @@ const FeedForm = ({ editFeed, onSubmitComplete }: FeedFormProps) => {
         form.setValue("disinterests", disinterests);
       })
       .catch((error) => {
-        // Same handling as getUserCategories below: not an error the reader
+        // Same handling as getCategories below: not an error the reader
         // has to act on. Letting the reader proceed (rather than leaving
         // submit disabled forever) risks losing filters they can't see yet,
         // but that is still better than a form stuck disabled with no

@@ -1,5 +1,3 @@
-"use server";
-
 import { DEFAULT_DISINTERESTS } from "@/lib/feedFilters";
 import { enqueueMany } from "@/lib/jobs/jobRepository";
 import { wakeWorker } from "@/lib/jobs/worker";
@@ -14,8 +12,17 @@ import {
   parseOpml,
 } from "@/lib/opml";
 import prisma from "@/lib/prismaClient";
-import { getUserId } from "@/lib/repository/userRepository";
 import { revalidatePath } from "next/cache";
+
+/**
+ * Importing and exporting the reader's feeds as OPML.
+ *
+ * Callers pass the id of the signed-in reader. This module must never be
+ * imported by a `"use server"` module that exports these functions, or a
+ * browser could pass any user id. The import dialog reaches it through
+ * `importOpml` in `@/app/feed/actions`, and the export through `/api/opml`;
+ * both resolve the signed-in reader first.
+ */
 
 const EXPORT_TITLE = "Briefing Officer feeds";
 
@@ -37,10 +44,9 @@ const readUpload = async (formData: FormData): Promise<string | null> => {
  * subscription does today.
  */
 export const importOpml = async (
+  userId: string,
   formData: FormData,
 ): Promise<OpmlImportResult> => {
-  const userId = await getUserId();
-
   const text = await readUpload(formData);
   if (text === null) {
     return { ok: false, error: "Choose an OPML file to import." };
@@ -171,9 +177,7 @@ export const importOpml = async (
   };
 };
 
-export const exportOpml = async (): Promise<string> => {
-  const userId = await getUserId();
-
+export const exportOpml = async (userId: string): Promise<string> => {
   const feeds = await prisma.feed.findMany({
     where: { userId },
     select: {

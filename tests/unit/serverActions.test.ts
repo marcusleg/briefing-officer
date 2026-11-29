@@ -20,11 +20,7 @@ const serverActionModules = () =>
     .map((path) => relative(root, path));
 
 /** Data modules still exported as server actions until they are converted. */
-const notYetConverted = [
-  "src/lib/ai/services/filterSuggestionService.ts",
-  "src/lib/repository/feedRepository.ts",
-  "src/lib/repository/opmlRepository.ts",
-];
+const notYetConverted = ["src/lib/ai/services/filterSuggestionService.ts"];
 
 describe("server actions", () => {
   // Every export of a "use server" module is an endpoint a browser can call

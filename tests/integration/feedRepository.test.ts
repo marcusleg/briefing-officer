@@ -7,19 +7,14 @@ import {
   createUser,
 } from "../helpers/factories";
 
-// --- Boundary mocks (hoisted by Vitest) ---
-vi.mock("@/lib/repository/userRepository", () => ({
-  getUserId: vi.fn(),
-}));
-
 import {
   addFeedFilter,
-  createCategory as createCategoryAction,
-  createFeed as createFeedAction,
+  createCategory as createCategoryForReader,
+  createFeed as createFeedForReader,
   deleteCategory,
   deleteFeed,
+  getCategories,
   getFeedFilters,
-  getUserCategories,
   refreshCategoryFeeds,
   refreshFeed,
   refreshFeeds,
@@ -27,7 +22,6 @@ import {
   updateCategory,
   updateFeed,
 } from "@/lib/repository/feedRepository";
-import { getUserId } from "@/lib/repository/userRepository";
 
 let userId: string;
 
@@ -42,14 +36,13 @@ const queuedRefreshes = async () =>
 beforeEach(async () => {
   const user = await createUser();
   userId = user.id;
-  vi.mocked(getUserId).mockResolvedValue(userId);
 });
 
 describe("feedRepository.refreshFeed", () => {
   it("queues a refresh job for the reader's feed and returns at once", async () => {
     const feed = await createFeed({ userId, autoRefresh: false });
 
-    await refreshFeed(feed.id);
+    await refreshFeed(userId, feed.id);
 
     expect(await queuedRefreshes()).toEqual([feed.id]);
     const untouched = await prisma.feed.findUniqueOrThrow({
@@ -62,7 +55,9 @@ describe("feedRepository.refreshFeed", () => {
     const other = await createUser();
     const feed = await createFeed({ userId: other.id });
 
-    await expect(refreshFeed(feed.id)).rejects.toThrow("Feed not found");
+    await expect(refreshFeed(userId, feed.id)).rejects.toThrow(
+      "Feed not found",
+    );
     expect(await prisma.job.count()).toBe(0);
   });
 });
@@ -82,7 +77,7 @@ describe("feedRepository.refreshFeeds", () => {
     const other = await createUser();
     await createFeed({ userId: other.id, autoRefresh: true });
 
-    await refreshFeeds();
+    await refreshFeeds(userId);
 
     expect(await queuedRefreshes()).toEqual([autoRefreshed.id]);
   });
@@ -96,7 +91,7 @@ describe("feedRepository.createFeed", () => {
       vi.fn(async () => new Response(xml)),
     );
 
-    await createFeedAction({
+    await createFeedForReader(userId, {
       title: "",
       link: "https://example.com/new.xml",
       interests: [],
@@ -115,7 +110,7 @@ describe("feedRepository.updateFeed", () => {
   it("updates fields and queues a refresh", async () => {
     const feed = await createFeed({ userId, title: "Old" });
 
-    await updateFeed(feed.id, {
+    await updateFeed(userId, feed.id, {
       title: "New",
       link: feed.link,
       interests: [],
@@ -145,7 +140,7 @@ describe("feedRepository.deleteFeed", () => {
       },
     });
 
-    await deleteFeed(feed.id);
+    await deleteFeed(userId, feed.id);
 
     expect(await prisma.feed.count({ where: { id: feed.id } })).toBe(0);
     expect(await prisma.article.count({ where: { feedId: feed.id } })).toBe(0);
@@ -154,16 +149,16 @@ describe("feedRepository.deleteFeed", () => {
 
 describe("feedRepository categories", () => {
   it("creates and lists categories alphabetically", async () => {
-    await createCategoryAction({ name: "Zeta" });
-    await createCategoryAction({ name: "Alpha" });
+    await createCategoryForReader(userId, { name: "Zeta" });
+    await createCategoryForReader(userId, { name: "Alpha" });
 
-    const categories = await getUserCategories();
+    const categories = await getCategories(userId);
     expect(categories.map((c) => c.name)).toEqual(["Alpha", "Zeta"]);
   });
 
   it("updates a category name", async () => {
     const category = await createCategory({ userId, name: "Old" });
-    await updateCategory(category.id, { name: "Renamed" });
+    await updateCategory(userId, category.id, { name: "Renamed" });
     const updated = await prisma.feedCategory.findUniqueOrThrow({
       where: { id: category.id },
     });
@@ -174,7 +169,7 @@ describe("feedRepository categories", () => {
     const category = await createCategory({ userId, name: "Tech" });
     const feed = await createFeed({ userId, feedCategoryId: category.id });
 
-    await deleteCategory(category.id);
+    await deleteCategory(userId, category.id);
 
     expect(
       await prisma.feedCategory.count({ where: { id: category.id } }),
@@ -208,7 +203,7 @@ describe("feedRepository.refreshCategoryFeeds", () => {
       link: "https://example.com/no-cat.xml",
     });
 
-    await refreshCategoryFeeds(category.id);
+    await refreshCategoryFeeds(userId, category.id);
 
     expect(await queuedRefreshes()).toEqual([inCategoryEnabled.id]);
   });
@@ -230,7 +225,7 @@ describe("feed keyword filters", () => {
       vi.fn(async () => new Response(xml)),
     );
 
-    await createFeedAction({
+    await createFeedForReader(userId, {
       title: "",
       link: "https://example.com/seeded.xml",
       interests: [],
@@ -254,7 +249,6 @@ describe("feed keyword filters", () => {
 
   it("replaces the whole filter set on update", async () => {
     const userId = (await createUser()).id;
-    vi.mocked(getUserId).mockResolvedValue(userId);
     const feed = await createFeed({ userId });
     await createFeedFilter({
       feedId: feed.id,
@@ -262,7 +256,7 @@ describe("feed keyword filters", () => {
       text: "gone after update",
     });
 
-    await updateFeed(feed.id, {
+    await updateFeed(userId, feed.id, {
       title: feed.title,
       link: feed.link,
       autoRefresh: feed.autoRefresh,
@@ -283,10 +277,9 @@ describe("feed keyword filters", () => {
 
   it("does not re-seed the defaults on update", async () => {
     const userId = (await createUser()).id;
-    vi.mocked(getUserId).mockResolvedValue(userId);
     const feed = await createFeed({ userId });
 
-    await updateFeed(feed.id, {
+    await updateFeed(userId, feed.id, {
       title: feed.title,
       link: feed.link,
       autoRefresh: feed.autoRefresh,
@@ -304,7 +297,7 @@ describe("feedRepository.addFeedFilter", () => {
   it("creates the row with the given feedId, kind, and text", async () => {
     const feed = await createFeed({ userId });
 
-    await addFeedFilter(feed.id, "INTEREST", "kernel");
+    await addFeedFilter(userId, feed.id, "INTEREST", "kernel");
 
     const filter = await prisma.feedFilter.findFirstOrThrow({
       where: { feedId: feed.id },
@@ -317,9 +310,9 @@ describe("feedRepository.addFeedFilter", () => {
   it("is idempotent: adding the same filter twice leaves exactly one row", async () => {
     const feed = await createFeed({ userId });
 
-    await addFeedFilter(feed.id, "INTEREST", "kernel");
+    await addFeedFilter(userId, feed.id, "INTEREST", "kernel");
     await expect(
-      addFeedFilter(feed.id, "INTEREST", "kernel"),
+      addFeedFilter(userId, feed.id, "INTEREST", "kernel"),
     ).resolves.not.toThrow();
 
     expect(await prisma.feedFilter.count({ where: { feedId: feed.id } })).toBe(
@@ -330,8 +323,8 @@ describe("feedRepository.addFeedFilter", () => {
   it("is idempotent case-insensitively: adding a different-cased spelling leaves the original row", async () => {
     const feed = await createFeed({ userId });
 
-    await addFeedFilter(feed.id, "INTEREST", "politics");
-    await addFeedFilter(feed.id, "INTEREST", "Politics");
+    await addFeedFilter(userId, feed.id, "INTEREST", "politics");
+    await addFeedFilter(userId, feed.id, "INTEREST", "Politics");
 
     const filters = await prisma.feedFilter.findMany({
       where: { feedId: feed.id },
@@ -343,8 +336,8 @@ describe("feedRepository.addFeedFilter", () => {
   it("treats INTEREST and DISINTEREST as distinct for the same text", async () => {
     const feed = await createFeed({ userId });
 
-    await addFeedFilter(feed.id, "INTEREST", "kernel");
-    await addFeedFilter(feed.id, "DISINTEREST", "kernel");
+    await addFeedFilter(userId, feed.id, "INTEREST", "kernel");
+    await addFeedFilter(userId, feed.id, "DISINTEREST", "kernel");
 
     const filters = await prisma.feedFilter.findMany({
       where: { feedId: feed.id },
@@ -365,7 +358,7 @@ describe("feedRepository.removeFeedFilter", () => {
       text: "kernel",
     });
 
-    await removeFeedFilter(feed.id, "INTEREST", "kernel");
+    await removeFeedFilter(userId, feed.id, "INTEREST", "kernel");
 
     expect(await prisma.feedFilter.count({ where: { feedId: feed.id } })).toBe(
       0,
@@ -376,7 +369,7 @@ describe("feedRepository.removeFeedFilter", () => {
     const feed = await createFeed({ userId });
 
     await expect(
-      removeFeedFilter(feed.id, "INTEREST", "does-not-exist"),
+      removeFeedFilter(userId, feed.id, "INTEREST", "does-not-exist"),
     ).resolves.not.toThrow();
 
     expect(await prisma.feedFilter.count({ where: { feedId: feed.id } })).toBe(
@@ -397,7 +390,7 @@ describe("feedRepository.removeFeedFilter", () => {
       text: "kernel",
     });
 
-    await removeFeedFilter(feed.id, "DISINTEREST", "kernel");
+    await removeFeedFilter(userId, feed.id, "DISINTEREST", "kernel");
 
     const filters = await prisma.feedFilter.findMany({
       where: { feedId: feed.id },
@@ -421,7 +414,7 @@ describe("feedRepository ownership", () => {
     const theirs = await createCategory({ userId: other.id, name: "Theirs" });
 
     await expect(
-      updateCategory(theirs.id, { name: "Hijacked" }),
+      updateCategory(userId, theirs.id, { name: "Hijacked" }),
     ).rejects.toThrow();
 
     const untouched = await prisma.feedCategory.findUniqueOrThrow({
@@ -438,7 +431,7 @@ describe("feedRepository ownership", () => {
       feedCategoryId: theirs.id,
     });
 
-    await expect(deleteCategory(theirs.id)).rejects.toThrow();
+    await expect(deleteCategory(userId, theirs.id)).rejects.toThrow();
 
     expect(await prisma.feedCategory.count({ where: { id: theirs.id } })).toBe(
       1,
@@ -454,9 +447,9 @@ describe("feedRepository ownership", () => {
     const theirs = await createCategory({ userId: other.id });
     const feed = await createFeed({ userId });
 
-    await expect(updateFeed(feed.id, feedInput(theirs.id))).rejects.toThrow(
-      "Category not found",
-    );
+    await expect(
+      updateFeed(userId, feed.id, feedInput(theirs.id)),
+    ).rejects.toThrow("Category not found");
 
     const untouched = await prisma.feed.findUniqueOrThrow({
       where: { id: feed.id },
@@ -473,9 +466,9 @@ describe("feedRepository ownership", () => {
     const other = await createUser();
     const theirs = await createCategory({ userId: other.id });
 
-    await expect(createFeedAction(feedInput(theirs.id))).rejects.toThrow(
-      "Category not found",
-    );
+    await expect(
+      createFeedForReader(userId, feedInput(theirs.id)),
+    ).rejects.toThrow("Category not found");
 
     expect(await prisma.feed.count({ where: { userId } })).toBe(0);
     vi.unstubAllGlobals();
@@ -490,7 +483,7 @@ describe("feedRepository ownership", () => {
       text: "secret",
     });
 
-    await expect(getFeedFilters(theirFeed.id)).rejects.toThrow(
+    await expect(getFeedFilters(userId, theirFeed.id)).rejects.toThrow(
       "Feed not found",
     );
   });
@@ -500,7 +493,7 @@ describe("feedRepository ownership", () => {
     const theirFeed = await createFeed({ userId: other.id });
 
     await expect(
-      addFeedFilter(theirFeed.id, "DISINTEREST", "sport"),
+      addFeedFilter(userId, theirFeed.id, "DISINTEREST", "sport"),
     ).rejects.toThrow("Feed not found");
 
     expect(
@@ -518,7 +511,7 @@ describe("feedRepository ownership", () => {
     });
 
     await expect(
-      removeFeedFilter(theirFeed.id, "DISINTEREST", "sport"),
+      removeFeedFilter(userId, theirFeed.id, "DISINTEREST", "sport"),
     ).rejects.toThrow("Feed not found");
 
     expect(
