@@ -24,8 +24,11 @@ Once per pass, with `<repo>` as the main checkout's directory name:
 ```sh
 default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
 repo_id=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-git fetch origin "$default"
+git fetch --prune origin
 ```
+
+Pruning drops references to branches GitHub has deleted, such as a merged
+PR's branch, so step 3 does not mistake them for work in progress.
 
 ## 1. Clean up merged issues
 
