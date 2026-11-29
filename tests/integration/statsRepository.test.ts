@@ -4,12 +4,12 @@ import {
   getDismissedArticlesPerDay,
   getFeedDashboard,
   getFilteredArticlesPerDay,
+  getNewArticlesPerDay,
   getNumberOfReadLaterArticles,
   getNumberOfUnreadArticles,
   getOldestUnreadPublicationDate,
   getTokenUsageHistory,
   getUnreadArticlesPerFeed,
-  getWeeklyArticleCountPerFeed,
 } from "@/lib/repository/statsRepository";
 import { feedKey } from "@/lib/repository/statsTransforms";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -67,7 +67,7 @@ describe("statsRepository counts", () => {
       publicationDate: new Date("2026-02-12T06:00:00.000Z"),
     });
 
-    const { rows, feedKeys, dailyAverage } = await getWeeklyArticleCountPerFeed(
+    const { rows, feedKeys, dailyAverage } = await getNewArticlesPerDay(
       userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-12T00:00:00.000Z"),
@@ -96,7 +96,7 @@ describe("statsRepository counts", () => {
       publicationDate: new Date("2026-02-11T00:00:00.000Z"),
     });
 
-    const { rows } = await getWeeklyArticleCountPerFeed(
+    const { rows } = await getNewArticlesPerDay(
       userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
@@ -120,7 +120,7 @@ describe("statsRepository counts", () => {
       publicationDate: new Date("2026-02-11T23:59:59.999Z"),
     });
 
-    const { rows } = await getWeeklyArticleCountPerFeed(
+    const { rows } = await getNewArticlesPerDay(
       userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-11T00:00:00.000Z"),
@@ -360,7 +360,7 @@ describe("statsRepository counts", () => {
     const empty = { rows: [], feedKeys: [], dailyAverage: 0 };
 
     await expect(
-      getWeeklyArticleCountPerFeed(userId, invalid, invalid),
+      getNewArticlesPerDay(userId, invalid, invalid),
     ).resolves.toEqual(empty);
     await expect(
       getDismissedArticlesPerDay(userId, invalid, invalid),
@@ -383,7 +383,7 @@ describe("statsRepository counts", () => {
       publicationDate: new Date("2026-02-10T06:00:00.000Z"),
     });
 
-    const { rows, feedKeys } = await getWeeklyArticleCountPerFeed(
+    const { rows, feedKeys } = await getNewArticlesPerDay(
       userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
@@ -530,23 +530,36 @@ describe("getFeedDashboard", () => {
 
     const from = new Date("2026-02-10T00:00:00.000Z");
     const to = new Date("2026-02-10T00:00:00.000Z");
-    const dashboard = await getFeedDashboard(userId, from, to);
-
-    expect(dashboard).toEqual({
-      feeds: await getChartFeeds(userId),
+    expect(await getFeedDashboard(userId, from, to)).toEqual({
+      feeds: [{ id: feedId, title: "Feed A" }],
       unreadPerFeed: [{ feedId, feedTitle: "Feed A", unread: 1 }],
       oldestUnread: published,
-      tokenUsage: await getTokenUsageHistory(userId, from, to),
-      newArticles: await getWeeklyArticleCountPerFeed(userId, from, to),
-      dismissedArticles: await getDismissedArticlesPerDay(userId, from, to),
-      filteredArticles: await getFilteredArticlesPerDay(userId, from, to),
+      tokenUsage: {
+        rows: [
+          {
+            date: "2026-02-10",
+            "test-model_input": 10,
+            "test-model_output": 5,
+          },
+        ],
+        models: ["test-model"],
+        dailyAverage: { input: 10, output: 5 },
+      },
+      newArticles: {
+        rows: [{ date: "2026-02-10", [feedKey(feedId)]: 1 }],
+        feedKeys: [feedKey(feedId)],
+        dailyAverage: 1,
+      },
+      dismissedArticles: {
+        rows: [{ date: "2026-02-10", [feedKey(feedId)]: 1 }],
+        feedKeys: [feedKey(feedId)],
+        dailyAverage: 1,
+      },
+      filteredArticles: {
+        rows: [{ date: "2026-02-10", [feedKey(feedId)]: 1 }],
+        feedKeys: [feedKey(feedId)],
+        dailyAverage: 1,
+      },
     });
-    expect(dashboard.feeds).toEqual([{ id: feedId, title: "Feed A" }]);
-    expect(dashboard.dismissedArticles.rows).toEqual([
-      { date: "2026-02-10", [feedKey(feedId)]: 1 },
-    ]);
-    expect(dashboard.filteredArticles.rows).toEqual([
-      { date: "2026-02-10", [feedKey(feedId)]: 1 },
-    ]);
   });
 });
