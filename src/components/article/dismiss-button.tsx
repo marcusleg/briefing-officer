@@ -1,12 +1,12 @@
 "use client";
-import { Button } from "@/components/ui/button";
-import { Article } from "@/generated/prisma/client";
-import { isInInbox } from "@/lib/article";
 import {
   dismissArticle,
   markArticleAsUnread,
   undoArticleStatusChange,
-} from "@/lib/repository/articleRepository";
+} from "@/app/feed/article-actions";
+import { Button } from "@/components/ui/button";
+import { Article } from "@/generated/prisma/client";
+import { isInInbox } from "@/lib/article";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";

@@ -1,3 +1,4 @@
+import { archiveArticle, unarchiveArticle } from "@/app/feed/article-actions";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -6,10 +7,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Article } from "@/generated/prisma/client";
-import {
-  archiveArticle,
-  unarchiveArticle,
-} from "@/lib/repository/articleRepository";
 import { ArchiveIcon } from "lucide-react";
 import { toast } from "sonner";
 

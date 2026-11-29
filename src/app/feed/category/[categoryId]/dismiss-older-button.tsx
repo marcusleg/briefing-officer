@@ -1,5 +1,6 @@
 "use client";
 
+import { dismissCategoryArticlesOlderThanXDays } from "@/app/feed/article-actions";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -7,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { dismissCategoryArticlesOlderThanXDays } from "@/lib/repository/articleRepository";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";

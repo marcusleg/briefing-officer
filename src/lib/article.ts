@@ -28,12 +28,7 @@ export const articleAuthor = (article: {
 export const isInInbox = (status: ArticleStatus): boolean =>
   status === "UNREAD" || status === "READ_LATER";
 
-/**
- * Written to `filterReason` when the reader rejects an article by hand.
- *
- * It lives here rather than in `articleRepository.ts` because that module is
- * `"use server"`, and a server-action module may only export async functions.
- */
+/** Written to `filterReason` when the reader rejects an article by hand. */
 export const READER_FILTER_REASON = "You marked this as not interested.";
 
 /** Shown for a filtered article whose verdict came without a reason. */

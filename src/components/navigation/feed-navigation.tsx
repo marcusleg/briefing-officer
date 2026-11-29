@@ -1,5 +1,3 @@
-"use server";
-
 import AddNavActions from "@/components/navigation/add-nav-actions";
 import AppSidebarMenuButton from "@/components/navigation/app-sidebar-menu-button";
 import { Badge } from "@/components/ui/badge";

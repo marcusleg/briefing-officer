@@ -1,15 +1,15 @@
-import DismissButton from "@/components/article/dismiss-button";
 import {
   dismissArticle,
   markArticleAsUnread,
   undoArticleStatusChange,
-} from "@/lib/repository/articleRepository";
+} from "@/app/feed/article-actions";
+import DismissButton from "@/components/article/dismiss-button";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Action, toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/repository/articleRepository", () => ({
+vi.mock("@/app/feed/article-actions", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
   undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),

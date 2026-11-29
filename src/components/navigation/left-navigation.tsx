@@ -1,5 +1,3 @@
-"use server";
-
 import AdministrationNavigation from "@/components/navigation/administration-navigation";
 import ArticleSearch from "@/components/navigation/article-search";
 import FeedNavigation from "@/components/navigation/feed-navigation";

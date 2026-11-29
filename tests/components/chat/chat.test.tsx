@@ -1,7 +1,7 @@
+import { loadArticleSources } from "@/app/chat/actions";
 import Chat, { transport } from "@/components/chat/chat";
 import { DECLINED_BY_REPLY } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
-import { getArticleSources } from "@/lib/repository/chatRepository";
 import { useChat } from "@ai-sdk/react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,9 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installServerSpeech } from "../../helpers/server-speech";
 
 vi.mock("@ai-sdk/react", () => ({ useChat: vi.fn() }));
-vi.mock("@/lib/repository/chatRepository", () => ({
-  getArticlesForStatusChange: vi.fn(() => new Promise(() => {})),
-  getArticleSources: vi.fn(() => new Promise(() => {})),
+vi.mock("@/app/chat/actions", () => ({
+  loadArticlesForStatusChange: vi.fn(() => new Promise(() => {})),
+  loadArticleSources: vi.fn(() => new Promise(() => {})),
 }));
 
 const actions = {
@@ -563,9 +563,8 @@ describe("status changes", () => {
   it("passes Apply on the card to the chat", async () => {
     const user = userEvent.setup();
     mockChat({ messages: pendingChange });
-    const { getArticlesForStatusChange } =
-      await import("@/lib/repository/chatRepository");
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    const { loadArticlesForStatusChange } = await import("@/app/chat/actions");
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: [
         {
           id: 1,
@@ -724,7 +723,7 @@ describe("citations", () => {
   ];
 
   it("links a cited article to its source once the answer is complete", async () => {
-    vi.mocked(getArticleSources).mockResolvedValue({
+    vi.mocked(loadArticleSources).mockResolvedValue({
       2: "https://news.example/alphabet",
     });
     mockChat({ messages: cited });
@@ -740,11 +739,11 @@ describe("citations", () => {
       "target",
       "_blank",
     );
-    expect(getArticleSources).toHaveBeenCalledWith([2]);
+    expect(loadArticleSources).toHaveBeenCalledWith([2]);
   });
 
   it("opens a citation in the app, in a new tab, until its source is known", async () => {
-    vi.mocked(getArticleSources).mockReturnValue(new Promise(() => {}));
+    vi.mocked(loadArticleSources).mockReturnValue(new Promise(() => {}));
     mockChat({ messages: cited });
     render(<Chat speechEngine="server" />);
 
@@ -758,36 +757,36 @@ describe("citations", () => {
     render(<Chat speechEngine="server" />);
 
     await screen.findByRole("link", { name: "report" });
-    expect(getArticleSources).not.toHaveBeenCalled();
+    expect(loadArticleSources).not.toHaveBeenCalled();
   });
 
   it("looks up a failed lookup again once the next answer is complete", async () => {
-    vi.mocked(getArticleSources)
+    vi.mocked(loadArticleSources)
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce({ 2: "https://news.example/alphabet" });
     mockChat({ messages: cited });
     const { rerender } = render(<Chat speechEngine="server" />);
-    await waitFor(() => expect(getArticleSources).toHaveBeenCalledOnce());
+    await waitFor(() => expect(loadArticleSources).toHaveBeenCalledOnce());
 
     mockChat({ messages: [...cited, ...later] });
     rerender(<Chat speechEngine="server" />);
 
     await waitFor(() =>
-      expect(getArticleSources).toHaveBeenLastCalledWith([2, 4]),
+      expect(loadArticleSources).toHaveBeenLastCalledWith([2, 4]),
     );
   });
 
   it("looks up only the articles a new answer adds", async () => {
-    vi.mocked(getArticleSources).mockResolvedValue({});
+    vi.mocked(loadArticleSources).mockResolvedValue({});
     mockChat({ messages: cited });
     const { rerender } = render(<Chat speechEngine="server" />);
-    await waitFor(() => expect(getArticleSources).toHaveBeenCalledWith([2]));
+    await waitFor(() => expect(loadArticleSources).toHaveBeenCalledWith([2]));
 
     mockChat({ messages: [...cited, ...later] });
     rerender(<Chat speechEngine="server" />);
 
     await waitFor(() =>
-      expect(getArticleSources).toHaveBeenLastCalledWith([4]),
+      expect(loadArticleSources).toHaveBeenLastCalledWith([4]),
     );
   });
 

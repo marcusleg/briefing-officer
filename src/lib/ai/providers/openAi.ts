@@ -1,5 +1,3 @@
-"use server";
-
 import { AiLanguageModelFactory } from "@/lib/ai/types";
 import { createOpenAI } from "@ai-sdk/openai";
 

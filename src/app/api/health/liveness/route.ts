@@ -1,5 +1,3 @@
-"use server";
-
 import prisma from "@/lib/prismaClient";
 
 const checkDatabase = async () => {

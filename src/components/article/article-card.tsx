@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  dismissArticle,
+  markArticleAsUnread,
+} from "@/app/feed/article-actions";
 import ArticleCardActions from "@/components/article/article-card-actions";
 import ArticleMeta from "@/components/article/article-meta";
 import IntlRelativeTime from "@/components/intl-relative-time";
@@ -11,11 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { articleAuthor, FEED_FILTER_REASON, isInInbox } from "@/lib/article";
-import type { ListedArticle } from "@/lib/articleViews";
-import {
-  dismissArticle,
-  markArticleAsUnread,
-} from "@/lib/repository/articleRepository";
+import type { ListedArticle } from "@/lib/repository/articleRepository";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
