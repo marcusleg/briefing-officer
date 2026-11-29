@@ -3,7 +3,7 @@ import { indexArticle } from "@/lib/search/articleIndexing";
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createArticle, createFeed, createUser } from "../helpers/factories";
 
 vi.mock("@/lib/auth", () => ({
@@ -12,12 +12,9 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
-vi.mock("@/lib/ai/registry", () => ({
-  getFirstConfiguredLanguageModel: vi.fn(),
-}));
 
 import { POST } from "@/app/api/chat/route";
-import { getFirstConfiguredLanguageModel } from "@/lib/ai/registry";
+import { substituteLanguageModel } from "@/lib/ai/writer";
 import { auth } from "@/lib/auth";
 
 const usage = {
@@ -48,12 +45,21 @@ const question = (text: string) => ({
 });
 
 let userId: string;
+/** The default model; a request rejected before writing never calls it. */
+let untouchedModel: MockLanguageModelV4;
 
 beforeEach(async () => {
   userId = (await createUser()).id;
+  untouchedModel = new MockLanguageModelV4();
+  substituteLanguageModel(untouchedModel);
   vi.mocked(auth.api.getSession).mockResolvedValue({
     user: { id: userId },
   } as never);
+});
+
+afterEach(() => {
+  substituteLanguageModel(undefined);
+  vi.unstubAllEnvs();
 });
 
 describe("POST /api/chat", () => {
@@ -63,7 +69,7 @@ describe("POST /api/chat", () => {
     const response = await POST(chatRequest(question("Hi")));
 
     expect(response.status).toBe(401);
-    expect(getFirstConfiguredLanguageModel).not.toHaveBeenCalled();
+    expect(untouchedModel.doStreamCalls).toHaveLength(0);
   });
 
   it("returns 400 for a malformed message list", async () => {
@@ -96,7 +102,7 @@ describe("POST /api/chat", () => {
 
     expect(response.status).toBe(400);
     expect(await response.text()).toBe("Invalid chat request.");
-    expect(getFirstConfiguredLanguageModel).not.toHaveBeenCalled();
+    expect(untouchedModel.doStreamCalls).toHaveLength(0);
   });
 
   it("returns 413 for a body over 2 MB", async () => {
@@ -106,7 +112,7 @@ describe("POST /api/chat", () => {
 
     expect(response.status).toBe(413);
     expect(await response.text()).toBe("Chat request too large.");
-    expect(getFirstConfiguredLanguageModel).not.toHaveBeenCalled();
+    expect(untouchedModel.doStreamCalls).toHaveLength(0);
   });
 
   it("returns 413 when Content-Length announces more than 2 MB", async () => {
@@ -124,9 +130,14 @@ describe("POST /api/chat", () => {
   });
 
   it("returns 503 when no AI provider is configured", async () => {
-    vi.mocked(getFirstConfiguredLanguageModel).mockRejectedValue(
-      new Error("No AI language model is configured."),
-    );
+    substituteLanguageModel(undefined);
+    for (const name of [
+      "ANTHROPIC_API_KEY",
+      "AZURE_OPENAI_API_KEY",
+      "OPENAI_API_KEY",
+    ]) {
+      vi.stubEnv(name, "");
+    }
 
     const response = await POST(chatRequest(question("Hi")));
 
@@ -178,7 +189,7 @@ describe("POST /api/chat", () => {
         ]),
       ],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(chatRequest(question("Alphabet news?")));
     const body = await response.text();
@@ -222,7 +233,7 @@ describe("POST /api/chat", () => {
       modelId: "mock-model",
       doStream: Array.from({ length: 10 }, toolCall),
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(chatRequest(question("Alphabet news?")));
     await response.text();
@@ -252,7 +263,7 @@ describe("POST /api/chat", () => {
         streamOf([{ type: "error", error: new Error("provider exploded") }]),
       ],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(chatRequest(question("Alphabet news?")));
     await response.text();
@@ -333,7 +344,7 @@ describe("POST /api/chat", () => {
       modelId: "mock-model",
       doStream: [statusCall([article.id])],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(chatRequest(question("Mark it as read")));
     const body = await response.text();
@@ -354,7 +365,7 @@ describe("POST /api/chat", () => {
       modelId: "mock-model",
       doStream: [textAnswer("Done.")],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(
       chatRequest(afterApproval([article.id], { approved: true })),
@@ -379,7 +390,7 @@ describe("POST /api/chat", () => {
       modelId: "mock-model",
       doStream: [textAnswer("Okay, left them.")],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(
       chatRequest(
@@ -411,7 +422,7 @@ describe("POST /api/chat", () => {
       modelId: "mock-model",
       doStream: [textAnswer("Done.")],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(
       chatRequest(afterApproval([foreign.id], { approved: true })),
@@ -446,7 +457,7 @@ describe("POST /api/chat", () => {
       modelId: "mock-model",
       doStream: [textAnswer("Okay.")],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(
       chatRequest(
@@ -477,7 +488,7 @@ describe("POST /api/chat", () => {
       modelId: "mock-model",
       doStream: [textAnswer("Only the first, then.")],
     });
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(
       chatRequest(
@@ -537,7 +548,7 @@ describe("POST /api/chat opened on an article", () => {
   it("grounds the chat in the article's text", async () => {
     const article = await withText(userId, "Revenue rose 12 percent.");
     const model = answer();
-    vi.mocked(getFirstConfiguredLanguageModel).mockResolvedValue(model);
+    substituteLanguageModel(model);
 
     const response = await POST(
       chatRequest({
@@ -561,7 +572,7 @@ describe("POST /api/chat opened on an article", () => {
       );
 
       expect(response.status).toBe(400);
-      expect(getFirstConfiguredLanguageModel).not.toHaveBeenCalled();
+      expect(untouchedModel.doStreamCalls).toHaveLength(0);
     },
   );
 
@@ -573,7 +584,7 @@ describe("POST /api/chat opened on an article", () => {
     );
 
     expect(response.status).toBe(404);
-    expect(getFirstConfiguredLanguageModel).not.toHaveBeenCalled();
+    expect(untouchedModel.doStreamCalls).toHaveLength(0);
   });
 
   it("returns 404 for an article without article text", async () => {
@@ -585,6 +596,6 @@ describe("POST /api/chat opened on an article", () => {
     );
 
     expect(response.status).toBe(404);
-    expect(getFirstConfiguredLanguageModel).not.toHaveBeenCalled();
+    expect(untouchedModel.doStreamCalls).toHaveLength(0);
   });
 });

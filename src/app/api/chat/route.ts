@@ -2,17 +2,14 @@ import { getOpenedArticleForUser } from "@/lib/ai/chat/articleTools";
 import { historyForModel } from "@/lib/ai/chat/conversation";
 import { createChatTools, type ChatUIMessage } from "@/lib/ai/chat/tools";
 import { buildChatSystemPrompt } from "@/lib/ai/prompts";
-import { getFirstConfiguredLanguageModel } from "@/lib/ai/registry";
-import { trackTokenUsage } from "@/lib/ai/services/tokenUsageService";
+import { NoLanguageModelError, streamToReader } from "@/lib/ai/writer";
 import { isArticleId } from "@/lib/articleId";
 import { auth } from "@/lib/auth";
-import logger from "@/lib/logger";
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
   safeValidateUIMessages,
   stepCountIs,
-  streamText,
   toUIMessageStream,
 } from "ai";
 import { headers } from "next/headers";
@@ -86,64 +83,33 @@ export async function POST(request: Request) {
     }
   }
 
-  let model;
+  let result;
   try {
-    model = await getFirstConfiguredLanguageModel();
+    result = await streamToReader(
+      { userId, purpose: "chat", context: { articleId: article?.id } },
+      {
+        instructions: buildChatSystemPrompt({ today: new Date(), article }),
+        messages: await convertToModelMessages(
+          historyForModel(validation.data),
+          { tools },
+        ),
+        tools,
+        // The reader approves every status change in the chat before it runs; a
+        // hostile article can make the model propose one, never apply it.
+        toolApproval: { setArticleStatus: "user-approval" },
+        stopWhen: stepCountIs(MAX_STEPS),
+        abortSignal: request.signal,
+        // The last allowed step cannot call tools, so the loop ends on text.
+        prepareStep: ({ stepNumber }) =>
+          stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : {},
+      },
+    );
   } catch (error) {
-    logger.error({ err: error }, "Chat unavailable: no AI provider.");
-    return textResponse("No AI provider is configured.", 503);
-  }
-
-  const context = { userId, model: model.modelId };
-
-  const record = async (usage: {
-    inputTokens: number;
-    outputTokens: number;
-  }) => {
-    try {
-      logger.info(
-        { ...context, tokenUsage: usage },
-        "Chat step usage recorded.",
-      );
-      await trackTokenUsage(
-        userId,
-        model.modelId,
-        usage.inputTokens,
-        usage.outputTokens,
-      );
-    } catch (error) {
-      logger.error(
-        { err: error, ...context },
-        "Chat token usage not recorded.",
-      );
+    if (error instanceof NoLanguageModelError) {
+      return textResponse("No AI provider is configured.", 503);
     }
-  };
-
-  const result = streamText({
-    model,
-    instructions: buildChatSystemPrompt({ today: new Date(), article }),
-    messages: await convertToModelMessages(historyForModel(validation.data), {
-      tools,
-    }),
-    tools,
-    // The reader approves every status change in the chat before it runs; a
-    // hostile article can make the model propose one, never apply it.
-    toolApproval: { setArticleStatus: "user-approval" },
-    stopWhen: stepCountIs(MAX_STEPS),
-    abortSignal: request.signal,
-    // The last allowed step cannot call tools, so the loop ends on text.
-    prepareStep: ({ stepNumber }) =>
-      stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : {},
-    // Recorded per step: a failure or Stop later on keeps what was used.
-    onStepEnd: ({ usage }) =>
-      record({
-        inputTokens: usage.inputTokens ?? 0,
-        outputTokens: usage.outputTokens ?? 0,
-      }),
-    onError: ({ error }) => {
-      logger.error({ err: error, ...context }, "Chat generation failed.");
-    },
-  });
+    throw error;
+  }
 
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({

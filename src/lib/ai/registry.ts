@@ -5,6 +5,16 @@ import { reasoningEffort, withReasoningEffort } from "@/lib/ai/reasoningEffort";
 
 const languageModels = [anthropicModel, azureOpenAiModel, openAiModel];
 
+export class NoLanguageModelError extends Error {
+  constructor() {
+    super(
+      "No AI language model is configured: set the environment variables of Anthropic, Azure OpenAI or OpenAI.",
+    );
+    this.name = "NoLanguageModelError";
+  }
+}
+
+/** Reads the provider settings on every call, so they always reflect the current config. */
 export const getFirstConfiguredLanguageModel = async () => {
   const factory = await Promise.all(languageModels.map((factory) => factory()));
   const firstConfiguredFactory = factory.find(
@@ -12,7 +22,7 @@ export const getFirstConfiguredLanguageModel = async () => {
   );
 
   if (!firstConfiguredFactory) {
-    throw new Error("No AI language model is configured.");
+    throw new NoLanguageModelError();
   }
 
   return withReasoningEffort(
