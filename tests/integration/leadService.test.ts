@@ -265,10 +265,8 @@ describe("relevance filtering", () => {
   });
 
   it("does not reclassify an article the reader already moved out of the inbox", async () => {
-    // A READ_LATER (or DISMISSED) article can still be missing a lead if
-    // generation failed at ingest. article-card.tsx backfills it lazily on
-    // render, which must not let a late "does not match" verdict flip the
-    // article into FILTERED — it should stay exactly where the reader put it.
+    // A retried job can reach an article the reader already saved; a late
+    // verdict must not flip it into FILTERED.
     const filteredFeedId = await feedWithKeyword("INTEREST", "databases");
     const article = await createArticle({
       userId,
@@ -284,5 +282,49 @@ describe("relevance filtering", () => {
     });
     expect(stored.status).toBe("READ_LATER");
     expect(stored.filterReason).toBeNull();
+  });
+
+  it("keeps the reader's dismissal made while the model was writing", async () => {
+    const filteredFeedId = await feedWithKeyword("INTEREST", "databases");
+    const article = await createArticle({ userId, feedId: filteredFeedId });
+    vi.mocked(generateObject).mockImplementationOnce((async () => {
+      await prisma.article.update({
+        where: { id: article.id },
+        data: { status: "DISMISSED" },
+      });
+      return {
+        object: {
+          language: "en",
+          lead: "Generated lead.",
+          exclusionReason: "Off topic.",
+          excludeArticle: true,
+        },
+        usage: { inputTokens: 7, outputTokens: 3 },
+      };
+    }) as never);
+
+    await generateAiLead(article.id);
+
+    const stored = await prisma.article.findUniqueOrThrow({
+      where: { id: article.id },
+      include: { lead: true },
+    });
+    expect(stored.status).toBe("DISMISSED");
+    expect(stored.filterReason).toBeNull();
+    expect(stored.lead?.text).toBe("Generated lead.");
+  });
+
+  it("files an exclusion that came without a reason under the feed's keywords", async () => {
+    const filteredFeedId = await feedWithKeyword("INTEREST", "databases");
+    const article = await createArticle({ userId, feedId: filteredFeedId });
+    mockVerdict(true, " ");
+
+    await generateAiLead(article.id);
+
+    const stored = await prisma.article.findUniqueOrThrow({
+      where: { id: article.id },
+    });
+    expect(stored.status).toBe("FILTERED");
+    expect(stored.filterReason).toBe("Filtered against this feed's keywords.");
   });
 });

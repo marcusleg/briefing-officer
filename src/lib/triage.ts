@@ -11,7 +11,10 @@ import prisma from "@/lib/prismaClient";
  * - An article already in the target status is left untouched, so that time
  *   stays the moment it first got there.
  * - FILTERED always comes with a reason, and no other status writes one. A
- *   restored article keeps its old reason; the UI stops showing it.
+ *   restored article keeps its old reason; the UI stops showing it, and undoing
+ *   the restore brings it back.
+ * - The AI's filter verdict and the bulk dismissal of old articles only move
+ *   UNREAD articles, so neither overrides what the reader already decided.
  * - Every change is scoped to the reader: another reader's article counts as
  *   not found, exactly like a missing one.
  *
@@ -36,6 +39,21 @@ export interface TriageOutcome {
 /** Rounds before giving up on articles that keep changing under us. */
 const MAX_ATTEMPTS = 3;
 
+const requireFilterReason = (filterReason: string | undefined) => {
+  const trimmed = filterReason?.trim();
+  if (!trimmed) {
+    throw new Error("Filtering an article needs a reason.");
+  }
+  return trimmed;
+};
+
+/** `filterReason` is left as it is when undefined. */
+const statusData = (status: ArticleStatus, filterReason?: string) => ({
+  status,
+  statusChangedAt: new Date(),
+  ...(filterReason === undefined ? {} : { filterReason }),
+});
+
 /**
  * Each write is one statement guarded on the status the article was just read
  * with, so it only lands on articles nobody changed since. An article another
@@ -43,19 +61,12 @@ const MAX_ATTEMPTS = 3;
  * anew, which keeps `previousStatus` exact and never moves the time of a change
  * someone else just made.
  */
-export const changeArticleStatus = async (
+const transition = async (
   userId: string,
   articleIds: number[],
-  change: StatusChange,
+  status: ArticleStatus,
+  filterReason: string | undefined,
 ): Promise<TriageOutcome> => {
-  const filterReason =
-    change.status === "FILTERED"
-      ? (change.filterReason as string | undefined)?.trim()
-      : undefined;
-  if (change.status === "FILTERED" && !filterReason) {
-    throw new Error("Filtering an article needs a reason.");
-  }
-
   const outcome: TriageOutcome = {
     changed: [],
     alreadyInStatus: [],
@@ -76,29 +87,25 @@ export const changeArticleStatus = async (
 
     const byPreviousStatus = new Map<ArticleStatus, number[]>();
     for (const id of pending) {
-      const status = statusById.get(id);
-      if (status === undefined) {
+      const current = statusById.get(id);
+      if (current === undefined) {
         outcome.notFound.push(id);
-      } else if (status === change.status) {
+      } else if (current === status) {
         outcome.alreadyInStatus.push(id);
       } else {
-        byPreviousStatus.set(status, [
-          ...(byPreviousStatus.get(status) ?? []),
+        byPreviousStatus.set(current, [
+          ...(byPreviousStatus.get(current) ?? []),
           id,
         ]);
       }
     }
 
-    const statusChangedAt = new Date();
+    const data = statusData(status, filterReason);
     const unchanged: number[] = [];
     for (const [previousStatus, ids] of byPreviousStatus) {
       const written = await prisma.article.updateManyAndReturn({
         where: { id: { in: ids }, userId, status: previousStatus },
-        data: {
-          status: change.status,
-          statusChangedAt,
-          ...(filterReason === undefined ? {} : { filterReason }),
-        },
+        data,
         select: { id: true },
       });
       const writtenIds = new Set(written.map((a) => a.id));
@@ -114,4 +121,107 @@ export const changeArticleStatus = async (
   }
 
   return outcome;
+};
+
+/** Changes the status of many of a reader's articles and reports how each fared. */
+export const changeArticleStatus = async (
+  userId: string,
+  articleIds: number[],
+  change: StatusChange,
+): Promise<TriageOutcome> =>
+  transition(
+    userId,
+    articleIds,
+    change.status,
+    change.status === "FILTERED"
+      ? requireFilterReason(change.filterReason)
+      : undefined,
+  );
+
+const previousStatusOf = (
+  articleId: number,
+  status: ArticleStatus,
+  outcome: TriageOutcome,
+): ArticleStatus => {
+  if (outcome.notFound.length > 0) {
+    throw new Error(`Article ${articleId} not found.`);
+  }
+  return outcome.changed[0]?.previousStatus ?? status;
+};
+
+/**
+ * Changes the status of one of a reader's articles and returns the status it
+ * held before: the target status itself when it was already there. Handing
+ * that back to `revertArticleStatus` undoes the change exactly. Throws when the
+ * article is missing or another reader's.
+ */
+export const changeOneArticleStatus = async (
+  userId: string,
+  articleId: number,
+  change: StatusChange,
+): Promise<ArticleStatus> =>
+  previousStatusOf(
+    articleId,
+    change.status,
+    await changeArticleStatus(userId, [articleId], change),
+  );
+
+/**
+ * Undo: puts an article back into the status `changeOneArticleStatus` reported
+ * it held. Going back to FILTERED writes no reason: the article still holds the
+ * one it was filtered with. Throws when the article is missing or another
+ * reader's.
+ */
+export const revertArticleStatus = async (
+  userId: string,
+  articleId: number,
+  previousStatus: ArticleStatus,
+): Promise<void> => {
+  previousStatusOf(
+    articleId,
+    previousStatus,
+    await transition(userId, [articleId], previousStatus, undefined),
+  );
+};
+
+/**
+ * Files the AI's verdict that an article does not belong in the reader's
+ * inbox. Only an UNREAD article is filtered: one the reader already saved,
+ * dismissed or filtered keeps its status and its time. Returns whether the
+ * article was filtered.
+ */
+export const applyFilterVerdict = async (
+  userId: string,
+  articleId: number,
+  filterReason: string,
+): Promise<boolean> => {
+  const { count } = await prisma.article.updateMany({
+    where: { id: articleId, userId, status: "UNREAD" },
+    data: statusData("FILTERED", requireFilterReason(filterReason)),
+  });
+  return count > 0;
+};
+
+/**
+ * Dismisses the reader's UNREAD articles in one feed or category published at
+ * or before `publishedBefore`. Articles saved for later stay. Returns how many
+ * were dismissed.
+ */
+export const dismissUnreadPublishedBefore = async (
+  userId: string,
+  scope: { feedId: number } | { categoryId: number },
+  publishedBefore: Date,
+): Promise<number> => {
+  const { count } = await prisma.article.updateMany({
+    where: {
+      ...("feedId" in scope
+        ? { feedId: scope.feedId }
+        : { feed: { is: { feedCategoryId: scope.categoryId } } }),
+      publicationDate: { lte: publishedBefore },
+      status: "UNREAD",
+      userId,
+    },
+    data: statusData("DISMISSED"),
+  });
+  return count;
 };

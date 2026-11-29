@@ -1,7 +1,19 @@
 import prisma from "@/lib/prismaClient";
-import { changeArticleStatus, type StatusChange } from "@/lib/triage";
+import {
+  applyFilterVerdict,
+  changeArticleStatus,
+  changeOneArticleStatus,
+  dismissUnreadPublishedBefore,
+  revertArticleStatus,
+  type StatusChange,
+} from "@/lib/triage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createArticle, createFeed, createUser } from "../helpers/factories";
+import {
+  createArticle,
+  createCategory,
+  createFeed,
+  createUser,
+} from "../helpers/factories";
 
 const longAgo = new Date("2020-01-01T00:00:00Z");
 
@@ -324,5 +336,280 @@ describe("changeArticleStatus", () => {
         expect(updated.filterReason).toBe("Off topic.");
       },
     );
+  });
+});
+
+describe("changeOneArticleStatus", () => {
+  it("returns the status the article held before", async () => {
+    const article = await createArticle({
+      userId,
+      feedId,
+      status: "DISMISSED",
+    });
+
+    expect(
+      await changeOneArticleStatus(userId, article.id, {
+        status: "READ_LATER",
+      }),
+    ).toBe("DISMISSED");
+    expect((await reload(article.id)).status).toBe("READ_LATER");
+  });
+
+  it("returns the target status, and keeps the time, when already there", async () => {
+    const article = await createArticle({
+      userId,
+      feedId,
+      status: "DISMISSED",
+      statusChangedAt: longAgo,
+    });
+
+    expect(
+      await changeOneArticleStatus(userId, article.id, { status: "DISMISSED" }),
+    ).toBe("DISMISSED");
+    expect((await reload(article.id)).statusChangedAt).toEqual(longAgo);
+  });
+
+  it("refuses another reader's article and leaves it alone", async () => {
+    const other = await createUser();
+    const otherFeed = await createFeed({ userId: other.id });
+    const theirs = await createArticle({
+      userId: other.id,
+      feedId: otherFeed.id,
+    });
+
+    await expect(
+      changeOneArticleStatus(userId, theirs.id, { status: "DISMISSED" }),
+    ).rejects.toThrow();
+    expect((await reload(theirs.id)).status).toBe("UNREAD");
+  });
+});
+
+describe("revertArticleStatus", () => {
+  it.each([
+    ["DISMISSED", { status: "READ_LATER" }],
+    ["READ_LATER", { status: "DISMISSED" }],
+    ["UNREAD", { status: "FILTERED", filterReason: "Not for me." }],
+    ["READ_LATER", { status: "UNREAD" }],
+  ] as const)(
+    "puts a %s article back after it was changed to %o",
+    async (status, change) => {
+      const article = await createArticle({ userId, feedId, status });
+
+      const previous = await changeOneArticleStatus(userId, article.id, change);
+      await revertArticleStatus(userId, article.id, previous);
+
+      expect((await reload(article.id)).status).toBe(status);
+    },
+  );
+
+  it("puts a restored article back into FILTERED with its reason", async () => {
+    const article = await createArticle({
+      userId,
+      feedId,
+      status: "FILTERED",
+      filterReason: "Off topic.",
+    });
+
+    const previous = await changeOneArticleStatus(userId, article.id, {
+      status: "UNREAD",
+    });
+    expect((await reload(article.id)).filterReason).toBe("Off topic.");
+    await revertArticleStatus(userId, article.id, previous);
+
+    const updated = await reload(article.id);
+    expect(updated.status).toBe("FILTERED");
+    expect(updated.filterReason).toBe("Off topic.");
+  });
+
+  it("leaves the time alone when undoing a change that changed nothing", async () => {
+    const article = await createArticle({
+      userId,
+      feedId,
+      status: "DISMISSED",
+      statusChangedAt: longAgo,
+    });
+
+    const previous = await changeOneArticleStatus(userId, article.id, {
+      status: "DISMISSED",
+    });
+    await revertArticleStatus(userId, article.id, previous);
+
+    const updated = await reload(article.id);
+    expect(updated.status).toBe("DISMISSED");
+    expect(updated.statusChangedAt).toEqual(longAgo);
+  });
+
+  it("refuses another reader's article and leaves it alone", async () => {
+    const other = await createUser();
+    const otherFeed = await createFeed({ userId: other.id });
+    const theirs = await createArticle({
+      userId: other.id,
+      feedId: otherFeed.id,
+    });
+
+    await expect(
+      revertArticleStatus(userId, theirs.id, "DISMISSED"),
+    ).rejects.toThrow();
+    expect((await reload(theirs.id)).status).toBe("UNREAD");
+  });
+});
+
+describe("applyFilterVerdict", () => {
+  it("filters an unread article with the reason and stamps the time", async () => {
+    const article = await createArticle({
+      userId,
+      feedId,
+      statusChangedAt: longAgo,
+    });
+
+    expect(await applyFilterVerdict(userId, article.id, " Off topic. ")).toBe(
+      true,
+    );
+
+    const updated = await reload(article.id);
+    expect(updated.status).toBe("FILTERED");
+    expect(updated.filterReason).toBe("Off topic.");
+    expect(updated.statusChangedAt.getTime()).toBeGreaterThan(
+      longAgo.getTime(),
+    );
+  });
+
+  it.each(["READ_LATER", "DISMISSED", "FILTERED"] as const)(
+    "leaves a %s article as the reader left it",
+    async (status) => {
+      const article = await createArticle({
+        userId,
+        feedId,
+        status,
+        statusChangedAt: longAgo,
+        filterReason: status === "FILTERED" ? "Earlier." : null,
+      });
+
+      expect(await applyFilterVerdict(userId, article.id, "Off topic.")).toBe(
+        false,
+      );
+
+      const updated = await reload(article.id);
+      expect(updated.status).toBe(status);
+      expect(updated.statusChangedAt).toEqual(longAgo);
+      expect(updated.filterReason).toBe(
+        status === "FILTERED" ? "Earlier." : null,
+      );
+    },
+  );
+
+  it("needs a reason", async () => {
+    const article = await createArticle({ userId, feedId });
+
+    await expect(applyFilterVerdict(userId, article.id, " ")).rejects.toThrow(
+      "needs a reason",
+    );
+    expect((await reload(article.id)).status).toBe("UNREAD");
+  });
+
+  it("leaves another reader's article alone", async () => {
+    const other = await createUser();
+    const otherFeed = await createFeed({ userId: other.id });
+    const theirs = await createArticle({
+      userId: other.id,
+      feedId: otherFeed.id,
+    });
+
+    expect(await applyFilterVerdict(userId, theirs.id, "Off topic.")).toBe(
+      false,
+    );
+    expect((await reload(theirs.id)).status).toBe("UNREAD");
+  });
+});
+
+describe("dismissUnreadPublishedBefore", () => {
+  const cutoff = new Date("2026-01-01T00:00:00Z");
+  const old = new Date("2025-06-01T00:00:00Z");
+  const recent = new Date("2026-06-01T00:00:00Z");
+
+  it("dismisses only the feed's unread articles published by the cutoff", async () => {
+    const otherFeedId = (await createFeed({ userId })).id;
+    const oldUnread = await createArticle({
+      userId,
+      feedId,
+      publicationDate: old,
+      statusChangedAt: longAgo,
+    });
+    const oldReadLater = await createArticle({
+      userId,
+      feedId,
+      publicationDate: old,
+      status: "READ_LATER",
+    });
+    const recentUnread = await createArticle({
+      userId,
+      feedId,
+      publicationDate: recent,
+    });
+    const elsewhere = await createArticle({
+      userId,
+      feedId: otherFeedId,
+      publicationDate: old,
+    });
+
+    expect(await dismissUnreadPublishedBefore(userId, { feedId }, cutoff)).toBe(
+      1,
+    );
+
+    const dismissed = await reload(oldUnread.id);
+    expect(dismissed.status).toBe("DISMISSED");
+    expect(dismissed.statusChangedAt.getTime()).toBeGreaterThan(
+      longAgo.getTime(),
+    );
+    expect((await reload(oldReadLater.id)).status).toBe("READ_LATER");
+    expect((await reload(recentUnread.id)).status).toBe("UNREAD");
+    expect((await reload(elsewhere.id)).status).toBe("UNREAD");
+  });
+
+  it("dismisses across the feeds of a category", async () => {
+    const category = await createCategory({ userId });
+    const inCategory = await createFeed({
+      userId,
+      feedCategoryId: category.id,
+    });
+    const article = await createArticle({
+      userId,
+      feedId: inCategory.id,
+      publicationDate: old,
+    });
+    const outside = await createArticle({
+      userId,
+      feedId,
+      publicationDate: old,
+    });
+
+    expect(
+      await dismissUnreadPublishedBefore(
+        userId,
+        { categoryId: category.id },
+        cutoff,
+      ),
+    ).toBe(1);
+    expect((await reload(article.id)).status).toBe("DISMISSED");
+    expect((await reload(outside.id)).status).toBe("UNREAD");
+  });
+
+  it("leaves another reader's articles alone", async () => {
+    const other = await createUser();
+    const otherFeed = await createFeed({ userId: other.id });
+    const theirs = await createArticle({
+      userId: other.id,
+      feedId: otherFeed.id,
+      publicationDate: old,
+    });
+
+    expect(
+      await dismissUnreadPublishedBefore(
+        userId,
+        { feedId: otherFeed.id },
+        cutoff,
+      ),
+    ).toBe(0);
+    expect((await reload(theirs.id)).status).toBe("UNREAD");
   });
 });

@@ -35,3 +35,6 @@ export const isInInbox = (status: ArticleStatus): boolean =>
  * `"use server"`, and a server-action module may only export async functions.
  */
 export const READER_FILTER_REASON = "You marked this as not interested.";
+
+/** Shown for a filtered article whose verdict came without a reason. */
+export const FEED_FILTER_REASON = "Filtered against this feed's keywords.";

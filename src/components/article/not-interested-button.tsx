@@ -69,7 +69,7 @@ const NotInterestedButton = ({
     setSuggestions({ status: "generating" });
     setAdded([]);
 
-    await markArticleAsNotInteresting(article.id);
+    setPreviousStatus(await markArticleAsNotInteresting(article.id));
 
     try {
       const generated = await suggestFilterKeywords(article.id);

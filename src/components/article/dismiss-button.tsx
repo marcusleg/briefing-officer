@@ -4,8 +4,8 @@ import { Article } from "@/generated/prisma/client";
 import { isInInbox } from "@/lib/article";
 import {
   dismissArticle,
+  markArticleAsUnread,
   restoreArticleStatus,
-  restoreArticleToInbox,
 } from "@/lib/repository/articleRepository";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
@@ -24,9 +24,8 @@ const DismissButton = ({
   const isInbox = isInInbox(article.status);
 
   const handleDismiss = async () => {
-    const previous = article.status;
     setIsSubmitting(true);
-    await dismissArticle(article.id);
+    const previous = await dismissArticle(article.id);
     setIsSubmitting(false);
     onAfterDismiss?.();
 
@@ -40,9 +39,8 @@ const DismissButton = ({
   };
 
   const handleRestore = async () => {
-    const previous = article.status;
     setIsSubmitting(true);
-    await restoreArticleToInbox(article.id);
+    const previous = await markArticleAsUnread(article.id);
     setIsSubmitting(false);
 
     toast("Article restored to your inbox", {

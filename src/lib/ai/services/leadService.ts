@@ -1,9 +1,11 @@
 import { FeedFilterKind } from "@/generated/prisma/client";
 import { buildLeadPrompt, systemPrompt } from "@/lib/ai/prompts";
 import { getFirstConfiguredLanguageModel } from "@/lib/ai/registry";
+import { FEED_FILTER_REASON } from "@/lib/article";
 import { normalizeLanguage } from "@/lib/language";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
+import { applyFilterVerdict } from "@/lib/triage";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { trackTokenUsage } from "./tokenUsageService";
@@ -119,36 +121,24 @@ export const generateAiLead = async (articleId: number) => {
 
   const language = normalizeLanguage(object.language);
 
-  // Filtering happens in this same write rather than through
-  // `@/lib/triage` or `@/lib/articleStatus`, which otherwise own every status
-  // change. Routing it there would mean a second round trip or a row that
-  // briefly holds a lead with no verdict. It writes `statusChangedAt` alongside
-  // `status` just as they do. Do not add a second exception without revisiting
-  // the design.
-
-  // This function is not only called at ingest, where the design intends
-  // filtering to happen. `article-card.tsx` also calls it lazily from the
-  // client to backfill a lead for any rendered article that is missing one —
-  // including a `DISMISSED` or `READ_LATER` article whose lead generation failed
-  // the first time around. Without this guard, a late verdict could flip an
-  // article the reader already acted on into `FILTERED`, silently pulling it
-  // out of Read Later or clobbering its dismissal time. Only an article still
-  // sitting in the inbox (`UNREAD`) is eligible to be filtered.
-  const shouldApplyFilterVerdict = filtered && article.status === "UNREAD";
+  // A verdict only lands on an article still UNREAD: the reader may have saved,
+  // dismissed or filtered it while the model was writing, or before a retried
+  // job ran. The verdict is filed before the lead so the inbox never shows an
+  // article it is about to drop.
+  const appliedFilter =
+    filtered &&
+    (await applyFilterVerdict(
+      article.userId,
+      articleId,
+      filterReason?.trim() || FEED_FILTER_REASON,
+    ));
 
   // One nested write, so the language cannot drift out of step with the lead
-  // it was determined alongside, nor the verdict from the reason for it.
+  // it was determined alongside.
   await prisma.article.update({
     where: { id: articleId },
     data: {
       language,
-      ...(shouldApplyFilterVerdict
-        ? {
-            status: "FILTERED" as const,
-            statusChangedAt: new Date(),
-            filterReason,
-          }
-        : {}),
       lead: {
         upsert: {
           create: { text: object.lead },
@@ -171,6 +161,7 @@ export const generateAiLead = async (articleId: number) => {
       feedId: article.feedId,
       language,
       filtered,
+      appliedFilter,
       model: model.modelId,
       tokenUsage: usage,
     },
