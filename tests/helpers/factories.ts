@@ -53,6 +53,7 @@ export const createArticle = (overrides: {
   userId: string;
   feedId: number;
   title?: string;
+  description?: string;
   link?: string;
   publicationDate?: Date;
   archived?: boolean;
@@ -65,6 +66,7 @@ export const createArticle = (overrides: {
       userId: overrides.userId,
       feedId: overrides.feedId,
       title: overrides.title ?? "Test Article",
+      description: overrides.description,
       link: overrides.link ?? `https://example.com/article/${randomUUID()}`,
       publicationDate: overrides.publicationDate ?? new Date(),
       archived: overrides.archived ?? false,

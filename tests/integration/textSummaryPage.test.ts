@@ -9,10 +9,6 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
-// The article actions import services that load a model at import.
-vi.mock("@/lib/ai/registry", () => ({
-  getFirstConfiguredLanguageModel: vi.fn().mockResolvedValue({}),
-}));
 
 import TextSummary from "@/app/feed/[feedId]/article/[articleId]/text-summary/page";
 import Chat from "@/components/chat/chat";

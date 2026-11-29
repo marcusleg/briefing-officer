@@ -29,7 +29,6 @@ vi.mock("@/lib/prismaClient", () => {
 vi.mock("@/lib/logger", () => ({
   default: { error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("@/lib/ai/services/leadService", () => ({ generateAiLead: vi.fn() }));
 
 import type { Feed } from "@/generated/prisma/client";
 import { scrapeFeed } from "@/lib/scraper";
