@@ -1,5 +1,11 @@
-"use server";
-
+/**
+ * The reader's statistics, for the feed dashboard and the navigation badges.
+ *
+ * Every function takes the reader's id. Deliberately not `"use server"`: an
+ * exported function there becomes a server action a client could call with any
+ * `userId`. Only server code may import this module; the dashboard reaches it
+ * through `loadFeedDashboard`, which resolves the signed-in reader first.
+ */
 import { ArticleStatus } from "@/generated/prisma/client";
 import { countArticles } from "@/lib/articleViews";
 import prisma from "@/lib/prismaClient";
@@ -8,13 +14,11 @@ import {
   shapeArticlesPerFeedPerDay,
   shapeTokenUsage,
 } from "@/lib/repository/statsTransforms";
-import { getUserId } from "@/lib/repository/userRepository";
 
-export const getNumberOfReadLaterArticles = async () =>
-  countArticles(await getUserId(), "readLater");
+export const getNumberOfReadLaterArticles = async (userId: string) =>
+  countArticles(userId, "readLater");
 
-export const getNumberOfUnreadArticles = async () => {
-  const userId = await getUserId();
+export const getNumberOfUnreadArticles = async (userId: string) => {
   return prisma.article.count({
     where: {
       status: "UNREAD",
@@ -23,8 +27,7 @@ export const getNumberOfUnreadArticles = async () => {
   });
 };
 
-export const getUnreadArticlesPerFeed = async () => {
-  const userId = await getUserId();
+export const getUnreadArticlesPerFeed = async (userId: string) => {
   const feedWithUnreadArticleCount = await prisma.feed.findMany({
     include: {
       _count: {
@@ -50,8 +53,7 @@ export const getUnreadArticlesPerFeed = async () => {
  * When the oldest article still waiting to be read was published, or `null`
  * when nothing is unread.
  */
-export const getOldestUnreadPublicationDate = async () => {
-  const userId = await getUserId();
+export const getOldestUnreadPublicationDate = async (userId: string) => {
   const oldest = await prisma.article.findFirst({
     select: { publicationDate: true },
     where: { status: "UNREAD", userId },
@@ -68,9 +70,7 @@ export const getOldestUnreadPublicationDate = async () => {
  * them. Colors follow this list's order, and `id` only ever grows, so adding a
  * feed appends rather than re-coloring the ones already there.
  */
-export const getChartFeeds = async () => {
-  const userId = await getUserId();
-
+export const getChartFeeds = async (userId: string) => {
   return prisma.feed.findMany({
     select: { id: true, title: true },
     where: { userId },
@@ -126,8 +126,11 @@ const getFeedIds = async (userId: string) => {
 /**
  * New articles per day and per feed, filed under the day they were published.
  */
-export const getWeeklyArticleCountPerFeed = async (from: Date, to: Date) => {
-  const userId = await getUserId();
+export const getWeeklyArticleCountPerFeed = async (
+  userId: string,
+  from: Date,
+  to: Date,
+) => {
   const dates = getDaysInDateRange(from, to);
 
   if (dates.length === 0) return noArticlesPerFeed();
@@ -155,11 +158,11 @@ export const getWeeklyArticleCountPerFeed = async (from: Date, to: Date) => {
  * day they got there, so the chart can stack the day's total by feed.
  */
 const getStatusChangesPerFeedPerDay = async (
+  userId: string,
   status: ArticleStatus,
   from: Date,
   to: Date,
 ) => {
-  const userId = await getUserId();
   const dates = getDaysInDateRange(from, to);
 
   if (dates.length === 0) return noArticlesPerFeed();
@@ -183,20 +186,28 @@ const getStatusChangesPerFeedPerDay = async (
 };
 
 /** Articles the reader dismissed. */
-export const getDismissedArticlesPerDay = async (from: Date, to: Date) =>
-  getStatusChangesPerFeedPerDay("DISMISSED", from, to);
+export const getDismissedArticlesPerDay = async (
+  userId: string,
+  from: Date,
+  to: Date,
+) => getStatusChangesPerFeedPerDay(userId, "DISMISSED", from, to);
 
 /**
  * Articles that never made it to the reader — whether the model filtered them
  * against the feed's keywords or the reader rejected them by hand. This matches
  * what the Filtered view lists.
  */
-export const getFilteredArticlesPerDay = async (from: Date, to: Date) =>
-  getStatusChangesPerFeedPerDay("FILTERED", from, to);
+export const getFilteredArticlesPerDay = async (
+  userId: string,
+  from: Date,
+  to: Date,
+) => getStatusChangesPerFeedPerDay(userId, "FILTERED", from, to);
 
-export const getTokenUsageHistory = async (from: Date, to: Date) => {
-  const userId = await getUserId();
-
+export const getTokenUsageHistory = async (
+  userId: string,
+  from: Date,
+  to: Date,
+) => {
   const dates = getDaysInDateRange(from, to);
 
   const raw = await prisma.tokenUsage.findMany({
@@ -209,4 +220,46 @@ export const getTokenUsageHistory = async (from: Date, to: Date) => {
   });
 
   return shapeTokenUsage(raw, dates.length);
+};
+
+/** A range-bound snapshot of everything the feed dashboard shows. */
+export type FeedDashboard = Awaited<ReturnType<typeof getFeedDashboard>>;
+
+/**
+ * Everything the feed dashboard shows for the range from `from` to `to`. The
+ * feed list and the unread breakdown are snapshots of right now and do not
+ * depend on the range.
+ */
+export const getFeedDashboard = async (
+  userId: string,
+  from: Date,
+  to: Date,
+) => {
+  const [
+    feeds,
+    unreadPerFeed,
+    oldestUnread,
+    tokenUsage,
+    newArticles,
+    dismissedArticles,
+    filteredArticles,
+  ] = await Promise.all([
+    getChartFeeds(userId),
+    getUnreadArticlesPerFeed(userId),
+    getOldestUnreadPublicationDate(userId),
+    getTokenUsageHistory(userId, from, to),
+    getWeeklyArticleCountPerFeed(userId, from, to),
+    getDismissedArticlesPerDay(userId, from, to),
+    getFilteredArticlesPerDay(userId, from, to),
+  ]);
+
+  return {
+    feeds,
+    unreadPerFeed,
+    oldestUnread,
+    tokenUsage,
+    newArticles,
+    dismissedArticles,
+    filteredArticles,
+  };
 };
