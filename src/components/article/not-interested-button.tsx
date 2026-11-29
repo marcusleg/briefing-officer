@@ -1,5 +1,6 @@
 "use client";
 
+import { addFeedFilter, removeFeedFilter } from "@/app/feed/actions";
 import {
   markArticleAsNotInteresting,
   undoArticleStatusChange,
@@ -16,10 +17,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Article } from "@/generated/prisma/client";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { sortKeywords } from "@/lib/feedFilters";
-import {
-  addFeedFilter,
-  removeFeedFilter,
-} from "@/lib/repository/feedRepository";
 import { ThumbsDownIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

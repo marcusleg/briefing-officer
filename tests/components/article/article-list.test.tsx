@@ -22,7 +22,7 @@ vi.mock("@/lib/ai/services/filterSuggestionService", () => ({
   suggestFilterKeywords: vi.fn(),
 }));
 
-vi.mock("@/lib/repository/feedRepository", () => ({
+vi.mock("@/app/feed/actions", () => ({
   addFeedFilter: vi.fn().mockResolvedValue(undefined),
   removeFeedFilter: vi.fn().mockResolvedValue(undefined),
 }));

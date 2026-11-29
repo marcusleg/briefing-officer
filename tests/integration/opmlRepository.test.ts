@@ -1,15 +1,9 @@
 import prisma from "@/lib/prismaClient";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createCategory, createFeed, createUser } from "../helpers/factories";
-
-// --- Boundary mocks (hoisted by Vitest) ---
-vi.mock("@/lib/repository/userRepository", () => ({
-  getUserId: vi.fn(),
-}));
 
 import { DEFAULT_DISINTERESTS } from "@/lib/feedFilters";
 import { exportOpml, importOpml } from "@/lib/repository/opmlRepository";
-import { getUserId } from "@/lib/repository/userRepository";
 
 let userId: string;
 
@@ -36,12 +30,12 @@ const queuedRefreshes = async () =>
 beforeEach(async () => {
   const user = await createUser();
   userId = user.id;
-  vi.mocked(getUserId).mockResolvedValue(userId);
 });
 
 describe("opmlRepository.importOpml", () => {
   it("creates feeds and categories from the file and reports the counts", async () => {
     const result = await importOpml(
+      userId,
       formWith(
         opml(
           `<outline text="Tech">${feedOutline("LWN", "https://lwn.example/feed")}</outline>` +
@@ -83,6 +77,7 @@ describe("opmlRepository.importOpml", () => {
 
   it("seeds the default disinterests on every imported feed", async () => {
     await importOpml(
+      userId,
       formWith(opml(feedOutline("One", "https://one.example/feed"))),
     );
 
@@ -100,6 +95,7 @@ describe("opmlRepository.importOpml", () => {
     const existing = await createCategory({ userId, name: "Tech" });
 
     const result = await importOpml(
+      userId,
       formWith(
         opml(
           `<outline text="tech">${feedOutline("LWN", "https://lwn.example/feed")}</outline>`,
@@ -115,6 +111,7 @@ describe("opmlRepository.importOpml", () => {
 
   it("creates a category once when several entries share it", async () => {
     const result = await importOpml(
+      userId,
       formWith(
         opml(
           `<outline text="Tech">${feedOutline("A", "https://a.example/feed")}${feedOutline("B", "https://b.example/feed")}</outline>`,
@@ -140,6 +137,7 @@ describe("opmlRepository.importOpml", () => {
     });
 
     const result = await importOpml(
+      userId,
       formWith(
         opml(
           `<outline text="Other">${feedOutline("New title", "https://lwn.example/feed")}</outline>`,
@@ -162,6 +160,7 @@ describe("opmlRepository.importOpml", () => {
 
   it("imports a URL listed twice in the file only once", async () => {
     const result = await importOpml(
+      userId,
       formWith(
         opml(
           feedOutline("First", "https://dup.example/feed") +
@@ -178,6 +177,7 @@ describe("opmlRepository.importOpml", () => {
     await createFeed({ userId, link: "https://dup.example/feed" });
 
     const result = await importOpml(
+      userId,
       formWith(
         opml(
           feedOutline("First", "https://dup.example/feed") +
@@ -191,6 +191,7 @@ describe("opmlRepository.importOpml", () => {
 
   it("reports entries whose URL is not http(s) and imports the rest", async () => {
     const result = await importOpml(
+      userId,
       formWith(
         opml(
           feedOutline("Broken", "not a url") +
@@ -211,6 +212,7 @@ describe("opmlRepository.importOpml", () => {
 
   it("queues a refresh for every imported feed and returns at once", async () => {
     await importOpml(
+      userId,
       formWith(
         opml(
           feedOutline("A", "https://a.example/feed") +
@@ -234,6 +236,7 @@ describe("opmlRepository.importOpml", () => {
     await createFeed({ userId: other.id, link: "https://shared.example/feed" });
 
     const result = await importOpml(
+      userId,
       formWith(opml(feedOutline("Shared", "https://shared.example/feed"))),
     );
 
@@ -243,7 +246,7 @@ describe("opmlRepository.importOpml", () => {
   });
 
   it("rejects a file that is not OPML without writing anything", async () => {
-    const result = await importOpml(formWith("<rss><channel/></rss>"));
+    const result = await importOpml(userId, formWith("<rss><channel/></rss>"));
 
     expect(result).toEqual({
       ok: false,
@@ -254,11 +257,11 @@ describe("opmlRepository.importOpml", () => {
   });
 
   it("rejects a missing or empty file", async () => {
-    expect(await importOpml(new FormData())).toEqual({
+    expect(await importOpml(userId, new FormData())).toEqual({
       ok: false,
       error: "Choose an OPML file to import.",
     });
-    expect(await importOpml(formWith(""))).toEqual({
+    expect(await importOpml(userId, formWith(""))).toEqual({
       ok: false,
       error: "Choose an OPML file to import.",
     });
@@ -280,7 +283,7 @@ describe("opmlRepository.exportOpml", () => {
       link: "https://loose.example/feed",
     });
 
-    const result = await exportOpml();
+    const result = await exportOpml(userId);
 
     expect(result).toContain("<title>Briefing Officer feeds</title>");
     expect(result).toContain(
@@ -305,7 +308,7 @@ describe("opmlRepository.exportOpml", () => {
       link: "https://mine.example/feed",
     });
 
-    const result = await exportOpml();
+    const result = await exportOpml(userId);
 
     expect(result).toContain("Mine");
     expect(result).not.toContain("Theirs");
@@ -313,7 +316,7 @@ describe("opmlRepository.exportOpml", () => {
   });
 
   it("exports a valid document when the user has no feeds", async () => {
-    const result = await exportOpml();
+    const result = await exportOpml(userId);
 
     expect(result).toContain("<body>\n  </body>");
   });

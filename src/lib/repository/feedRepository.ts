@@ -1,15 +1,21 @@
-"use server";
-
 import { FeedFilterKind, Prisma } from "@/generated/prisma/client";
 import { dedupeKeywords, sortKeywords } from "@/lib/feedFilters";
 import { enqueue, enqueueMany } from "@/lib/jobs/jobRepository";
 import { wakeWorker } from "@/lib/jobs/worker";
 import prisma from "@/lib/prismaClient";
 import { CategorySchema, FeedSchema } from "@/lib/repository/feedSchema";
-import { getUserId } from "@/lib/repository/userRepository";
 import { parseFeed } from "htmlparser2";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+
+/**
+ * The reader's feeds, categories and keyword filters.
+ *
+ * Callers pass the id of the signed-in reader. This module must never be
+ * imported by a `"use server"` module that exports these functions, or a
+ * browser could pass any user id. Clients reach it through the server actions
+ * in `@/app/feed/actions`, which resolve the signed-in reader first.
+ */
 
 /**
  * Deduplicated in JavaScript rather than with `createMany({ skipDuplicates })`,
@@ -34,10 +40,9 @@ const filterRows = (
 ];
 
 /**
- * Ownership guards. Every export of this module is a server action a client
- * can call with any id, so an id is only acted on once it is known to belong
- * to the signed-in reader. Someone else's row is reported exactly like a
- * missing one.
+ * Ownership guards. The server actions forward feed and category ids straight
+ * from the client, so an id is only acted on once it is known to belong to the
+ * reader. Someone else's row is reported exactly like a missing one.
  */
 const ensureOwnFeed = async (feedId: number, userId: string) => {
   const feed = await prisma.feed.findFirst({
@@ -67,8 +72,7 @@ const ensureOwnCategory = async (
   }
 };
 
-export const createFeed = async (feed: FeedSchema) => {
-  const userId = await getUserId();
+export const createFeed = async (userId: string, feed: FeedSchema) => {
   await ensureOwnCategory(feed.feedCategoryId, userId);
 
   const fetchedFeed = await fetch(feed.link).then((res) => res.text());
@@ -98,12 +102,10 @@ export const createFeed = async (feed: FeedSchema) => {
 
   revalidatePath("/feed", "layout");
 
-  await refreshFeed(createdFeed.id);
+  await refreshFeed(userId, createdFeed.id);
 };
 
-export const deleteFeed = async (feedId: number) => {
-  const userId = await getUserId();
-
+export const deleteFeed = async (userId: string, feedId: number) => {
   await prisma.article.deleteMany({ where: { feedId: feedId, userId } });
   await prisma.feed.delete({ where: { id: feedId, userId } });
 
@@ -116,8 +118,8 @@ export const deleteFeed = async (feedId: number) => {
  * matter here. The worker picks the job up within milliseconds; open pages
  * learn about new articles over the event stream.
  */
-export const refreshFeed = async (feedId: number) => {
-  await ensureOwnFeed(feedId, await getUserId());
+export const refreshFeed = async (userId: string, feedId: number) => {
+  await ensureOwnFeed(feedId, userId);
 
   await enqueue("REFRESH_FEED", feedId);
   wakeWorker();
@@ -136,18 +138,22 @@ const queueRefreshes = async (where: Prisma.FeedWhereInput) => {
   wakeWorker();
 };
 
-export const refreshCategoryFeeds = async (categoryId: number) => {
-  const userId = await getUserId();
+export const refreshCategoryFeeds = async (
+  userId: string,
+  categoryId: number,
+) => {
   await queueRefreshes({ userId, feedCategoryId: categoryId });
 };
 
-export const refreshFeeds = async () => {
-  const userId = await getUserId();
+export const refreshFeeds = async (userId: string) => {
   await queueRefreshes({ userId });
 };
 
-export const updateFeed = async (feedId: number, feed: FeedSchema) => {
-  const userId = await getUserId();
+export const updateFeed = async (
+  userId: string,
+  feedId: number,
+  feed: FeedSchema,
+) => {
   await ensureOwnCategory(feed.feedCategoryId, userId);
 
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -169,21 +175,19 @@ export const updateFeed = async (feedId: number, feed: FeedSchema) => {
 
   revalidatePath("/feed", "layout");
 
-  await refreshFeed(feedId);
+  await refreshFeed(userId, feedId);
 };
 
-export const getUserCategories = async () => {
-  const userId = await getUserId();
-
-  return prisma.feedCategory.findMany({
+export const getCategories = async (userId: string) =>
+  prisma.feedCategory.findMany({
     where: { userId },
     orderBy: { name: "asc" },
   });
-};
 
-export const createCategory = async (category: CategorySchema) => {
-  const userId = await getUserId();
-
+export const createCategory = async (
+  userId: string,
+  category: CategorySchema,
+) => {
   await prisma.feedCategory.create({
     data: {
       ...category,
@@ -195,11 +199,10 @@ export const createCategory = async (category: CategorySchema) => {
 };
 
 export const updateCategory = async (
+  userId: string,
   categoryId: number,
   category: CategorySchema,
 ) => {
-  const userId = await getUserId();
-
   await prisma.feedCategory.update({
     where: { id: categoryId, userId },
     data: {
@@ -210,8 +213,7 @@ export const updateCategory = async (
   revalidatePath("/feed", "layout");
 };
 
-export const deleteCategory = async (categoryId: number) => {
-  const userId = await getUserId();
+export const deleteCategory = async (userId: string, categoryId: number) => {
   await ensureOwnCategory(categoryId, userId);
 
   await prisma.$transaction([
@@ -229,8 +231,8 @@ export const deleteCategory = async (categoryId: number) => {
   revalidatePath("/feed", "layout");
 };
 
-export const getFeedFilters = async (feedId: number) => {
-  await ensureOwnFeed(feedId, await getUserId());
+export const getFeedFilters = async (userId: string, feedId: number) => {
+  await ensureOwnFeed(feedId, userId);
 
   const filters = await prisma.feedFilter.findMany({
     where: { feedId },
@@ -260,11 +262,12 @@ export const getFeedFilters = async (feedId: number) => {
  * "politics" as the same entry elsewhere in this feature.
  */
 export const addFeedFilter = async (
+  userId: string,
   feedId: number,
   kind: FeedFilterKind,
   text: string,
 ) => {
-  await ensureOwnFeed(feedId, await getUserId());
+  await ensureOwnFeed(feedId, userId);
 
   const existing = await prisma.feedFilter.findMany({
     where: { feedId, kind },
@@ -292,11 +295,12 @@ export const addFeedFilter = async (
 };
 
 export const removeFeedFilter = async (
+  userId: string,
   feedId: number,
   kind: FeedFilterKind,
   text: string,
 ) => {
-  await ensureOwnFeed(feedId, await getUserId());
+  await ensureOwnFeed(feedId, userId);
 
   await prisma.feedFilter.deleteMany({ where: { feedId, kind, text } });
 

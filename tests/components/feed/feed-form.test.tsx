@@ -1,18 +1,15 @@
+import { getCategories, getFeedFilters } from "@/app/feed/actions";
 import FeedForm from "@/components/feed/feed-form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { Feed } from "@/generated/prisma/client";
 import { DEFAULT_DISINTERESTS } from "@/lib/feedFilters";
-import {
-  getFeedFilters,
-  getUserCategories,
-} from "@/lib/repository/feedRepository";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/repository/feedRepository", () => ({
+vi.mock("@/app/feed/actions", () => ({
   createFeed: vi.fn().mockResolvedValue(undefined),
   updateFeed: vi.fn().mockResolvedValue(undefined),
-  getUserCategories: vi.fn(),
+  getCategories: vi.fn(),
   getFeedFilters: vi.fn(),
 }));
 
@@ -47,7 +44,7 @@ const makeFeed = (): Feed =>
 
 describe("FeedForm", () => {
   it("prefills the default disinterests as removable badges for a new feed", async () => {
-    vi.mocked(getUserCategories).mockResolvedValue([]);
+    vi.mocked(getCategories).mockResolvedValue([]);
 
     renderForm();
 
@@ -59,7 +56,7 @@ describe("FeedForm", () => {
   });
 
   it("does not prefill the default disinterests when editing an existing feed", async () => {
-    vi.mocked(getUserCategories).mockResolvedValue([]);
+    vi.mocked(getCategories).mockResolvedValue([]);
     // The edited feed has no disinterests of its own — proving the empty
     // list on screen came from getFeedFilters, not from the defaults the
     // new-feed branch prefills.

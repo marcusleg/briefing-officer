@@ -1,12 +1,12 @@
+import { importOpml } from "@/app/feed/actions";
 import ImportOpmlDialog from "@/components/navigation/import-opml-dialog";
 import type { OpmlImportResult } from "@/lib/opml";
-import { importOpml } from "@/lib/repository/opmlRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/repository/opmlRepository", () => ({
+vi.mock("@/app/feed/actions", () => ({
   importOpml: vi.fn(),
 }));
 

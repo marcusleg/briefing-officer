@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteCategory } from "@/app/feed/actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +12,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { FeedCategory } from "@/generated/prisma/client";
-import { deleteCategory } from "@/lib/repository/feedRepository";
 import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

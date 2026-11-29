@@ -1,18 +1,18 @@
 import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
-import RefreshCategoryButton from "@/app/feed/category/[categoryId]/refresh-category-button";
-import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
-import { LiveUpdatesContext } from "@/components/live-updates";
 import {
   refreshCategoryFeeds,
   refreshFeed,
   refreshFeeds,
-} from "@/lib/repository/feedRepository";
+} from "@/app/feed/actions";
+import RefreshCategoryButton from "@/app/feed/category/[categoryId]/refresh-category-button";
+import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
+import { LiveUpdatesContext } from "@/components/live-updates";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/repository/feedRepository", () => ({
+vi.mock("@/app/feed/actions", () => ({
   refreshFeed: vi.fn().mockResolvedValue(undefined),
   refreshFeeds: vi.fn().mockResolvedValue(undefined),
   refreshCategoryFeeds: vi.fn().mockResolvedValue(undefined),

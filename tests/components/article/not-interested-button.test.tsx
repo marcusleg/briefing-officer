@@ -1,10 +1,10 @@
+import { addFeedFilter } from "@/app/feed/actions";
 import {
   markArticleAsNotInteresting,
   undoArticleStatusChange,
 } from "@/app/feed/article-actions";
 import NotInterestedButton from "@/components/article/not-interested-button";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
-import { addFeedFilter } from "@/lib/repository/feedRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
@@ -15,7 +15,7 @@ vi.mock("@/app/feed/article-actions", () => ({
   undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("@/lib/repository/feedRepository", () => ({
+vi.mock("@/app/feed/actions", () => ({
   addFeedFilter: vi.fn().mockResolvedValue(undefined),
   removeFeedFilter: vi.fn().mockResolvedValue(undefined),
 }));

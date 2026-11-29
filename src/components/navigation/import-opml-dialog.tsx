@@ -1,5 +1,6 @@
 "use client";
 
+import { importOpml } from "@/app/feed/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OpmlImportResult } from "@/lib/opml";
-import { importOpml } from "@/lib/repository/opmlRepository";
 import { LoaderCircle } from "lucide-react";
 import { FormEvent, useRef, useState } from "react";
 
