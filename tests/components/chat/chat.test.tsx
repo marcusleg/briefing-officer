@@ -1,8 +1,5 @@
-import Chat, {
-  DECLINED_BY_REPLY,
-  showsOnlyTextSummary,
-  transport,
-} from "@/components/chat/chat";
+import Chat, { transport } from "@/components/chat/chat";
+import { DECLINED_BY_REPLY } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { getArticleSources } from "@/lib/repository/chatRepository";
 import { useChat } from "@ai-sdk/react";
@@ -695,28 +692,6 @@ describe("opened on an article", () => {
     expect(
       screen.getByRole("textbox", { name: "Ask about this article" }),
     ).toBeInTheDocument();
-  });
-});
-
-describe("showsOnlyTextSummary", () => {
-  const ask = (id: string) => ({
-    id,
-    role: "user",
-    parts: [{ type: "text", text: "?" }],
-  });
-  const answer = (id: string) => ({
-    id,
-    role: "assistant",
-    parts: [{ type: "text", text: "." }],
-  });
-
-  it("holds until the reader asks their own first question", () => {
-    const opening = [ask("u1"), answer("a1")] as ChatUIMessage[];
-    const asked = [...opening, ask("u2")] as ChatUIMessage[];
-
-    expect(showsOnlyTextSummary([])).toBe(true);
-    expect(showsOnlyTextSummary(opening)).toBe(true);
-    expect(showsOnlyTextSummary(asked)).toBe(false);
   });
 });
 

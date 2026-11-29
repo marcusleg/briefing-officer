@@ -1,4 +1,4 @@
-import ChatMessage, { messageText } from "@/components/chat/chat-message";
+import ChatMessage from "@/components/chat/chat-message";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -520,19 +520,7 @@ describe("ChatMessage actions", () => {
   });
 });
 
-describe("messageText", () => {
-  it("joins the text parts like paragraphs and leaves out tool calls", () => {
-    expect(
-      messageText(
-        assistant([
-          { type: "text", text: "First." },
-          searchPart("output-available"),
-          { type: "text", text: "Second." },
-        ]),
-      ),
-    ).toBe("First.\n\nSecond.");
-  });
-
+describe("status changes in an answer", () => {
   it("renders a status change as a card in place, outside the chain of thought", async () => {
     const onApprovalResponse = vi.fn();
     render(

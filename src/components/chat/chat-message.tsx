@@ -19,12 +19,6 @@ const isToolPart = (
 ): part is ChatToolPart =>
   part.type === "tool-searchArticles" || part.type === "tool-getArticle";
 
-/** An answer's text, its parts separated like paragraphs. */
-export const messageText = (message: ChatUIMessage) =>
-  message.parts
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
-    .join("\n\n");
-
 const ChatMessage = ({
   message,
   answering = false,
