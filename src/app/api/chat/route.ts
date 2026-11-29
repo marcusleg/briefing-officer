@@ -1,8 +1,5 @@
 import { getOpenedArticleForUser } from "@/lib/ai/chat/articleTools";
-import {
-  compactEarlierTurns,
-  declineStaleApprovals,
-} from "@/lib/ai/chat/compactHistory";
+import { historyForModel } from "@/lib/ai/chat/conversation";
 import { createChatTools, type ChatUIMessage } from "@/lib/ai/chat/tools";
 import { buildChatSystemPrompt } from "@/lib/ai/prompts";
 import { getFirstConfiguredLanguageModel } from "@/lib/ai/registry";
@@ -125,10 +122,9 @@ export async function POST(request: Request) {
   const result = streamText({
     model,
     instructions: buildChatSystemPrompt({ today: new Date(), article }),
-    messages: await convertToModelMessages(
-      compactEarlierTurns(declineStaleApprovals(validation.data)),
-      { tools },
-    ),
+    messages: await convertToModelMessages(historyForModel(validation.data), {
+      tools,
+    }),
     tools,
     // The reader approves every status change in the chat before it runs; a
     // hostile article can make the model propose one, never apply it.

@@ -13,15 +13,23 @@ import {
   PromptInputTextarea,
   type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input";
-import ChatMessage, { messageText } from "@/components/chat/chat-message";
+import ChatMessage from "@/components/chat/chat-message";
 import { CopyAnswer } from "@/components/chat/copy-answer";
 import { ReadAloud, type SpeechEngine } from "@/components/chat/read-aloud";
 import type { NewTabHref } from "@/components/markdown/safe-markdown";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { articleIdFromPath, citedArticleIds } from "@/lib/ai/chat/articlePath";
-import { compactEarlierTurns } from "@/lib/ai/chat/compactHistory";
+import { articleIdFromPath } from "@/lib/ai/chat/articlePath";
+import {
+  citedArticles,
+  DECLINED_BY_REPLY,
+  historyForModel,
+  messageText,
+  newlyAppliedChanges,
+  pendingApprovalIds,
+  showsOnlyTextSummary,
+} from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { getArticleSources } from "@/lib/repository/chatRepository";
 import { cn } from "@/lib/utils";
@@ -48,8 +56,8 @@ import type { StickToBottomContext } from "use-stick-to-bottom";
 
 /**
  * The whole conversation goes to the route on every question. Earlier article
- * texts would soon pass its size limit, so they are sent as references only,
- * the way the route compacts them for the model anyway.
+ * texts would soon pass its size limit, so the chat sends the history the way
+ * the route prepares it for the model anyway.
  */
 const createTransport = (articleId?: number) =>
   new DefaultChatTransport<ChatUIMessage>({
@@ -64,7 +72,7 @@ const createTransport = (articleId?: number) =>
       body: {
         ...body,
         id,
-        messages: compactEarlierTurns(messages),
+        messages: historyForModel(messages),
         trigger,
         messageId,
         articleId,
@@ -81,13 +89,6 @@ export const transport = createTransport();
  */
 export const TEXT_SUMMARY_REQUEST = "Summarize this article.";
 
-/**
- * Whether a chat opened on an article still shows only its text summary,
- * which the reader reads from the top. Their own first question ends that.
- */
-export const showsOnlyTextSummary = (messages: ChatUIMessage[]) =>
-  messages.filter((message) => message.role === "user").length < 2;
-
 const hasStatus = (error: Error, statusCode: number) =>
   APICallError.isInstance(error) && error.statusCode === statusCode;
 
@@ -96,22 +97,6 @@ const isSessionExpired = (error: Error) => hasStatus(error, 401);
 
 /** Even compacted, a very long conversation can pass the route's size limit. */
 const isTooLong = (error: Error) => hasStatus(error, 413);
-
-/** The reason the model sees when the reader types instead of answering a card. */
-export const DECLINED_BY_REPLY = "The reader replied instead of approving.";
-
-/** The approval ids of the status-change cards still waiting in the last answer. */
-const pendingApprovalIds = (messages: ChatUIMessage[]) => {
-  const last = messages.at(-1);
-  if (last?.role !== "assistant") {
-    return [];
-  }
-  return last.parts.flatMap((part) =>
-    part.type === "tool-setArticleStatus" && part.state === "approval-requested"
-      ? [part.approval.id]
-      : [],
-  );
-};
 
 /**
  * The chat sends text only, so `PromptInput` must never pick up files: it would
@@ -194,24 +179,14 @@ const Chat = ({
   const router = useRouter();
   const refreshedCalls = useRef(new Set<string>());
   useEffect(() => {
-    let changed = false;
-    for (const message of messages) {
-      for (const part of message.parts) {
-        if (
-          part.type === "tool-setArticleStatus" &&
-          part.state === "output-available" &&
-          !("error" in part.output) &&
-          part.output.changed > 0 &&
-          !refreshedCalls.current.has(part.toolCallId)
-        ) {
-          refreshedCalls.current.add(part.toolCallId);
-          changed = true;
-        }
-      }
+    const applied = newlyAppliedChanges(messages, refreshedCalls.current);
+    if (applied.length === 0) {
+      return;
     }
-    if (changed) {
-      router.refresh();
+    for (const id of applied) {
+      refreshedCalls.current.add(id);
     }
+    router.refresh();
   }, [messages, router]);
 
   // The answer being read aloud. Only one is read at a time: reading another
@@ -233,13 +208,9 @@ const Chat = ({
     if (busy) {
       return;
     }
-    const ids = messages
-      .flatMap((message) =>
-        message.role === "assistant"
-          ? citedArticleIds(messageText(message))
-          : [],
-      )
-      .filter((id) => !lookedUp.current.has(id));
+    const ids = citedArticles(messages).filter(
+      (id) => !lookedUp.current.has(id),
+    );
     if (ids.length === 0) {
       return;
     }
