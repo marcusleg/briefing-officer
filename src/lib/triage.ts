@@ -13,7 +13,7 @@ import prisma from "@/lib/prismaClient";
  * - FILTERED always comes with a reason, and no other status writes one. A
  *   restored article keeps its old reason; the UI stops showing it, and undoing
  *   the restore brings it back.
- * - The AI's filter verdict and the bulk dismissal of old articles only move
+ * - The AI's filter decision and the bulk dismissal of old articles only move
  *   UNREAD articles, so neither overrides what the reader already decided.
  * - Every change is scoped to the reader: another reader's article counts as
  *   not found, exactly like a missing one.
@@ -138,33 +138,27 @@ export const changeArticleStatus = async (
       : undefined,
   );
 
-const previousStatusOf = (
-  articleId: number,
-  status: ArticleStatus,
-  outcome: TriageOutcome,
-): ArticleStatus => {
+const assertFound = (articleId: number, outcome: TriageOutcome) => {
   if (outcome.notFound.length > 0) {
     throw new Error(`Article ${articleId} not found.`);
   }
-  return outcome.changed[0]?.previousStatus ?? status;
 };
 
 /**
  * Changes the status of one of a reader's articles and returns the status it
  * held before: the target status itself when it was already there. Handing
- * that back to `revertArticleStatus` undoes the change exactly. Throws when the
+ * that back to `undoStatusChange` undoes the change exactly. Throws when the
  * article is missing or another reader's.
  */
 export const changeOneArticleStatus = async (
   userId: string,
   articleId: number,
   change: StatusChange,
-): Promise<ArticleStatus> =>
-  previousStatusOf(
-    articleId,
-    change.status,
-    await changeArticleStatus(userId, [articleId], change),
-  );
+): Promise<ArticleStatus> => {
+  const outcome = await changeArticleStatus(userId, [articleId], change);
+  assertFound(articleId, outcome);
+  return outcome.changed[0]?.previousStatus ?? change.status;
+};
 
 /**
  * Undo: puts an article back into the status `changeOneArticleStatus` reported
@@ -172,25 +166,24 @@ export const changeOneArticleStatus = async (
  * one it was filtered with. Throws when the article is missing or another
  * reader's.
  */
-export const revertArticleStatus = async (
+export const undoStatusChange = async (
   userId: string,
   articleId: number,
   previousStatus: ArticleStatus,
 ): Promise<void> => {
-  previousStatusOf(
+  assertFound(
     articleId,
-    previousStatus,
     await transition(userId, [articleId], previousStatus, undefined),
   );
 };
 
 /**
- * Files the AI's verdict that an article does not belong in the reader's
+ * Files the AI's decision that an article does not belong in the reader's
  * inbox. Only an UNREAD article is filtered: one the reader already saved,
  * dismissed or filtered keeps its status and its time. Returns whether the
  * article was filtered.
  */
-export const applyFilterVerdict = async (
+export const applyFilterDecision = async (
   userId: string,
   articleId: number,
   filterReason: string,

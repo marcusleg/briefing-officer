@@ -1,10 +1,10 @@
 import prisma from "@/lib/prismaClient";
 import {
-  applyFilterVerdict,
+  applyFilterDecision,
   changeArticleStatus,
   changeOneArticleStatus,
   dismissUnreadPublishedBefore,
-  revertArticleStatus,
+  undoStatusChange,
   type StatusChange,
 } from "@/lib/triage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -384,7 +384,7 @@ describe("changeOneArticleStatus", () => {
   });
 });
 
-describe("revertArticleStatus", () => {
+describe("undoStatusChange", () => {
   it.each([
     ["DISMISSED", { status: "READ_LATER" }],
     ["READ_LATER", { status: "DISMISSED" }],
@@ -396,7 +396,7 @@ describe("revertArticleStatus", () => {
       const article = await createArticle({ userId, feedId, status });
 
       const previous = await changeOneArticleStatus(userId, article.id, change);
-      await revertArticleStatus(userId, article.id, previous);
+      await undoStatusChange(userId, article.id, previous);
 
       expect((await reload(article.id)).status).toBe(status);
     },
@@ -414,7 +414,7 @@ describe("revertArticleStatus", () => {
       status: "UNREAD",
     });
     expect((await reload(article.id)).filterReason).toBe("Off topic.");
-    await revertArticleStatus(userId, article.id, previous);
+    await undoStatusChange(userId, article.id, previous);
 
     const updated = await reload(article.id);
     expect(updated.status).toBe("FILTERED");
@@ -432,7 +432,7 @@ describe("revertArticleStatus", () => {
     const previous = await changeOneArticleStatus(userId, article.id, {
       status: "DISMISSED",
     });
-    await revertArticleStatus(userId, article.id, previous);
+    await undoStatusChange(userId, article.id, previous);
 
     const updated = await reload(article.id);
     expect(updated.status).toBe("DISMISSED");
@@ -448,13 +448,13 @@ describe("revertArticleStatus", () => {
     });
 
     await expect(
-      revertArticleStatus(userId, theirs.id, "DISMISSED"),
+      undoStatusChange(userId, theirs.id, "DISMISSED"),
     ).rejects.toThrow();
     expect((await reload(theirs.id)).status).toBe("UNREAD");
   });
 });
 
-describe("applyFilterVerdict", () => {
+describe("applyFilterDecision", () => {
   it("filters an unread article with the reason and stamps the time", async () => {
     const article = await createArticle({
       userId,
@@ -462,7 +462,7 @@ describe("applyFilterVerdict", () => {
       statusChangedAt: longAgo,
     });
 
-    expect(await applyFilterVerdict(userId, article.id, " Off topic. ")).toBe(
+    expect(await applyFilterDecision(userId, article.id, " Off topic. ")).toBe(
       true,
     );
 
@@ -485,7 +485,7 @@ describe("applyFilterVerdict", () => {
         filterReason: status === "FILTERED" ? "Earlier." : null,
       });
 
-      expect(await applyFilterVerdict(userId, article.id, "Off topic.")).toBe(
+      expect(await applyFilterDecision(userId, article.id, "Off topic.")).toBe(
         false,
       );
 
@@ -501,7 +501,7 @@ describe("applyFilterVerdict", () => {
   it("needs a reason", async () => {
     const article = await createArticle({ userId, feedId });
 
-    await expect(applyFilterVerdict(userId, article.id, " ")).rejects.toThrow(
+    await expect(applyFilterDecision(userId, article.id, " ")).rejects.toThrow(
       "needs a reason",
     );
     expect((await reload(article.id)).status).toBe("UNREAD");
@@ -515,7 +515,7 @@ describe("applyFilterVerdict", () => {
       feedId: otherFeed.id,
     });
 
-    expect(await applyFilterVerdict(userId, theirs.id, "Off topic.")).toBe(
+    expect(await applyFilterDecision(userId, theirs.id, "Off topic.")).toBe(
       false,
     );
     expect((await reload(theirs.id)).status).toBe("UNREAD");

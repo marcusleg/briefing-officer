@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/repository/articleRepository", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
-  restoreArticleStatus: vi.fn().mockResolvedValue(undefined),
+  undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
   markArticleAsReadLater: vi.fn().mockResolvedValue(undefined),
   archiveArticle: vi.fn().mockResolvedValue(undefined),
   unarchiveArticle: vi.fn().mockResolvedValue(undefined),

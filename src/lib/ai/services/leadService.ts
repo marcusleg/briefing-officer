@@ -5,7 +5,7 @@ import { FEED_FILTER_REASON } from "@/lib/article";
 import { normalizeLanguage } from "@/lib/language";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
-import { applyFilterVerdict } from "@/lib/triage";
+import { applyFilterDecision } from "@/lib/triage";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { trackTokenUsage } from "./tokenUsageService";
@@ -127,7 +127,7 @@ export const generateAiLead = async (articleId: number) => {
   // article it is about to drop.
   const appliedFilter =
     filtered &&
-    (await applyFilterVerdict(
+    (await applyFilterDecision(
       article.userId,
       articleId,
       filterReason?.trim() || FEED_FILTER_REASON,

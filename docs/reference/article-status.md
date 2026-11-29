@@ -55,7 +55,7 @@ Every arrow also writes `statusChangedAt = now()`.
 | **Read later**     | `ToggleReadLaterButton` (bookmark), from any status         | `status = READ_LATER`; toggling off writes `UNREAD`           |
 | **Not interested** | `NotInterestedButton` (thumbs down), hidden when `FILTERED` | `status = FILTERED`, `filterReason = READER_FILTER_REASON`    |
 | **AI filter**      | Lead generation at ingest, only if the article is `UNREAD`  | `status = FILTERED`, `filterReason` = model's reason          |
-| **Undo**           | Toast / popover after any of the above                      | `status` = whatever it was before, via `restoreArticleStatus` |
+| **Undo**           | Toast / popover after any of the above                      | `status` = whatever it was before, via `undoArticleStatusChange` |
 
 Dismiss and Restore are one button: it renders as _Dismiss_ for an inbox article
 and as _Restore_ otherwise.
@@ -82,8 +82,8 @@ Later, Filtered, History and the navigation counts.
 Status is written only through the triage module, `src/lib/triage.ts`: the
 buttons, hotkeys and undo through the server actions in
 `src/lib/repository/articleRepository.ts`, the chat, the bulk dismissal and the
-AI filter verdict. The server actions only resolve the signed-in reader and
-forward to it. It always writes `status` and `statusChangedAt` together;
+AI filter decision. The server actions only resolve the signed-in reader,
+forward to it and revalidate. It always writes `status` and `statusChangedAt` together;
 writing one without the other breaks History, which reads `statusChangedAt` as
 the dismissal time. It leaves articles already in the target status untouched,
 so a second dismiss, from a button, a hotkey or the chat, keeps the first

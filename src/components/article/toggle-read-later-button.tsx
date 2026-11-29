@@ -9,7 +9,7 @@ import { Article } from "@/generated/prisma/client";
 import {
   markArticleAsReadLater,
   markArticleAsUnread,
-  restoreArticleStatus,
+  undoArticleStatusChange,
 } from "@/lib/repository/articleRepository";
 import { BookmarkIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ const ToggleReadLaterButton = ({
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: () => restoreArticleStatus(article.id, previous),
+        onClick: () => undoArticleStatusChange(article.id, previous),
       },
     });
   };
@@ -42,7 +42,7 @@ const ToggleReadLaterButton = ({
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: () => restoreArticleStatus(article.id, previous),
+        onClick: () => undoArticleStatusChange(article.id, previous),
       },
     });
   };

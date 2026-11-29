@@ -14,7 +14,7 @@ import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService
 import { sortKeywords } from "@/lib/feedFilters";
 import {
   markArticleAsNotInteresting,
-  restoreArticleStatus,
+  undoArticleStatusChange,
 } from "@/lib/repository/articleRepository";
 import {
   addFeedFilter,
@@ -54,7 +54,7 @@ const NotInterestedButton = ({
   // to here, when the popover actually closes, so the dismissed article's
   // ArticleCard (and this popover with it) survives long enough for the
   // reader to see the suggestions and use the manual input. The Undo button
-  // takes its own path: restoreArticleStatus revalidates itself and closes
+  // takes its own path: undoArticleStatusChange revalidates itself and closes
   // the popover directly (not through this handler), so this refresh never
   // fires on top of it.
   const handleOpenChange = async (nextOpen: boolean) => {
@@ -65,6 +65,7 @@ const NotInterestedButton = ({
       return;
     }
 
+    // Holds until the server reports the status, for an Undo clicked sooner.
     setPreviousStatus(article.status);
     setSuggestions({ status: "generating" });
     setAdded([]);
@@ -122,7 +123,7 @@ const NotInterestedButton = ({
             size="sm"
             className="h-auto cursor-pointer p-0"
             onClick={async () => {
-              await restoreArticleStatus(article.id, previousStatus);
+              await undoArticleStatusChange(article.id, previousStatus);
               setOpen(false);
             }}
           >
