@@ -2,6 +2,7 @@ import prisma from "@/lib/prismaClient";
 import {
   getChartFeeds,
   getDismissedArticlesPerDay,
+  getFeedDashboard,
   getFilteredArticlesPerDay,
   getNumberOfReadLaterArticles,
   getNumberOfUnreadArticles,
@@ -11,13 +12,8 @@ import {
   getWeeklyArticleCountPerFeed,
 } from "@/lib/repository/statsRepository";
 import { feedKey } from "@/lib/repository/statsTransforms";
-import { getUserId } from "@/lib/repository/userRepository";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createArticle, createFeed, createUser } from "../helpers/factories";
-
-vi.mock("@/lib/repository/userRepository", () => ({
-  getUserId: vi.fn(),
-}));
 
 let userId: string;
 let feedId: number;
@@ -25,7 +21,6 @@ let feedId: number;
 beforeEach(async () => {
   const user = await createUser();
   userId = user.id;
-  vi.mocked(getUserId).mockResolvedValue(userId);
   feedId = (await createFeed({ userId, title: "Feed A" })).id;
 });
 
@@ -35,14 +30,14 @@ describe("statsRepository counts", () => {
     await createArticle({ userId, feedId, status: "DISMISSED" });
     await createArticle({ userId, feedId, status: "READ_LATER" });
 
-    expect(await getNumberOfUnreadArticles()).toBe(1);
+    expect(await getNumberOfUnreadArticles(userId)).toBe(1);
   });
 
   it("counts read-later articles", async () => {
     await createArticle({ userId, feedId, status: "READ_LATER" });
     await createArticle({ userId, feedId });
 
-    expect(await getNumberOfReadLaterArticles()).toBe(1);
+    expect(await getNumberOfReadLaterArticles(userId)).toBe(1);
   });
 
   it("does not count read-later articles as unread per feed", async () => {
@@ -50,7 +45,7 @@ describe("statsRepository counts", () => {
     await createArticle({ userId, feedId, status: "DISMISSED" });
     await createArticle({ userId, feedId, status: "READ_LATER" });
 
-    const perFeed = await getUnreadArticlesPerFeed();
+    const perFeed = await getUnreadArticlesPerFeed(userId);
     expect(perFeed).toEqual([{ feedId, feedTitle: "Feed A", unread: 1 }]);
   });
 
@@ -73,6 +68,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, feedKeys, dailyAverage } = await getWeeklyArticleCountPerFeed(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-12T00:00:00.000Z"),
     );
@@ -101,6 +97,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows } = await getWeeklyArticleCountPerFeed(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -124,6 +121,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows } = await getWeeklyArticleCountPerFeed(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-11T00:00:00.000Z"),
     );
@@ -150,6 +148,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows } = await getDismissedArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -180,6 +179,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, feedKeys, dailyAverage } = await getDismissedArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -205,6 +205,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, feedKeys } = await getDismissedArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -235,6 +236,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, dailyAverage } = await getFilteredArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -260,6 +262,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, feedKeys } = await getFilteredArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -289,6 +292,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, dailyAverage } = await getFilteredArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -312,6 +316,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, dailyAverage } = await getFilteredArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-12T00:00:00.000Z"),
     );
@@ -336,6 +341,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows } = await getFilteredArticlesPerDay(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -354,14 +360,14 @@ describe("statsRepository counts", () => {
     const empty = { rows: [], feedKeys: [], dailyAverage: 0 };
 
     await expect(
-      getWeeklyArticleCountPerFeed(invalid, invalid),
+      getWeeklyArticleCountPerFeed(userId, invalid, invalid),
     ).resolves.toEqual(empty);
-    await expect(getDismissedArticlesPerDay(invalid, invalid)).resolves.toEqual(
-      empty,
-    );
-    await expect(getFilteredArticlesPerDay(invalid, invalid)).resolves.toEqual(
-      empty,
-    );
+    await expect(
+      getDismissedArticlesPerDay(userId, invalid, invalid),
+    ).resolves.toEqual(empty);
+    await expect(
+      getFilteredArticlesPerDay(userId, invalid, invalid),
+    ).resolves.toEqual(empty);
   });
 
   it("keeps two feeds sharing a title apart in the per-feed counts", async () => {
@@ -378,6 +384,7 @@ describe("statsRepository counts", () => {
     });
 
     const { rows, feedKeys } = await getWeeklyArticleCountPerFeed(
+      userId,
       new Date("2026-02-10T00:00:00.000Z"),
       new Date("2026-02-10T00:00:00.000Z"),
     );
@@ -393,7 +400,7 @@ describe("statsRepository counts", () => {
     await createArticle({ userId, feedId });
     await createArticle({ userId, feedId: otherFeedId });
 
-    expect(await getUnreadArticlesPerFeed()).toEqual([
+    expect(await getUnreadArticlesPerFeed(userId)).toEqual([
       { feedId, feedTitle: "Feed A", unread: 1 },
       { feedId: otherFeedId, feedTitle: "Feed A", unread: 1 },
     ]);
@@ -402,7 +409,7 @@ describe("statsRepository counts", () => {
   it("lists the user's feeds for the charts in a stable order", async () => {
     const otherFeedId = (await createFeed({ userId, title: "Feed B" })).id;
 
-    expect(await getChartFeeds()).toEqual([
+    expect(await getChartFeeds(userId)).toEqual([
       { id: feedId, title: "Feed A" },
       { id: otherFeedId, title: "Feed B" },
     ]);
@@ -412,7 +419,9 @@ describe("statsRepository counts", () => {
     const otherUser = await createUser();
     await createFeed({ userId: otherUser.id, title: "Not Mine" });
 
-    expect(await getChartFeeds()).toEqual([{ id: feedId, title: "Feed A" }]);
+    expect(await getChartFeeds(userId)).toEqual([
+      { id: feedId, title: "Feed A" },
+    ]);
   });
 
   it("reports token usage history by date and model", async () => {
@@ -428,6 +437,7 @@ describe("statsRepository counts", () => {
 
     await expect(
       getTokenUsageHistory(
+        userId,
         new Date("2026-06-17T00:00:00.000Z"),
         new Date("2026-06-17T23:59:59.999Z"),
       ),
@@ -453,7 +463,7 @@ describe("statsRepository counts", () => {
       publicationDate: new Date("2026-02-12T06:00:00.000Z"),
     });
 
-    expect(await getOldestUnreadPublicationDate()).toEqual(oldest);
+    expect(await getOldestUnreadPublicationDate(userId)).toEqual(oldest);
   });
 
   it("looks past read, read-later and other users' articles for the oldest unread one", async () => {
@@ -480,12 +490,63 @@ describe("statsRepository counts", () => {
     const oldestUnread = new Date("2026-02-10T06:00:00.000Z");
     await createArticle({ userId, feedId, publicationDate: oldestUnread });
 
-    expect(await getOldestUnreadPublicationDate()).toEqual(oldestUnread);
+    expect(await getOldestUnreadPublicationDate(userId)).toEqual(oldestUnread);
   });
 
   it("has no oldest unread article when nothing is unread", async () => {
     await createArticle({ userId, feedId, status: "DISMISSED" });
 
-    expect(await getOldestUnreadPublicationDate()).toBeNull();
+    expect(await getOldestUnreadPublicationDate(userId)).toBeNull();
+  });
+});
+
+describe("getFeedDashboard", () => {
+  it("gathers the reader's statistics for the range in one result", async () => {
+    const otherUser = await createUser();
+    await createFeed({ userId: otherUser.id, title: "Not Mine" });
+    const published = new Date("2026-02-10T06:00:00.000Z");
+    await createArticle({ userId, feedId, publicationDate: published });
+    await createArticle({
+      userId,
+      feedId,
+      status: "DISMISSED",
+      statusChangedAt: new Date("2026-02-10T12:00:00.000Z"),
+    });
+    await createArticle({
+      userId,
+      feedId,
+      status: "FILTERED",
+      statusChangedAt: new Date("2026-02-10T12:00:00.000Z"),
+    });
+    await prisma.tokenUsage.create({
+      data: {
+        userId,
+        date: "2026-02-10",
+        model: "test-model",
+        inputTokens: 10,
+        outputTokens: 5,
+      },
+    });
+
+    const from = new Date("2026-02-10T00:00:00.000Z");
+    const to = new Date("2026-02-10T00:00:00.000Z");
+    const dashboard = await getFeedDashboard(userId, from, to);
+
+    expect(dashboard).toEqual({
+      feeds: await getChartFeeds(userId),
+      unreadPerFeed: [{ feedId, feedTitle: "Feed A", unread: 1 }],
+      oldestUnread: published,
+      tokenUsage: await getTokenUsageHistory(userId, from, to),
+      newArticles: await getWeeklyArticleCountPerFeed(userId, from, to),
+      dismissedArticles: await getDismissedArticlesPerDay(userId, from, to),
+      filteredArticles: await getFilteredArticlesPerDay(userId, from, to),
+    });
+    expect(dashboard.feeds).toEqual([{ id: feedId, title: "Feed A" }]);
+    expect(dashboard.dismissedArticles.rows).toEqual([
+      { date: "2026-02-10", [feedKey(feedId)]: 1 },
+    ]);
+    expect(dashboard.filteredArticles.rows).toEqual([
+      { date: "2026-02-10", [feedKey(feedId)]: 1 },
+    ]);
   });
 });

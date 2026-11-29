@@ -1,22 +1,13 @@
 "use client";
 
+import { loadFeedDashboard } from "@/app/feed/actions";
 import StackedBarChart from "@/app/feed/stacked-bar-chart";
-import TokenUsageChart, { TokenUsageData } from "@/app/feed/token-usage-chart";
-import UnreadArticlesPieChart, {
-  UnreadArticlesChartData,
-} from "@/app/feed/unread-articles-pie-chart";
+import TokenUsageChart from "@/app/feed/token-usage-chart";
+import UnreadArticlesPieChart from "@/app/feed/unread-articles-pie-chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { buildFeedPalette } from "@/lib/charts/palette";
-import {
-  getChartFeeds,
-  getDismissedArticlesPerDay,
-  getFilteredArticlesPerDay,
-  getOldestUnreadPublicationDate,
-  getTokenUsageHistory,
-  getUnreadArticlesPerFeed,
-  getWeeklyArticleCountPerFeed,
-} from "@/lib/repository/statsRepository";
+import type { FeedDashboard } from "@/lib/repository/statsRepository";
 import { ArticlesPerFeedData } from "@/lib/repository/statsTransforms";
 import { useEffect, useMemo, useState } from "react";
 
@@ -57,66 +48,37 @@ const Dashboard = () => {
     DateRangePreset.Last7Days,
   );
 
-  const [feeds, setFeeds] = useState<{ id: number; title: string }[]>();
-  const [unreadArticlesChartData, setUnreadArticlesChartData] =
-    useState<UnreadArticlesChartData[]>();
-  const [oldestUnread, setOldestUnread] = useState<Date | null>();
-  const [tokenUsageData, setTokenUsageData] = useState<TokenUsageData>();
-  const [dailyNewArticlesData, setDailyNewArticlesData] =
-    useState<ArticlesPerFeedData>();
-  const [dailyActivityData, setDailyActivityData] =
-    useState<ArticlesPerFeedData>();
-  const [dailyFilteredArticlesData, setDailyFilteredArticlesData] =
-    useState<ArticlesPerFeedData>();
+  // The previous range's figures stay up while the next range loads, so
+  // switching ranges never drops the charts back to their skeletons.
+  const [dashboard, setDashboard] = useState<FeedDashboard>();
 
-  // Neither the feed list nor the unread breakdown depends on the selected
-  // range — the breakdown is a snapshot of right now — so they must not be
-  // refetched when it changes.
   useEffect(() => {
-    getChartFeeds().then((data) => setFeeds(data));
-    // Fetched together so the card's chart and its footer appear at once.
-    Promise.all([
-      getUnreadArticlesPerFeed(),
-      getOldestUnreadPublicationDate(),
-    ]).then(([perFeed, oldest]) => {
-      setUnreadArticlesChartData(perFeed);
-      setOldestUnread(oldest);
+    const { from, to } = getDateRangeFromPreset(selectedRange);
+    let current = true;
+
+    loadFeedDashboard(from, to).then((data) => {
+      if (current) setDashboard(data);
     });
-  }, []);
+
+    return () => {
+      current = false;
+    };
+  }, [selectedRange]);
 
   // One color per feed for the whole row of charts. Deriving it per chart from
   // that chart's own series would give the same feed a different color in each
   // of them, since a feed with no rows drops out of one chart's series but not
   // another's.
-  const feedConfig = useMemo(() => buildFeedPalette(feeds ?? []), [feeds]);
+  const feedConfig = useMemo(
+    () => buildFeedPalette(dashboard?.feeds ?? []),
+    [dashboard?.feeds],
+  );
 
-  // Hold every per-feed chart on its skeleton until the palette is there, so a
-  // chart never renders a feed the config has no color for.
   const feedSeries = (data?: ArticlesPerFeedData) =>
-    feeds && data ? { rows: data.rows, keys: data.feedKeys } : undefined;
+    data && { rows: data.rows, keys: data.feedKeys };
 
   const articlesPerDay = (data?: ArticlesPerFeedData) =>
     data && `${data.dailyAverage.toFixed(2)} articles per day`;
-
-  useEffect(() => {
-    const dateRange = getDateRangeFromPreset(selectedRange);
-
-    getTokenUsageHistory(dateRange.from, dateRange.to).then((data) =>
-      setTokenUsageData(data),
-    );
-
-    getWeeklyArticleCountPerFeed(dateRange.from, dateRange.to).then((data) =>
-      setDailyNewArticlesData(data),
-    );
-
-    getDismissedArticlesPerDay(dateRange.from, dateRange.to).then((data) =>
-      setDailyActivityData(data),
-    );
-
-    getFilteredArticlesPerDay(dateRange.from, dateRange.to).then((data) =>
-      setDailyFilteredArticlesData(data),
-    );
-  }, [selectedRange]);
 
   return (
     <>
@@ -146,20 +108,20 @@ const Dashboard = () => {
         <div className="md:col-span-2 2xl:col-span-1 [&>*]:h-full">
           <UnreadArticlesPieChart
             config={feedConfig}
-            chartData={feeds && unreadArticlesChartData}
-            oldestUnread={oldestUnread}
+            chartData={dashboard?.unreadPerFeed}
+            oldestUnread={dashboard?.oldestUnread}
           />
         </div>
         <div className="md:col-span-2 2xl:col-span-1 [&>*]:h-full">
-          <TokenUsageChart data={tokenUsageData} />
+          <TokenUsageChart data={dashboard?.tokenUsage} />
         </div>
         <div className="md:col-span-2 2xl:col-span-1 [&>*]:h-full">
           <StackedBarChart
             title="Daily New Articles"
             description="Number of new articles that appeared in your feed each day, split by the feed they came from"
             config={feedConfig}
-            data={feedSeries(dailyNewArticlesData)}
-            footer={articlesPerDay(dailyNewArticlesData)}
+            data={feedSeries(dashboard?.newArticles)}
+            footer={articlesPerDay(dashboard?.newArticles)}
           />
         </div>
         <div className="md:col-span-2 md:col-start-2 2xl:col-span-1 2xl:col-start-auto [&>*]:h-full">
@@ -167,8 +129,8 @@ const Dashboard = () => {
             title="Your Daily Activity"
             description="Number of articles you dismissed each day, split by the feed they came from"
             config={feedConfig}
-            data={feedSeries(dailyActivityData)}
-            footer={articlesPerDay(dailyActivityData)}
+            data={feedSeries(dashboard?.dismissedArticles)}
+            footer={articlesPerDay(dashboard?.dismissedArticles)}
           />
         </div>
         <div className="md:col-span-2 2xl:col-span-1 [&>*]:h-full">
@@ -176,8 +138,8 @@ const Dashboard = () => {
             title="Filtered Articles"
             description="Number of articles that never reached you each day, filtered by your keywords or marked Not Interested, split by the feed they came from"
             config={feedConfig}
-            data={feedSeries(dailyFilteredArticlesData)}
-            footer={articlesPerDay(dailyFilteredArticlesData)}
+            data={feedSeries(dashboard?.filteredArticles)}
+            footer={articlesPerDay(dashboard?.filteredArticles)}
           />
         </div>
       </div>

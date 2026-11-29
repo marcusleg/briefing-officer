@@ -11,6 +11,7 @@ import {
   getNumberOfReadLaterArticles,
   getNumberOfUnreadArticles,
 } from "@/lib/repository/statsRepository";
+import { getUserId } from "@/lib/repository/userRepository";
 import {
   ArchiveIcon,
   BookmarkIcon,
@@ -21,8 +22,9 @@ import {
 } from "lucide-react";
 
 const MainNavigation = async () => {
-  const numberOfUnreadArticles = await getNumberOfUnreadArticles();
-  const numberOfReadLaterArticles = await getNumberOfReadLaterArticles();
+  const userId = await getUserId();
+  const numberOfUnreadArticles = await getNumberOfUnreadArticles(userId);
+  const numberOfReadLaterArticles = await getNumberOfReadLaterArticles(userId);
 
   const links = [
     {
