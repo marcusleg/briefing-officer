@@ -3,7 +3,8 @@ name: dispatch-issues
 description:
   Start an Opus implementer in its own herdr space and worktree for each
   unblocked ready-for-agent issue, at most 4 at a time; each one implements,
-  gets reviewed, merges and cleans up after itself. Run it periodically with
+  gets reviewed, merges and cleans up after itself, and the dispatcher closes
+  whatever a merged issue leaves behind. Run it periodically with
   `/loop 20m /dispatch-issues`.
 disable-model-invocation: true
 ---
@@ -19,7 +20,47 @@ that follows [`WORKER.md`](WORKER.md), and an assignee so later passes skip
 it. herdr-app and herdr-core (`hc`) are running whenever this skill is
 invoked.
 
-## 1. Count free slots
+Once per pass, with `<repo>` as the main checkout's directory name:
+
+```sh
+default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
+repo_id=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+git fetch origin "$default"
+```
+
+## 1. Clean up merged issues
+
+An implementer cleans up after merging; this step closes what one left behind,
+so its slot frees up for step 2. A dispatched issue `<n>` needs cleanup when
+its PR from branch `issue-<n>` is merged
+(`gh pr list --state merged --head issue-<n>`) and it still has either:
+
+- a live implementer of this repository:
+  `hc ls --json --label dispatch.role=implementer --label dispatch.repo=$repo_id`
+  lists them, and `hc get <terminal>` gives its `dispatch.issue` and
+  `herdr.space` labels, or
+- a worktree at `~/.herdr/worktrees/<repo>/issue-<n>`.
+
+Clean up each one in this order, whatever state its implementer is in. Closing
+the space first stops the implementer before the git steps touch its worktree.
+A step whose target is already gone counts as done; retry a failed step once,
+then record its error and move on to the next issue.
+
+```sh
+herdr-app do space.close --id <space-id> --confirmed true   # with a live implementer
+git worktree remove --force ~/.herdr/worktrees/<repo>/issue-<n>
+git branch -D issue-<n>
+git push origin --delete issue-<n>
+```
+
+An issue with a live implementer or worktree whose PR was closed without
+merging, or which was closed without a merged PR, stays as it is for the user:
+list it in the report.
+
+Done when every merged issue has its space, worktree and branches gone, or its
+error recorded.
+
+## 2. Count free slots
 
 At most **4 implementers** run at once, across all repositories. The
 dispatcher labels each implementer's terminal `dispatch.role=implementer`, so
@@ -32,7 +73,7 @@ hc ls --json --label dispatch.role=implementer
 Free slots are 4 minus that count. An implementer waiting on the user still
 holds its slot.
 
-## 2. Find the candidates
+## 3. Find the candidates
 
 The ready label is the one `docs/agents/triage-labels.md` maps to
 `ready-for-agent`; without that file it is `ready-for-agent`.
@@ -49,23 +90,15 @@ git worktree list; git branch --all --list '*issue-*'
 
 A **candidate** is a listed issue with no open PR (head branch `issue-<n>` or
 closing `#<n>`), no `issue-<n>` branch (local or remote) and no worktree at
-`~/.herdr/worktrees/<repo>/issue-<n>`, where `<repo>` is the main checkout's
-directory name.
+`~/.herdr/worktrees/<repo>/issue-<n>`.
 
 The **batch** is the lowest-numbered candidates, as many as there are free
 slots. The rest wait for a later pass.
 
-## 3. Dispatch the batch
+## 4. Dispatch the batch
 
-With an empty batch, go to step 4. Otherwise, once:
-
-```sh
-default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
-repo_id=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-git fetch origin "$default"
-```
-
-Then for each issue, in order, run these steps. Retry a failed step once; if
+With an empty batch, go to step 5. Otherwise, for each issue, in order, run
+these steps. Retry a failed step once; if
 it fails again, record the error, leave whatever it created in place, skip the
 issue's remaining steps and move on to the next issue.
 
@@ -92,11 +125,13 @@ issue's remaining steps and move on to the next issue.
 Done when every issue in the batch is claimed with a live, labeled
 implementer, or has its error recorded.
 
-## 4. Report
+## 5. Report
 
-When nothing was dispatched and nothing failed, report one line:
-`0 dispatched, <running> running, <waiting> waiting for a slot, <skipped> skipped`.
+When nothing was dispatched and nothing failed or was left for the user, report
+one line:
+`0 dispatched, <closed> closed, <running> running, <waiting> waiting for a slot, <skipped> skipped`.
 
-Otherwise list each dispatched issue with its space name and terminal ID, each
-failed issue with the step that failed and its error, the candidates waiting
-for a slot, and the skipped issues with their reasons.
+Otherwise list each closed issue, each dispatched issue with its space name and
+terminal ID, each failed issue with the step that failed and its error, the
+issues left for the user, the candidates waiting for a slot, and the skipped
+issues with their reasons.
