@@ -5,9 +5,9 @@ import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
-import { listArticles } from "@/lib/articleViews";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prismaClient";
+import { listArticles } from "@/lib/repository/articleRepository";
 import { headers } from "next/headers";
 
 const MyFeeds = async () => {

@@ -1,6 +1,6 @@
 import { ArticleStatus } from "@/generated/prisma/client";
-import { countArticles } from "@/lib/articleViews";
 import prisma from "@/lib/prismaClient";
+import { countArticles } from "@/lib/repository/articleRepository";
 import {
   ArticlesPerFeedData,
   shapeArticlesPerFeedPerDay,

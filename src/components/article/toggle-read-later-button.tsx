@@ -1,3 +1,8 @@
+import {
+  markArticleAsReadLater,
+  markArticleAsUnread,
+  undoArticleStatusChange,
+} from "@/app/feed/article-actions";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -6,11 +11,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Article } from "@/generated/prisma/client";
-import {
-  markArticleAsReadLater,
-  markArticleAsUnread,
-  undoArticleStatusChange,
-} from "@/lib/repository/articleRepository";
 import { BookmarkIcon } from "lucide-react";
 import { toast } from "sonner";
 

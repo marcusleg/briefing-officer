@@ -1,7 +1,7 @@
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
-import { listArticles } from "@/lib/articleViews";
 import { auth } from "@/lib/auth";
+import { listArticles } from "@/lib/repository/articleRepository";
 import { headers } from "next/headers";
 import FeedTitle from "../feed-title";
 

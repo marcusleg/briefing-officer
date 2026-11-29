@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  markArticleAsNotInteresting,
+  undoArticleStatusChange,
+} from "@/app/feed/article-actions";
 import KeywordListField from "@/components/feed/keyword-list-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,10 +16,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Article } from "@/generated/prisma/client";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { sortKeywords } from "@/lib/feedFilters";
-import {
-  markArticleAsNotInteresting,
-  undoArticleStatusChange,
-} from "@/lib/repository/articleRepository";
 import {
   addFeedFilter,
   removeFeedFilter,
@@ -50,7 +50,7 @@ const NotInterestedButton = ({
   // never about the article.
   //
   // markArticleAsNotInteresting does not revalidate on its own — see the
-  // comment on it in articleRepository.ts. Revalidating the list is deferred
+  // comment on it in article-actions.ts. Revalidating the list is deferred
   // to here, when the popover actually closes, so the dismissed article's
   // ArticleCard (and this popover with it) survives long enough for the
   // reader to see the suggestions and use the manual input. The Undo button

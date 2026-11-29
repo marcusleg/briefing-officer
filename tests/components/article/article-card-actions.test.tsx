@@ -2,7 +2,7 @@ import ArticleCardActions from "@/components/article/article-card-actions";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/repository/articleRepository", () => ({
+vi.mock("@/app/feed/article-actions", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
   undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),

@@ -8,8 +8,8 @@ import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
 import FeedTitle from "@/app/feed/feed-title";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
-import { listedArticleInclude } from "@/lib/articleViews";
 import prisma from "@/lib/prismaClient";
+import { listedArticleInclude } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 

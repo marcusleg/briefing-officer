@@ -1,13 +1,11 @@
 "use client";
 
+import { loadArticlesForStatusChange } from "@/app/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { ChatStatusTarget } from "@/lib/ai/chat/articleTools";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
-import {
-  getArticlesForStatusChange,
-  type StatusChangeArticles,
-} from "@/lib/repository/chatRepository";
+import type { StatusChangeArticles } from "@/lib/repository/chatRepository";
 import { useEffect, useState } from "react";
 
 export type StatusChangePart = Extract<
@@ -124,7 +122,7 @@ const StatusChangeCard = ({
       return;
     }
     let cancelled = false;
-    getArticlesForStatusChange(idsKey.split(",").map(Number)).then(
+    loadArticlesForStatusChange(idsKey.split(",").map(Number)).then(
       (result) => !cancelled && setLookup({ state: "loaded", result }),
       () => !cancelled && setLookup({ state: "failed" }),
     );

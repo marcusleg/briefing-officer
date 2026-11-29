@@ -2,20 +2,14 @@ import {
   getArticleSources,
   getArticlesForStatusChange,
 } from "@/lib/repository/chatRepository";
-import { getUserId } from "@/lib/repository/userRepository";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createArticle, createFeed, createUser } from "../helpers/factories";
-
-vi.mock("@/lib/repository/userRepository", () => ({
-  getUserId: vi.fn(),
-}));
 
 let userId: string;
 let feedId: number;
 
 beforeEach(async () => {
   userId = (await createUser()).id;
-  vi.mocked(getUserId).mockResolvedValue(userId);
   feedId = (await createFeed({ userId, title: "Markets Daily" })).id;
 });
 
@@ -30,7 +24,10 @@ describe("getArticlesForStatusChange", () => {
     });
     const second = await createArticle({ userId, feedId, title: "Second" });
 
-    const result = await getArticlesForStatusChange([second.id, first.id]);
+    const result = await getArticlesForStatusChange(userId, [
+      second.id,
+      first.id,
+    ]);
 
     expect(result.notFound).toBe(0);
     expect(result.articles.map((a) => a.title)).toEqual(["Second", "First"]);
@@ -52,7 +49,10 @@ describe("getArticlesForStatusChange", () => {
       title: "Secret",
     });
 
-    const result = await getArticlesForStatusChange([foreign.id, 999_999]);
+    const result = await getArticlesForStatusChange(userId, [
+      foreign.id,
+      999_999,
+    ]);
 
     expect(result).toEqual({ articles: [], notFound: 2 });
   });
@@ -60,7 +60,7 @@ describe("getArticlesForStatusChange", () => {
   it("ignores duplicates and anything that is not an integer id", async () => {
     const article = await createArticle({ userId, feedId });
 
-    const result = await getArticlesForStatusChange([
+    const result = await getArticlesForStatusChange(userId, [
       article.id,
       article.id,
       1.5,
@@ -74,7 +74,7 @@ describe("getArticlesForStatusChange", () => {
   it("looks at no more than 50 ids", async () => {
     const ids = Array.from({ length: 60 }, (_, index) => 900_000 + index);
 
-    const result = await getArticlesForStatusChange(ids);
+    const result = await getArticlesForStatusChange(userId, ids);
 
     expect(result.notFound).toBe(50);
   });
@@ -93,7 +93,9 @@ describe("getArticleSources", () => {
       link: "http://news.example/second",
     });
 
-    expect(await getArticleSources([first.id, second.id, first.id])).toEqual({
+    expect(
+      await getArticleSources(userId, [first.id, second.id, first.id]),
+    ).toEqual({
       [first.id]: "https://news.example/first",
       [second.id]: "http://news.example/second",
     });
@@ -107,7 +109,7 @@ describe("getArticleSources", () => {
       feedId: otherFeedId,
     });
 
-    expect(await getArticleSources([foreign.id, 987_654])).toEqual({});
+    expect(await getArticleSources(userId, [foreign.id, 987_654])).toEqual({});
   });
 
   it("still answers when an id no article can have is among them", async () => {
@@ -117,7 +119,9 @@ describe("getArticleSources", () => {
       link: "https://news.example/a",
     });
 
-    expect(await getArticleSources([article.id, 1e23, -1, 1.5])).toEqual({
+    expect(
+      await getArticleSources(userId, [article.id, 1e23, -1, 1.5]),
+    ).toEqual({
       [article.id]: "https://news.example/a",
     });
   });
@@ -129,7 +133,7 @@ describe("getArticleSources", () => {
       link: "HTTPS://News.Example/a b",
     });
 
-    expect(await getArticleSources([article.id])).toEqual({
+    expect(await getArticleSources(userId, [article.id])).toEqual({
       [article.id]: "https://news.example/a%20b",
     });
   });
@@ -143,6 +147,8 @@ describe("getArticleSources", () => {
     });
     const relative = await createArticle({ userId, feedId, link: "/local" });
 
-    expect(await getArticleSources([script.id, relative.id])).toEqual({});
+    expect(await getArticleSources(userId, [script.id, relative.id])).toEqual(
+      {},
+    );
   });
 });

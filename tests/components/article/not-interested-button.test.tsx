@@ -1,16 +1,16 @@
-import NotInterestedButton from "@/components/article/not-interested-button";
-import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import {
   markArticleAsNotInteresting,
   undoArticleStatusChange,
-} from "@/lib/repository/articleRepository";
+} from "@/app/feed/article-actions";
+import NotInterestedButton from "@/components/article/not-interested-button";
+import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { addFeedFilter } from "@/lib/repository/feedRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/repository/articleRepository", () => ({
+vi.mock("@/app/feed/article-actions", () => ({
   markArticleAsNotInteresting: vi.fn().mockResolvedValue("UNREAD"),
   undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
 }));

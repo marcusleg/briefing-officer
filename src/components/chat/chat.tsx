@@ -1,5 +1,6 @@
 "use client";
 
+import { loadArticleSources } from "@/app/chat/actions";
 import {
   Conversation,
   ConversationContent,
@@ -31,7 +32,6 @@ import {
   showsOnlyTextSummary,
 } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
-import { getArticleSources } from "@/lib/repository/chatRepository";
 import { cn } from "@/lib/utils";
 import { useChat } from "@ai-sdk/react";
 import {
@@ -217,7 +217,7 @@ const Chat = ({
     for (const id of ids) {
       lookedUp.current.add(id);
     }
-    getArticleSources(ids)
+    loadArticleSources(ids)
       .then((found) => setSources((current) => ({ ...current, ...found })))
       .catch(() => {
         for (const id of ids) {

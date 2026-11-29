@@ -1,13 +1,13 @@
+import { loadArticlesForStatusChange } from "@/app/chat/actions";
 import StatusChangeCard, {
   type StatusChangePart,
 } from "@/components/chat/status-change-card";
-import { getArticlesForStatusChange } from "@/lib/repository/chatRepository";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/repository/chatRepository", () => ({
-  getArticlesForStatusChange: vi.fn(),
+vi.mock("@/app/chat/actions", () => ({
+  loadArticlesForStatusChange: vi.fn(),
 }));
 
 const article = (id: number, status = "UNREAD") => ({
@@ -32,7 +32,7 @@ const onRespond = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+  vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
     articles: [article(1), article(2)],
     notFound: 0,
   } as never);
@@ -45,11 +45,11 @@ describe("StatusChangeCard", () => {
     expect(await screen.findByText("Dismiss 2 articles?")).toBeInTheDocument();
     expect(screen.getByText("Article 1")).toBeInTheDocument();
     expect(screen.getAllByText("Markets Daily · 2026-11-20")).toHaveLength(2);
-    expect(getArticlesForStatusChange).toHaveBeenCalledWith([1, 2]);
+    expect(loadArticlesForStatusChange).toHaveBeenCalledWith([1, 2]);
   });
 
   it("shows a loading line with disabled buttons until the articles arrive", () => {
-    vi.mocked(getArticlesForStatusChange).mockReturnValue(
+    vi.mocked(loadArticlesForStatusChange).mockReturnValue(
       new Promise(() => {}),
     );
 
@@ -78,7 +78,7 @@ describe("StatusChangeCard", () => {
   });
 
   it("uses the read-later wording", async () => {
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: [article(1)],
       notFound: 0,
     } as never);
@@ -98,7 +98,7 @@ describe("StatusChangeCard", () => {
   it("shows ten articles and reveals the rest on demand", async () => {
     const user = userEvent.setup();
     const ids = Array.from({ length: 13 }, (_, index) => index + 1);
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: ids.map((id) => article(id)),
       notFound: 0,
     } as never);
@@ -117,7 +117,7 @@ describe("StatusChangeCard", () => {
   });
 
   it("counts articles not found and already in the target status", async () => {
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: [article(1), article(2, "DISMISSED")],
       notFound: 2,
     } as never);
@@ -135,7 +135,7 @@ describe("StatusChangeCard", () => {
   });
 
   it("offers only Decline when nothing would change", async () => {
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: [article(1, "DISMISSED")],
       notFound: 0,
     } as never);
@@ -157,7 +157,7 @@ describe("StatusChangeCard", () => {
   });
 
   it("offers only Decline when none of the articles exist", async () => {
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: [],
       notFound: 2,
     } as never);
@@ -173,7 +173,7 @@ describe("StatusChangeCard", () => {
   });
 
   it("offers only Decline when the articles cannot be loaded", async () => {
-    vi.mocked(getArticlesForStatusChange).mockRejectedValue(new Error("x"));
+    vi.mocked(loadArticlesForStatusChange).mockRejectedValue(new Error("x"));
 
     render(<StatusChangeCard part={part()} onRespond={onRespond} />);
 
@@ -270,7 +270,7 @@ describe("StatusChangeCard", () => {
   };
 
   it("lists only the articles that will change while applying", async () => {
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: [article(1), article(2, "DISMISSED")],
       notFound: 0,
     } as never);
@@ -331,7 +331,7 @@ describe("StatusChangeCard", () => {
   });
 
   it("keeps saying nothing would change after a decline", async () => {
-    vi.mocked(getArticlesForStatusChange).mockResolvedValue({
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
       articles: [article(1, "DISMISSED"), article(2, "DISMISSED")],
       notFound: 0,
     } as never);
@@ -361,6 +361,6 @@ describe("StatusChangeCard", () => {
     );
 
     expect(screen.getByText("Preparing a change…")).toBeInTheDocument();
-    expect(getArticlesForStatusChange).not.toHaveBeenCalled();
+    expect(loadArticlesForStatusChange).not.toHaveBeenCalled();
   });
 });

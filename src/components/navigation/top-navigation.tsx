@@ -1,5 +1,3 @@
-"use server";
-
 import ThemeModeToggle from "@/components/theme-mode-toggle";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import Link from "next/link";

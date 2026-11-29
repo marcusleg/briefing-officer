@@ -1,10 +1,17 @@
-"use server";
-
 import type { ArticleStatus } from "@/generated/prisma/client";
 import { MAX_STATUS_CHANGE_IDS } from "@/lib/ai/chat/articleTools";
 import { isArticleId } from "@/lib/articleId";
 import prisma from "@/lib/prismaClient";
-import { getUserId } from "@/lib/repository/userRepository";
+
+/**
+ * What the chat looks up about the reader's articles while it renders an
+ * answer.
+ *
+ * Callers pass the id of the signed-in reader. This module must never be
+ * imported by a `"use server"` module that exports these functions, or a
+ * browser could pass any user id. The chat reaches it through
+ * `@/app/chat/actions`, which resolves the signed-in reader first.
+ */
 
 /** Far more than one conversation cites; bounds what one call looks up. */
 const MAX_SOURCE_IDS = 200;
@@ -27,12 +34,12 @@ export interface StatusChangeArticles {
  * What the chat's confirmation card lists for a proposed status change. The
  * titles come from the database for the ids the tool will change, never from
  * the model's text, so the card cannot show one article while another changes.
- * Scoped to the signed-in reader like every server action.
+ * Other readers' articles count as not found.
  */
 export const getArticlesForStatusChange = async (
+  userId: string,
   ids: number[],
 ): Promise<StatusChangeArticles> => {
-  const userId = await getUserId();
   const unique = [...new Set(ids.filter(Number.isInteger))].slice(
     0,
     MAX_STATUS_CHANGE_IDS,
@@ -88,9 +95,9 @@ const webUrl = (link: string) => {
  * readers' articles.
  */
 export const getArticleSources = async (
+  userId: string,
   ids: number[],
 ): Promise<Record<number, string>> => {
-  const userId = await getUserId();
   const unique = [...new Set(ids.filter(isArticleId))].slice(0, MAX_SOURCE_IDS);
 
   const rows = await prisma.article.findMany({

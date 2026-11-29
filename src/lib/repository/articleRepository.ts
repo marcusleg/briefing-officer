@@ -1,129 +1,129 @@
-"use server";
-
-import { ArticleStatus } from "@/generated/prisma/client";
-import { READER_FILTER_REASON } from "@/lib/article";
+import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
-import { getUserId } from "@/lib/repository/userRepository";
-import {
-  changeOneArticleStatus,
-  dismissUnreadPublishedBefore,
-  undoStatusChange,
-  type StatusChange,
-} from "@/lib/triage";
-import { revalidatePath } from "next/cache";
 
 /**
- * Every export of this module is a server action a client can call with any
- * article id, so the id alone must never be enough. The status actions resolve
- * the signed-in reader and hand the change to `@/lib/triage`, which owns every
- * rule about it; an article that is not the reader's fails just like a missing
- * one. Each returns the status the article held before, which is what its
- * undo hands to `undoArticleStatusChange`.
+ * The reader's articles. Article views are the named lists of them, each
+ * defined once; status changes belong to `@/lib/triage`.
+ *
+ * Every function takes the id of the signed-in reader. This module must never
+ * be imported by a `"use server"` module that exports these functions, or a
+ * browser could pass any user id. Client components may import its types.
  */
-const changeStatus = async (articleId: number, change: StatusChange) =>
-  changeOneArticleStatus(await getUserId(), articleId, change);
+
+/** What the article list and article card render for each article. */
+export const listedArticleInclude = {
+  feed: true,
+  lead: true,
+  scrape: true,
+} satisfies Prisma.ArticleInclude;
+
+export type ListedArticle = Prisma.ArticleGetPayload<{
+  include: typeof listedArticleInclude;
+}>;
+
+export type ArticleView =
+  "inbox" | "readLater" | "archived" | "filtered" | "history";
+
+/** One query of a view. A view lists its segments one after another. */
+interface Segment {
+  where: Prisma.ArticleWhereInput;
+  orderBy: Prisma.ArticleOrderByWithRelationInput;
+  /** Caps a list that only ever grows; counts ignore it. */
+  take?: number;
+}
+
+/** How many articles Filtered and History list, most recent first. */
+const RECENT_LIMIT = 50;
+
+const unread: Segment = {
+  where: { status: "UNREAD" },
+  orderBy: { publicationDate: "desc" },
+};
+
+/** Oldest first, so the longest-waiting articles come up first. */
+const readLater: Segment = {
+  where: { status: "READ_LATER" },
+  orderBy: { publicationDate: "asc" },
+};
 
 /**
- * Every list a status change can affect lives under `/feed`: the feeds and
- * categories, Read Later, Filtered, History and the navigation counts.
+ * The inbox is the unread articles followed by the Read Later ones, so saving
+ * an article for later does not hide it from the page the reader triages on.
+ * Two segments rather than one query sorted by `status`: SQLite stores the
+ * enum as text, so a status sort would only get the groups in order by
+ * accident of spelling.
+ *
+ * Filtered and History are ordered by when the article got there, and capped
+ * because they only ever grow. Filtered holds both the AI's and the reader's
+ * filter decisions: to the reader they are one pile of articles that did not
+ * make the cut.
  */
-const revalidateArticleLists = () => revalidatePath("/feed", "layout");
+const views: Record<ArticleView, Segment[]> = {
+  inbox: [unread, readLater],
+  readLater: [readLater],
+  archived: [
+    { where: { archived: true }, orderBy: { publicationDate: "desc" } },
+  ],
+  filtered: [
+    {
+      where: { status: "FILTERED" },
+      orderBy: { statusChangedAt: "desc" },
+      take: RECENT_LIMIT,
+    },
+  ],
+  history: [
+    {
+      where: { status: "DISMISSED" },
+      orderBy: { statusChangedAt: "desc" },
+      take: RECENT_LIMIT,
+    },
+  ],
+};
 
-/** Scoped to the reader like the status actions; leaves `statusChangedAt` be. */
-const setArticleArchived = async (articleId: number, archived: boolean) =>
+/** The reader's articles in a view, in the order the view shows them. */
+export const listArticles = async (
+  userId: string,
+  view: ArticleView,
+): Promise<ListedArticle[]> => {
+  const segments = await Promise.all(
+    views[view].map(({ where, orderBy, take }) =>
+      prisma.article.findMany({
+        include: listedArticleInclude,
+        where: { ...where, userId },
+        orderBy,
+        take,
+      }),
+    ),
+  );
+
+  return segments.flat();
+};
+
+/** How many of the reader's articles are in a view, ignoring any list cap. */
+export const countArticles = async (
+  userId: string,
+  view: ArticleView,
+): Promise<number> => {
+  const counts = await Promise.all(
+    views[view].map(({ where }) =>
+      prisma.article.count({ where: { ...where, userId } }),
+    ),
+  );
+
+  return counts.reduce((sum, count) => sum + count, 0);
+};
+
+/**
+ * Marks or unmarks one of the reader's articles as archived, leaving its
+ * status and `statusChangedAt` be. Another reader's article fails like a
+ * missing one.
+ */
+export const setArticleArchived = async (
+  userId: string,
+  articleId: number,
+  archived: boolean,
+) =>
   prisma.article.update({
-    where: { id: articleId, userId: await getUserId() },
+    where: { id: articleId, userId },
     data: { archived },
   });
-
-export const dismissArticle = async (articleId: number) => {
-  const previousStatus = await changeStatus(articleId, {
-    status: "DISMISSED",
-  });
-  revalidateArticleLists();
-  return previousStatus;
-};
-
-export const markArticleAsReadLater = async (articleId: number) => {
-  const previousStatus = await changeStatus(articleId, {
-    status: "READ_LATER",
-  });
-  revalidateArticleLists();
-  return previousStatus;
-};
-
-/** Restore to the inbox, and take an article out of Read Later. */
-export const markArticleAsUnread = async (articleId: number) => {
-  const previousStatus = await changeStatus(articleId, { status: "UNREAD" });
-  revalidateArticleLists();
-  return previousStatus;
-};
-
-// Deliberately does not revalidate. Its only caller (NotInterestedButton)
-// keeps a popover open over the article this just filtered, so that the
-// reader can teach the feed's filter; revalidating here would refresh the
-// inbox list out from under it — the article drops out of the UNREAD query,
-// its ArticleCard unmounts, and the popover vanishes before the reader can
-// use it. The caller revalidates itself once the popover closes instead.
-export const markArticleAsNotInteresting = async (articleId: number) =>
-  changeStatus(articleId, {
-    status: "FILTERED",
-    filterReason: READER_FILTER_REASON,
-  });
-
-/** Undo: takes the status one of the actions above returned. */
-export const undoArticleStatusChange = async (
-  articleId: number,
-  previousStatus: ArticleStatus,
-) => {
-  await undoStatusChange(await getUserId(), articleId, previousStatus);
-  revalidateArticleLists();
-};
-
-const daysAgo = (days: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return date;
-};
-
-export const dismissArticlesOlderThanXDays = async (
-  feedId: number,
-  days: number,
-) => {
-  const count = await dismissUnreadPublishedBefore(
-    await getUserId(),
-    { feedId },
-    daysAgo(days),
-  );
-  revalidateArticleLists();
-  return count;
-};
-
-export const dismissCategoryArticlesOlderThanXDays = async (
-  categoryId: number,
-  days: number,
-) => {
-  const count = await dismissUnreadPublishedBefore(
-    await getUserId(),
-    { categoryId },
-    daysAgo(days),
-  );
-  revalidateArticleLists();
-  return count;
-};
-
-export const archiveArticle = async (articleId: number) => {
-  const updatedArticle = await setArticleArchived(articleId, true);
-
-  revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/archived");
-  revalidatePath("/feed");
-};
-
-export const unarchiveArticle = async (articleId: number) => {
-  const updatedArticle = await setArticleArchived(articleId, false);
-
-  revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/archived");
-  revalidatePath("/feed");
-};

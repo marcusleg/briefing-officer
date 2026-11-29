@@ -18,8 +18,8 @@ vi.mock("next/link", async (importOriginal) => {
   };
 });
 
-vi.mock("@/lib/repository/chatRepository", () => ({
-  getArticlesForStatusChange: vi.fn(() => new Promise(() => {})),
+vi.mock("@/app/chat/actions", () => ({
+  loadArticlesForStatusChange: vi.fn(() => new Promise(() => {})),
 }));
 
 const assistant = (parts: unknown[]) =>

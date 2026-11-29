@@ -4,7 +4,7 @@ import ArticleCard from "@/components/article/article-card";
 import { useLiveUpdates } from "@/components/live-updates";
 import { Button } from "@/components/ui/button";
 import type { ArticleStatus } from "@/generated/prisma/client";
-import type { ListedArticle } from "@/lib/articleViews";
+import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { ArrowUpIcon } from "lucide-react";
 import { Fragment, ReactNode, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
