@@ -62,6 +62,9 @@ npm run test
 npm run build
 ```
 
+CI skips these when the branch changes only `docs/`, `.claude/`, `helm-chart/`
+or Markdown files, so you can skip them too.
+
 CI also requires these when you touch the files they cover:
 
 - `helm-chart/`: it must render with
