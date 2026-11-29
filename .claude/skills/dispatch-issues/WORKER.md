@@ -18,8 +18,7 @@ and wait.
 2. Set up the worktree as `AGENTS.md` describes, then implement the issue.
 3. Run every check `AGENTS.md` requires; all pass.
 4. Push and open a PR against the default branch. The body starts with
-   `Closes #<n>`. For a change the user can see in the app, include before and
-   after screenshots of the affected screens.
+   `Closes #<n>`.
 
 Done when the PR is open and its checks pass locally.
 
