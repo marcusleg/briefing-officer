@@ -2,7 +2,10 @@ import DeleteFeedButton from "@/app/feed/[feedId]/delete-feed-button";
 import DismissOlderButton from "@/app/feed/[feedId]/dismiss-older-button";
 import EditFeedButton from "@/app/feed/[feedId]/edit-feed-button";
 import FeedViewButton from "@/app/feed/[feedId]/feed-view-button";
+import { feedViewFor } from "@/app/feed/[feedId]/feed-views";
+import NoDismissedArticles from "@/app/feed/[feedId]/no-dismissed-articles";
 import NoFilteredArticles from "@/app/feed/[feedId]/no-filtered-articles";
+import NoReadLaterArticles from "@/app/feed/[feedId]/no-read-later-articles";
 import NoUnreadArticles from "@/app/feed/[feedId]/no-unread-articles";
 import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
 import FeedTitle from "@/app/feed/feed-title";
@@ -10,10 +13,7 @@ import ReadLaterHeading from "@/app/feed/read-later-heading";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
-import {
-  type ArticleView,
-  listArticles,
-} from "@/lib/repository/articleRepository";
+import { listArticles } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
@@ -22,18 +22,11 @@ interface FeedByIdProps {
   searchParams: Promise<{ show?: string }>;
 }
 
-/** The View menu's `?show=` values; anything else shows the feed's inbox. */
-const feedViews = new Map<string, ArticleView>([
-  ["all", "all"],
-  ["unread", "inbox"],
-  ["filtered", "filtered"],
-]);
-
 const FeedById = async (props: FeedByIdProps) => {
   const searchParams = await props.searchParams;
   const params = await props.params;
   const feedId = parseInt(params.feedId);
-  const view = feedViews.get(searchParams.show ?? "") ?? "inbox";
+  const view = feedViewFor(searchParams.show);
 
   const userId = await getUserId();
 
@@ -83,6 +76,10 @@ const FeedById = async (props: FeedByIdProps) => {
               view === "inbox" && <ReadLaterHeading articles={articles} />
             }
           />
+        ) : view === "readLater" ? (
+          <NoReadLaterArticles feed={feed} />
+        ) : view === "history" ? (
+          <NoDismissedArticles feed={feed} />
         ) : view === "filtered" ? (
           <NoFilteredArticles feed={feed} />
         ) : (

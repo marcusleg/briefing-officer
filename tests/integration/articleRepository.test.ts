@@ -166,6 +166,17 @@ describe.each([
     expect(articles.at(-1)?.title).toBe("extra 2");
     expect(await countArticles(userId, view)).toBe(51 + expected[view].length);
   });
+
+  it("lists at most 50 of one feed's articles", async () => {
+    const feed = await createFeed({ userId });
+    for (let n = 1; n <= 51; n++) {
+      await createArticle({ userId, feedId: feed.id, status });
+    }
+
+    expect(await listArticles(userId, view, { feedId: feed.id })).toHaveLength(
+      50,
+    );
+  });
 });
 
 describe("narrowed to a feed or category", () => {
@@ -196,6 +207,13 @@ describe("narrowed to a feed or category", () => {
         "unread old",
       ],
     ],
+    [
+      "a feed's Read Later",
+      "readLater",
+      () => ({ feedId }),
+      expected.readLater,
+    ],
+    ["a feed's Dismissed", "history", () => ({ feedId }), expected.history],
     ["a feed's Filtered", "filtered", () => ({ feedId }), expected.filtered],
     ["a category's inbox", "inbox", () => ({ categoryId }), expected.inbox],
   ];

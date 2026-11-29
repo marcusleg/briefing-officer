@@ -1,5 +1,6 @@
 "use client";
 
+import { feedViewOptions } from "@/app/feed/[feedId]/feed-views";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -36,24 +37,15 @@ const FeedViewButton = () => {
       <DropdownMenuContent align="start">
         <DropdownMenuLabel>Show articles</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={currentView}>
-          <DropdownMenuRadioItem
-            value="all"
-            onClick={() => router.push(`?show=all`)}
-          >
-            All articles
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem
-            value="unread"
-            onClick={() => router.push(`?show=unread`)}
-          >
-            Inbox
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem
-            value="filtered"
-            onClick={() => router.push(`?show=filtered`)}
-          >
-            Filtered
-          </DropdownMenuRadioItem>
+          {feedViewOptions.map(({ show, label }) => (
+            <DropdownMenuRadioItem
+              key={show}
+              value={show}
+              onClick={() => router.push(`?show=${show}`)}
+            >
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
