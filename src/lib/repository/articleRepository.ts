@@ -6,7 +6,7 @@ import prisma from "@/lib/prismaClient";
  * defined once; status changes belong to `@/lib/triage`.
  *
  * Every function takes the id of the signed-in reader. This module must never
- * be imported by a `"use server"` module that exports these functions, or a
+ * be imported by a `"use server"` module that re-exports these functions, or a
  * browser could pass any user id. Client components may import its types.
  */
 

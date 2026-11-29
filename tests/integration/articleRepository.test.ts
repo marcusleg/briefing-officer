@@ -160,6 +160,16 @@ it("includes the feed, lead and scrape the article card renders", async () => {
   expect(article).toHaveProperty("scrape", null);
 });
 
+it("enforces the unique (userId, feedId, link) constraint", async () => {
+  const feed = await createFeed({ userId });
+  const link = "https://example.com/dup";
+  await createArticle({ userId, feedId: feed.id, link });
+
+  await expect(
+    createArticle({ userId, feedId: feed.id, link }),
+  ).rejects.toThrow();
+});
+
 describe("setArticleArchived", () => {
   it("archives and unarchives without moving statusChangedAt", async () => {
     const feed = await createFeed({ userId });

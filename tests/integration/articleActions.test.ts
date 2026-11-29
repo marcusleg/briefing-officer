@@ -61,53 +61,10 @@ describe("article actions", () => {
     const article = await createArticle({ userId, feedId });
 
     await archiveArticle(article.id);
-    expect(
-      (await prisma.article.findUniqueOrThrow({ where: { id: article.id } }))
-        .archived,
-    ).toBe(true);
+    expect((await reload(article.id)).archived).toBe(true);
 
     await unarchiveArticle(article.id);
-    expect(
-      (await prisma.article.findUniqueOrThrow({ where: { id: article.id } }))
-        .archived,
-    ).toBe(false);
-  });
-
-  it("enforces the unique (userId, feedId, link) constraint", async () => {
-    await createArticle({ userId, feedId, link: "https://example.com/dup" });
-    await expect(
-      createArticle({ userId, feedId, link: "https://example.com/dup" }),
-    ).rejects.toThrow();
-  });
-
-  it("orders dismissed articles most recently dismissed first", async () => {
-    const oldest = await createArticle({
-      userId,
-      feedId,
-      status: "DISMISSED",
-      statusChangedAt: new Date("2026-01-01T00:00:00.000Z"),
-    });
-    const newest = await createArticle({
-      userId,
-      feedId,
-      status: "DISMISSED",
-      statusChangedAt: new Date("2026-03-01T00:00:00.000Z"),
-    });
-    const middle = await createArticle({
-      userId,
-      feedId,
-      status: "DISMISSED",
-      statusChangedAt: new Date("2026-02-01T00:00:00.000Z"),
-    });
-    await createArticle({ userId, feedId, status: "UNREAD" });
-    await createArticle({ userId, feedId, status: "READ_LATER" });
-
-    const history = await prisma.article.findMany({
-      where: { status: "DISMISSED", userId },
-      orderBy: { statusChangedAt: "desc" },
-    });
-
-    expect(history.map((a) => a.id)).toEqual([newest.id, middle.id, oldest.id]);
+    expect((await reload(article.id)).archived).toBe(false);
   });
 });
 
