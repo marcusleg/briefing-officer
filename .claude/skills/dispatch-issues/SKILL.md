@@ -3,9 +3,8 @@ name: dispatch-issues
 description:
   Start an Opus implementer in its own herdr space and worktree for each
   unblocked ready-for-agent issue, at most 4 at a time; each one implements,
-  gets reviewed, merges and cleans up after itself, and the dispatcher closes
-  whatever a merged issue leaves behind. Run it periodically with
-  `/loop 20m /dispatch-issues`.
+  gets reviewed, merges and reports back, and the dispatcher cleans up after
+  it and fills its slot. Run it periodically with `/loop 20m /dispatch-issues`.
 ---
 
 # Dispatch issues
@@ -18,6 +17,11 @@ Each dispatched issue gets a git worktree, a herdr space with an implementer
 that follows [`WORKER.md`](WORKER.md), and an assignee so later passes skip
 it. herdr-app and herdr-core (`hc`) are running whenever this skill is
 invoked.
+
+An implementer whose PR has merged reports `merged #<n>` to the dispatcher
+with `hc send`, then waits. When such a report arrives, run a pass right away:
+step 1 cleans the issue up and step 4 fills its slot. The loop catches
+implementers whose report never arrived.
 
 Once per pass, with `<repo>` as the main checkout's directory name:
 
@@ -32,9 +36,9 @@ PR's branch, so step 3 does not mistake them for work in progress.
 
 ## 1. Clean up merged issues
 
-An implementer cleans up after merging; this step closes what one left behind,
-so its slot frees up for step 2. A dispatched issue `<n>` needs cleanup when
-its PR from branch `issue-<n>` is merged
+The dispatcher owns cleanup: a merged implementer waits for this step to
+close its space, so its slot frees up for step 2. A dispatched issue `<n>`
+needs cleanup when its PR from branch `issue-<n>` is merged
 (`gh pr list --state merged --head issue-<n>`) and it still has either:
 
 - a live implementer of this repository:
@@ -120,8 +124,9 @@ issue's remaining steps and move on to the next issue.
    It prints the new terminal's ID, or `{ "error": ... }`.
 
 3. **Label**:
-   `hc label <terminal> dispatch.role=implementer dispatch.repo=$repo_id dispatch.issue=<n>`,
-   then `hc get <terminal>` shows it `live` with those labels.
+   `hc label <terminal> dispatch.role=implementer dispatch.repo=$repo_id dispatch.issue=<n> dispatch.dispatcher=$HC_TERMINAL_ID`,
+   then `hc get <terminal>` shows it `live` with those labels. The implementer
+   sends its `merged #<n>` report to `dispatch.dispatcher`.
 4. **Claim**: `gh issue edit <n> --add-assignee @me`.
 
 Done when every issue in the batch is claimed with a live, labeled
