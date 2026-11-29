@@ -1,24 +1,14 @@
+import { substituteLanguageModel } from "@/lib/ai/writer";
 import prisma from "@/lib/prismaClient";
-import { generateObject } from "ai";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockLanguageModelV4 } from "ai/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createArticle,
   createFeed,
   createFeedFilter,
   createUser,
 } from "../helpers/factories";
-
-vi.mock("@/lib/ai/registry", () => ({
-  getFirstConfiguredLanguageModel: vi.fn(async () => ({
-    modelId: "test-model",
-  })),
-}));
-vi.mock("ai", () => ({
-  generateObject: vi.fn(async () => ({
-    object: { suggestions: ["narrow", "medium", "broad"] },
-    usage: { inputTokens: 5, outputTokens: 2 },
-  })),
-}));
+import { answering, promptOf } from "../helpers/languageModel";
 
 vi.mock("@/lib/repository/userRepository", () => ({
   getUserId: vi.fn(),
@@ -29,15 +19,24 @@ import { getUserId } from "@/lib/repository/userRepository";
 
 let userId: string;
 let feedId: number;
+let model: MockLanguageModelV4;
 
 beforeEach(async () => {
   userId = (await createUser()).id;
   vi.mocked(getUserId).mockResolvedValue(userId);
   feedId = (await createFeed({ userId })).id;
+  model = answering({ suggestions: ["narrow", "medium", "broad"] });
+  substituteLanguageModel(model);
 });
 
+afterEach(() => {
+  substituteLanguageModel(undefined);
+});
+
+const prompt = () => promptOf(model.doGenerateCalls[0]);
+
 describe("suggestFilterKeywords", () => {
-  it("returns the three generated suggestions", async () => {
+  it("returns the three suggestions and records the reader's tokens", async () => {
     const article = await createArticle({ userId, feedId });
 
     expect(await suggestFilterKeywords(article.id)).toEqual([
@@ -45,18 +44,37 @@ describe("suggestFilterKeywords", () => {
       "medium",
       "broad",
     ]);
+    expect(
+      await prisma.tokenUsage.findFirst({ where: { userId } }),
+    ).toMatchObject({ inputTokens: 10, outputTokens: 5 });
   });
 
-  it("prompts with the stored lead when there is one", async () => {
-    const article = await createArticle({ userId, feedId });
+  it("writes from the stored lead when there is one", async () => {
+    const article = await createArticle({
+      userId,
+      feedId,
+      description: "The feed's description.",
+    });
     await prisma.articleLead.create({
       data: { articleId: article.id, text: "The stored lead." },
     });
 
     await suggestFilterKeywords(article.id);
 
-    const [call] = vi.mocked(generateObject).mock.calls;
-    expect((call[0] as any).prompt).toContain("The stored lead.");
+    expect(prompt()).toContain("The stored lead.");
+    expect(prompt()).not.toContain("The feed's description.");
+  });
+
+  it("writes from the feed's description when there is no lead", async () => {
+    const article = await createArticle({
+      userId,
+      feedId,
+      description: "The feed's description.",
+    });
+
+    await suggestFilterKeywords(article.id);
+
+    expect(prompt()).toContain("The feed's description.");
   });
 
   it("passes the feed's existing disinterests and interests in their distinct roles", async () => {
@@ -70,16 +88,14 @@ describe("suggestFilterKeywords", () => {
 
     await suggestFilterKeywords(article.id);
 
-    const [call] = vi.mocked(generateObject).mock.calls;
-    const prompt = (call[0] as any).prompt as string;
-
-    const excludedBlock = prompt.slice(
-      prompt.indexOf("<already_excluded>"),
-      prompt.indexOf("</already_excluded>"),
+    const text = prompt();
+    const excludedBlock = text.slice(
+      text.indexOf("<already_excluded>"),
+      text.indexOf("</already_excluded>"),
     );
-    const wantedBlock = prompt.slice(
-      prompt.indexOf("<already_wanted>"),
-      prompt.indexOf("</already_wanted>"),
+    const wantedBlock = text.slice(
+      text.indexOf("<already_wanted>"),
+      text.indexOf("</already_wanted>"),
     );
 
     expect(excludedBlock).toContain("- advertisements");
@@ -98,17 +114,7 @@ describe("suggestFilterKeywords", () => {
 
     await expect(suggestFilterKeywords(theirs.id)).rejects.toThrow();
 
-    expect(generateObject).not.toHaveBeenCalled();
+    expect(model.doGenerateCalls).toHaveLength(0);
     expect(await prisma.tokenUsage.count()).toBe(0);
-  });
-
-  it("records token usage", async () => {
-    const article = await createArticle({ userId, feedId });
-
-    await suggestFilterKeywords(article.id);
-
-    expect(
-      await prisma.tokenUsage.findFirst({ where: { userId } }),
-    ).toMatchObject({ inputTokens: 5, outputTokens: 2 });
   });
 });

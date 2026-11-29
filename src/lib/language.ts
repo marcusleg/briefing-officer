@@ -1,10 +1,10 @@
 /**
  * The language an article's generated text is written in.
  *
- * The model reports a language alongside the lead it generates (see
- * leadService). Only values that survive `normalizeLanguage` are stored, and a
- * null language means "never established", which resolves to English wherever
- * it is read.
+ * The model reports a language alongside the lead it writes (see
+ * `@/lib/ai/lead`). Only values that survive `normalizeLanguage` are stored,
+ * and a null language means "never established", which resolves to English
+ * wherever it is read.
  */
 
 export const DEFAULT_LANGUAGE = "en";
