@@ -8,7 +8,7 @@ import prisma from "@/lib/prismaClient";
  * answer.
  *
  * Callers pass the id of the signed-in reader. This module must never be
- * imported by a `"use server"` module that exports these functions, or a
+ * imported by a `"use server"` module that re-exports these functions, or a
  * browser could pass any user id. The chat reaches it through
  * `@/app/chat/actions`, which resolves the signed-in reader first.
  */

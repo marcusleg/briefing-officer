@@ -11,7 +11,7 @@ import {
  * The reader's statistics, for the feed dashboard and the navigation badges.
  *
  * Callers pass the id of the signed-in reader. This module must never be
- * imported by a `"use server"` module that exports these functions, or a
+ * imported by a `"use server"` module that re-exports these functions, or a
  * browser could pass any user id. The dashboard reaches it through
  * `loadFeedDashboard`, which resolves the signed-in reader first.
  */

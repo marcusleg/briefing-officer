@@ -19,7 +19,7 @@ import prisma from "@/lib/prismaClient";
  *   not found, exactly like a missing one.
  *
  * Callers pass the id of the signed-in reader. This module must never be
- * imported by a `"use server"` module that exports these functions, or a
+ * imported by a `"use server"` module that re-exports these functions, or a
  * browser could pass any user id.
  */
 
