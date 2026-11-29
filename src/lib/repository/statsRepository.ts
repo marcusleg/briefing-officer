@@ -1,11 +1,3 @@
-/**
- * The reader's statistics, for the feed dashboard and the navigation badges.
- *
- * Every function takes the reader's id. Deliberately not `"use server"`: an
- * exported function there becomes a server action a client could call with any
- * `userId`. Only server code may import this module; the dashboard reaches it
- * through `loadFeedDashboard`, which resolves the signed-in reader first.
- */
 import { ArticleStatus } from "@/generated/prisma/client";
 import { countArticles } from "@/lib/articleViews";
 import prisma from "@/lib/prismaClient";
@@ -15,17 +7,20 @@ import {
   shapeTokenUsage,
 } from "@/lib/repository/statsTransforms";
 
+/**
+ * The reader's statistics, for the feed dashboard and the navigation badges.
+ *
+ * Callers pass the id of the signed-in reader. This module must never be
+ * imported by a `"use server"` module that exports these functions, or a
+ * browser could pass any user id. The dashboard reaches it through
+ * `loadFeedDashboard`, which resolves the signed-in reader first.
+ */
+
 export const getNumberOfReadLaterArticles = async (userId: string) =>
   countArticles(userId, "readLater");
 
-export const getNumberOfUnreadArticles = async (userId: string) => {
-  return prisma.article.count({
-    where: {
-      status: "UNREAD",
-      userId,
-    },
-  });
-};
+export const getNumberOfUnreadArticles = async (userId: string) =>
+  prisma.article.count({ where: { status: "UNREAD", userId } });
 
 export const getUnreadArticlesPerFeed = async (userId: string) => {
   const feedWithUnreadArticleCount = await prisma.feed.findMany({
@@ -126,7 +121,7 @@ const getFeedIds = async (userId: string) => {
 /**
  * New articles per day and per feed, filed under the day they were published.
  */
-export const getWeeklyArticleCountPerFeed = async (
+export const getNewArticlesPerDay = async (
   userId: string,
   from: Date,
   to: Date,
@@ -222,7 +217,7 @@ export const getTokenUsageHistory = async (
   return shapeTokenUsage(raw, dates.length);
 };
 
-/** A range-bound snapshot of everything the feed dashboard shows. */
+/** One load of the feed dashboard. */
 export type FeedDashboard = Awaited<ReturnType<typeof getFeedDashboard>>;
 
 /**
@@ -248,7 +243,7 @@ export const getFeedDashboard = async (
     getUnreadArticlesPerFeed(userId),
     getOldestUnreadPublicationDate(userId),
     getTokenUsageHistory(userId, from, to),
-    getWeeklyArticleCountPerFeed(userId, from, to),
+    getNewArticlesPerDay(userId, from, to),
     getDismissedArticlesPerDay(userId, from, to),
     getFilteredArticlesPerDay(userId, from, to),
   ]);
