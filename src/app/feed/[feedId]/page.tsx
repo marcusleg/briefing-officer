@@ -11,22 +11,27 @@ import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
 import FeedTitle from "@/app/feed/feed-title";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
 import ArticleList from "@/components/article/article-list";
+import ArticlePager from "@/components/article/article-pager";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
-import { listArticles } from "@/lib/repository/articleRepository";
+import {
+  listArticles,
+  type PageRequest,
+} from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
 interface FeedByIdProps {
   params: Promise<{ feedId: string }>;
-  searchParams: Promise<{ show?: string }>;
+  searchParams: Promise<{ show?: string } & PageRequest>;
 }
 
 const FeedById = async (props: FeedByIdProps) => {
   const searchParams = await props.searchParams;
   const params = await props.params;
   const feedId = parseInt(params.feedId);
-  const view = feedViewFor(searchParams.show);
+  const { show, ...page } = searchParams;
+  const view = feedViewFor(show);
 
   const userId = await getUserId();
 
@@ -37,7 +42,10 @@ const FeedById = async (props: FeedByIdProps) => {
     notFound();
   }
 
-  const articles = await listArticles(userId, view, { feedId });
+  const { articles, total, older, newer } = await listArticles(userId, view, {
+    scope: { feedId },
+    page,
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,7 +57,7 @@ const FeedById = async (props: FeedByIdProps) => {
       <div className="flex flex-col gap-2 xl:flex-row">
         <FeedTitle
           title={feed.title}
-          articleCount={articles.length}
+          articleCount={total}
           lastUpdated={feed.lastFetched}
         />
 
@@ -69,13 +77,16 @@ const FeedById = async (props: FeedByIdProps) => {
 
       <div className="flex flex-col gap-4">
         {articles.length > 0 ? (
-          <ArticleList
-            key={view}
-            articles={articles}
-            readLaterHeading={
-              view === "inbox" && <ReadLaterHeading articles={articles} />
-            }
-          />
+          <>
+            <ArticleList
+              key={`${view} ${JSON.stringify(page)}`}
+              articles={articles}
+              readLaterHeading={
+                view === "inbox" && <ReadLaterHeading articles={articles} />
+              }
+            />
+            <ArticlePager older={older} newer={newer} />
+          </>
         ) : view === "readLater" ? (
           <NoReadLaterArticles feed={feed} />
         ) : view === "history" ? (

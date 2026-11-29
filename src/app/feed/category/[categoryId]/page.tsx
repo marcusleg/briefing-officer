@@ -32,7 +32,9 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
     return notFound();
   }
 
-  const articles = await listArticles(userId, "inbox", { categoryId });
+  const { articles } = await listArticles(userId, "inbox", {
+    scope: { categoryId },
+  });
 
   return (
     <div className="flex flex-col gap-4">

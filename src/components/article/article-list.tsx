@@ -39,7 +39,8 @@ const idsOf = (articles: ListedArticle[]) =>
  * Renders the articles it has already shown and holds the rest behind a
  * "Show N new articles" button, so a live refresh never pushes the list
  * around under the reader. Articles already on screen still update in place
- * and disappear when the server stops returning them.
+ * and disappear when the server stops returning them; new ones below the last
+ * article on screen show at once.
  */
 const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
   const { userRefreshActive } = useLiveUpdates();
@@ -52,12 +53,22 @@ const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
   const [seenIds, setSeenIds] = useState(() => new Set(idsOf(articles)));
 
   const unseen = articles.filter((article) => !seenIds.has(article.id));
+  // Articles below the last one on screen push nothing around, so they show at
+  // once: on a paged list, these are the ones moving up from the next page as
+  // articles leave this one.
+  const lastSeenIndex = articles.findLastIndex((article) =>
+    seenIds.has(article.id),
+  );
+  const trailing =
+    lastSeenIndex === -1 ? [] : articles.slice(lastSeenIndex + 1);
 
   // The reader asked for this refresh, so its articles are what they want to
   // see. Adjusting state during render is React's pattern for deriving state
   // from a prop change without a flash of the intermediate render.
   if (userRefreshActive && unseen.length > 0) {
     setSeenIds(new Set([...seenIds, ...idsOf(unseen)]));
+  } else if (trailing.length > 0) {
+    setSeenIds(new Set([...seenIds, ...idsOf(trailing)]));
   }
 
   const visible = articles.filter((article) => seenIds.has(article.id));

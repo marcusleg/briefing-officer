@@ -22,22 +22,29 @@ export type ListedArticle = Prisma.ArticleGetPayload<{
   include: typeof listedArticleInclude;
 }>;
 
-export type ArticleView =
-  "inbox" | "readLater" | "archived" | "filtered" | "history" | "all";
-
 /** Narrows a view to one feed's or one category's articles. */
 export type ArticleScope = { feedId: number } | { categoryId: number };
 
-/** One query of a view. A view lists its segments one after another. */
+/** One query of a whole view. A whole view lists its segments in order. */
 interface Segment {
   where: Prisma.ArticleWhereInput;
   orderBy: Prisma.ArticleOrderByWithRelationInput;
-  /** Caps a list that only ever grows; counts ignore it. */
-  take?: number;
 }
 
-/** How many articles Filtered, History and search list. */
-const LIST_LIMIT = 50;
+/**
+ * A view that only ever grows, listed a page at a time, newest first by
+ * `sortBy`.
+ */
+interface PagedView {
+  where: Prisma.ArticleWhereInput;
+  sortBy: "publicationDate" | "statusChangedAt";
+}
+
+/** How many articles one page of a paged view lists. */
+export const PAGE_SIZE = 50;
+
+/** How many results a search lists. */
+const SEARCH_LIMIT = 50;
 
 const unread: Segment = {
   where: { status: "UNREAD" },
@@ -57,35 +64,37 @@ const readLater: Segment = {
  * enum as text, so a status sort would only get the groups in order by
  * accident of spelling.
  *
- * Filtered and History are ordered by when the article got there, and capped
- * because they only ever grow. Filtered holds both the AI's and the reader's
- * filter decisions: to the reader they are one pile of articles that did not
- * make the cut.
- *
- * All is every article whatever its status, newest first, and uncapped.
+ * Whole views are listed in full, because the reader works through them.
  */
-const views: Record<ArticleView, Segment[]> = {
+const wholeViews = {
   inbox: [unread, readLater],
   readLater: [readLater],
-  archived: [
-    { where: { archived: true }, orderBy: { publicationDate: "desc" } },
-  ],
-  filtered: [
-    {
-      where: { status: "FILTERED" },
-      orderBy: { statusChangedAt: "desc" },
-      take: LIST_LIMIT,
-    },
-  ],
-  history: [
-    {
-      where: { status: "DISMISSED" },
-      orderBy: { statusChangedAt: "desc" },
-      take: LIST_LIMIT,
-    },
-  ],
-  all: [{ where: {}, orderBy: { publicationDate: "desc" } }],
-};
+} satisfies Record<string, Segment[]>;
+
+/**
+ * Filtered and History are ordered by when the article got there. Filtered
+ * holds both the AI's and the reader's filter decisions: to the reader they
+ * are one pile of articles that did not make the cut.
+ *
+ * All is every article whatever its status.
+ */
+const pagedViews = {
+  archived: { where: { archived: true }, sortBy: "publicationDate" },
+  filtered: { where: { status: "FILTERED" }, sortBy: "statusChangedAt" },
+  history: { where: { status: "DISMISSED" }, sortBy: "statusChangedAt" },
+  all: { where: {}, sortBy: "publicationDate" },
+} satisfies Record<string, PagedView>;
+
+export type ArticleView = keyof typeof wholeViews | keyof typeof pagedViews;
+
+const isPaged = (view: ArticleView): view is keyof typeof pagedViews =>
+  view in pagedViews;
+
+/** The conditions of a view's queries, one per segment. */
+const wheresOf = (view: ArticleView): Prisma.ArticleWhereInput[] =>
+  isPaged(view)
+    ? [pagedViews[view].where]
+    : wholeViews[view].map(({ where }) => where);
 
 const scopeWhere = (scope?: ArticleScope): Prisma.ArticleWhereInput =>
   !scope
@@ -95,37 +104,204 @@ const scopeWhere = (scope?: ArticleScope): Prisma.ArticleWhereInput =>
       : { feed: { feedCategoryId: scope.categoryId } };
 
 /**
+ * Which page of a paged view to list, as it appears in the page's URL: the
+ * articles older or newer than a cursor, or the first page when neither is
+ * given. A cursor is a position in the view's order, so articles leaving or
+ * joining the view while the reader pages through it are neither skipped nor
+ * repeated.
+ */
+export interface PageRequest {
+  older?: string;
+  newer?: string;
+}
+
+/** A position in a paged view's order: a sort value and an article id. */
+interface Cursor {
+  value: Date;
+  id: number;
+}
+
+const formatCursor = ({ value, id }: Cursor) => `${value.getTime()}_${id}`;
+
+/** The cursor a page request names, or none when it is missing or malformed. */
+const parseCursor = (cursor: unknown): Cursor | undefined => {
+  const match =
+    typeof cursor === "string" ? /^(-?\d+)_(\d+)$/.exec(cursor) : null;
+  if (!match) {
+    return undefined;
+  }
+  const value = new Date(Number(match[1]));
+  const id = Number(match[2]);
+  return Number.isNaN(value.getTime()) || !Number.isSafeInteger(id)
+    ? undefined
+    : { value, id };
+};
+
+/** A view's articles to show, with the links to the pages around them. */
+export interface ArticlePage {
+  articles: ListedArticle[];
+  /** How many articles the whole view holds, across all its pages. */
+  total: number;
+  /** The next page of older articles, when there is one. */
+  older?: PageRequest;
+  /** The previous page of newer articles, when there is one. */
+  newer?: PageRequest;
+}
+
+interface ListOptions {
+  scope?: ArticleScope;
+  /** Ignored by whole views, which are always listed in full. */
+  page?: PageRequest;
+}
+
+/**
  * The reader's articles in a view, in the order the view shows them,
- * optionally narrowed to one feed or category. The `all` view is uncapped, so
- * narrow it to one feed.
+ * optionally narrowed to one feed or category. Whole views are listed in full;
+ * paged views list one page of `PAGE_SIZE` articles. A malformed cursor lists
+ * the first page, and so does one with no articles beyond it.
  */
 export const listArticles = async (
   userId: string,
   view: ArticleView,
+  { scope, page = {} }: ListOptions = {},
+): Promise<ArticlePage> => {
+  if (!isPaged(view)) {
+    const articles = await listWhole(userId, wholeViews[view], scope);
+    return { articles, total: articles.length };
+  }
+
+  const [listed, total] = await Promise.all([
+    listPage(
+      { ...pagedViews[view].where, ...scopeWhere(scope), userId },
+      pagedViews[view].sortBy,
+      page,
+    ),
+    countArticles(userId, view, scope),
+  ]);
+
+  return { ...listed, total };
+};
+
+const listWhole = async (
+  userId: string,
+  segments: Segment[],
   scope?: ArticleScope,
-): Promise<ListedArticle[]> => {
-  const segments = await Promise.all(
-    views[view].map(({ where, orderBy, take }) =>
+) => {
+  const lists = await Promise.all(
+    segments.map(({ where, orderBy }) =>
       prisma.article.findMany({
         include: listedArticleInclude,
         where: { ...where, ...scopeWhere(scope), userId },
         orderBy,
-        take,
       }),
     ),
   );
 
-  return segments.flat();
+  return lists.flat();
 };
 
-/** How many of the reader's articles are in a view, ignoring any list cap. */
+/** Toward older articles, or toward newer ones. */
+type Direction = "older" | "newer";
+
+const listPage = async (
+  where: Prisma.ArticleWhereInput,
+  sortBy: PagedView["sortBy"],
+  page: PageRequest,
+): Promise<Omit<ArticlePage, "total">> => {
+  const cursorOf = (article: ListedArticle): Cursor => ({
+    value: article[sortBy],
+    id: article.id,
+  });
+
+  /** The articles beyond a position, nearest first. */
+  const beyond = (
+    direction: Direction,
+    cursor: Cursor | undefined,
+    take: number,
+  ) => {
+    const compare = direction === "older" ? "lt" : "gt";
+    const order = direction === "older" ? "desc" : "asc";
+    return prisma.article.findMany({
+      include: listedArticleInclude,
+      where: cursor
+        ? {
+            ...where,
+            OR: [
+              { [sortBy]: { [compare]: cursor.value } },
+              { [sortBy]: cursor.value, id: { [compare]: cursor.id } },
+            ],
+          }
+        : where,
+      orderBy: [{ [sortBy]: order }, { id: order }],
+      take,
+    });
+  };
+
+  const firstPage = async () => {
+    const articles = await beyond("older", undefined, PAGE_SIZE + 1);
+    return pageOf(articles.slice(0, PAGE_SIZE), articles.length > PAGE_SIZE);
+  };
+
+  /**
+   * Links to the pages around `articles`. A newer page that would reach the
+   * top of the view links to the first page instead, so paging back always
+   * ends on the first page as it stands.
+   */
+  const pageOf = async (articles: ListedArticle[], hasOlder: boolean) => {
+    const first = articles.at(0);
+    const last = articles.at(-1);
+    if (!first || !last) {
+      return { articles };
+    }
+    const newerCount = (await beyond("newer", cursorOf(first), PAGE_SIZE + 1))
+      .length;
+    return {
+      articles,
+      older: hasOlder ? { older: formatCursor(cursorOf(last)) } : undefined,
+      newer:
+        newerCount === 0
+          ? undefined
+          : newerCount <= PAGE_SIZE
+            ? {}
+            : { newer: formatCursor(cursorOf(first)) },
+    };
+  };
+
+  const newer = parseCursor(page.newer);
+  if (newer) {
+    const articles = await beyond("newer", newer, PAGE_SIZE + 1);
+    if (articles.length <= PAGE_SIZE) {
+      return firstPage();
+    }
+    return pageOf(articles.slice(0, PAGE_SIZE).reverse(), true);
+  }
+
+  const older = parseCursor(page.older);
+  if (older) {
+    const articles = await beyond("older", older, PAGE_SIZE + 1);
+    if (articles.length === 0) {
+      return firstPage();
+    }
+    return pageOf(articles.slice(0, PAGE_SIZE), articles.length > PAGE_SIZE);
+  }
+
+  return firstPage();
+};
+
+/**
+ * How many of the reader's articles are in a view, across all its pages,
+ * optionally narrowed to one feed or category.
+ */
 export const countArticles = async (
   userId: string,
   view: ArticleView,
+  scope?: ArticleScope,
 ): Promise<number> => {
   const counts = await Promise.all(
-    views[view].map(({ where }) =>
-      prisma.article.count({ where: { ...where, userId } }),
+    wheresOf(view).map((where) =>
+      prisma.article.count({
+        where: { ...where, ...scopeWhere(scope), userId },
+      }),
     ),
   );
 
@@ -133,15 +309,15 @@ export const countArticles = async (
 };
 
 /**
- * How many of the reader's articles each feed has in a view, ignoring any list
- * cap. A feed with none is missing from the map.
+ * How many of the reader's articles each feed has in a view, across all its
+ * pages. A feed with none is missing from the map.
  */
 export const countArticlesByFeed = async (
   userId: string,
   view: ArticleView,
 ): Promise<Map<number, number>> => {
   const groups = await Promise.all(
-    views[view].map(({ where }) =>
+    wheresOf(view).map((where) =>
       prisma.article.groupBy({
         by: ["feedId"],
         where: { ...where, userId },
@@ -169,7 +345,7 @@ export const searchArticles = async (
 ): Promise<ListedArticle[]> => {
   const hits = searchDocuments(userId, query.split(/\s+/), {
     sort: "relevance",
-    limit: LIST_LIMIT,
+    limit: SEARCH_LIMIT,
   });
   if (hits.length === 0) {
     return [];
