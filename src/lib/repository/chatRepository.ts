@@ -1,5 +1,5 @@
 import type { ArticleStatus } from "@/generated/prisma/client";
-import { MAX_STATUS_CHANGE_IDS } from "@/lib/ai/chat/articleTools";
+import { MAX_STATUS_CHANGE_IDS } from "@/lib/ai/chat/toolRegistry";
 import { isArticleId } from "@/lib/articleId";
 import prisma from "@/lib/prismaClient";
 

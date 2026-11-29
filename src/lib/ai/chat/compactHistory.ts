@@ -1,48 +1,35 @@
-import { isToolUIPart, type UIMessage } from "ai";
+import { chatTools, isChatToolName } from "@/lib/ai/chat/toolRegistry";
+import { getToolName, isToolUIPart, type UIMessage } from "ai";
 
 /**
  * The whole conversation goes to the model on every question, so earlier
  * search results would be paid for again and again. Earlier turns keep only
- * which articles they found; the answers still cite their paths, and the model
+ * what each tool's declaration says to keep of its output; of an article,
+ * that is its reference. The answers still cite their paths, and the model
  * can reopen any article with getArticle.
  *
  * The chat UI compacts before sending, so long chats stay under the route's
  * size limit; the route compacts again for bodies sent by other clients. This
- * module therefore runs in the browser too and must only import from `ai`.
+ * module therefore runs in the browser too and imports no server code.
  */
 
-interface ArticleReference {
-  id: number;
-  title: string;
-  path: string;
-}
-
-const isArticleReference = (value: unknown): value is ArticleReference =>
-  typeof value === "object" &&
-  value !== null &&
-  "id" in value &&
-  "title" in value &&
-  "path" in value;
-
-const toReference = ({ id, title, path }: ArticleReference) => ({
-  id,
-  title,
-  path,
-});
-
-export const compactToolOutput = (output: unknown): unknown => {
-  if (typeof output !== "object" || output === null) {
+/** What earlier turns keep of an output of the tool named `toolName`. */
+export const compactToolOutput = (
+  toolName: string,
+  output: unknown,
+): unknown => {
+  if (
+    !isChatToolName(toolName) ||
+    typeof output !== "object" ||
+    output === null
+  ) {
     return output;
   }
-  if ("results" in output && Array.isArray(output.results)) {
-    return {
-      results: output.results.filter(isArticleReference).map(toReference),
-    };
-  }
-  if (isArticleReference(output)) {
-    return toReference(output);
-  }
-  return output;
+  const declaration = chatTools[toolName];
+  // Outputs are not validated against the tool's types; each declaration's
+  // compact checks the shape it reads.
+  const compact = "compact" in declaration ? declaration.compact : undefined;
+  return compact ? (compact as (output: unknown) => unknown)(output) : output;
 };
 
 /** Compacts tool outputs in every message before the last user message. */
@@ -62,7 +49,10 @@ export const compactEarlierTurns = <M extends UIMessage>(
           ...message,
           parts: message.parts.map((part) =>
             isToolUIPart(part) && part.state === "output-available"
-              ? { ...part, output: compactToolOutput(part.output) }
+              ? {
+                  ...part,
+                  output: compactToolOutput(getToolName(part), part.output),
+                }
               : part,
           ),
         } as M),

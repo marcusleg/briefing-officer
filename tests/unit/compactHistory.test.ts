@@ -4,6 +4,7 @@ import {
   declineStaleApprovals,
   NOT_APPLIED_REASON,
 } from "@/lib/ai/chat/compactHistory";
+import { articleReference } from "@/lib/ai/chat/toolRegistry";
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
@@ -26,14 +27,16 @@ const reference = {
 
 describe("compactToolOutput", () => {
   it("keeps only id, title and path of search results", () => {
-    expect(compactToolOutput({ results: [fullResult] })).toEqual({
+    expect(
+      compactToolOutput("searchArticles", { results: [fullResult] }),
+    ).toEqual({
       results: [reference],
     });
   });
 
   it("keeps only id, title and path of an opened article", () => {
     expect(
-      compactToolOutput({
+      compactToolOutput("getArticle", {
         ...fullResult,
         link: "https://example.com",
         text: "x".repeat(5000),
@@ -43,10 +46,14 @@ describe("compactToolOutput", () => {
   });
 
   it("leaves errors and unknown shapes alone", () => {
-    expect(compactToolOutput({ error: "not found" })).toEqual({
+    expect(compactToolOutput("getArticle", { error: "not found" })).toEqual({
       error: "not found",
     });
-    expect(compactToolOutput("text")).toBe("text");
+    expect(compactToolOutput("searchArticles", { error: "down" })).toEqual({
+      error: "down",
+    });
+    expect(compactToolOutput("getArticle", "text")).toBe("text");
+    expect(compactToolOutput("unknownTool", fullResult)).toEqual(fullResult);
   });
 
   it("keeps a status change's output as it is", () => {
@@ -57,7 +64,30 @@ describe("compactToolOutput", () => {
       notFound: 0,
     };
 
-    expect(compactToolOutput(output)).toEqual(output);
+    expect(compactToolOutput("setArticleStatus", output)).toEqual(output);
+  });
+
+  it("drops search results that are not article references", () => {
+    expect(
+      compactToolOutput("searchArticles", {
+        results: [fullResult, { id: 3, title: "No path" }],
+      }),
+    ).toEqual({ results: [reference] });
+  });
+
+  it("leaves a search output with malformed results alone", () => {
+    expect(compactToolOutput("searchArticles", { results: {} })).toEqual({
+      results: {},
+    });
+  });
+
+  // `reference` is what the tests above expect compaction to keep. When the
+  // registry's article reference gains or loses a field, this fails until
+  // those expectations follow.
+  it("expects the fields the registry declares an article reference to have", () => {
+    expect(Object.keys(reference).sort()).toEqual(
+      Object.keys(articleReference.shape).sort(),
+    );
   });
 });
 

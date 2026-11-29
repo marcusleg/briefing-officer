@@ -4,20 +4,13 @@ import { Message, MessageContent } from "@/components/ai-elements/message";
 import StatusChangeCard, {
   type ApprovalResponse,
 } from "@/components/chat/status-change-card";
-import ToolActivity, {
-  type ChatToolPart,
-} from "@/components/chat/tool-activity";
+import ToolActivity, { isActivityPart } from "@/components/chat/tool-activity";
 import {
   SafeMarkdown,
   type NewTabHref,
 } from "@/components/markdown/safe-markdown";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import type { ReactNode } from "react";
-
-const isToolPart = (
-  part: ChatUIMessage["parts"][number],
-): part is ChatToolPart =>
-  part.type === "tool-searchArticles" || part.type === "tool-getArticle";
 
 const ChatMessage = ({
   message,
@@ -54,7 +47,7 @@ const ChatMessage = ({
     );
   }
 
-  const toolParts = message.parts.filter(isToolPart);
+  const toolParts = message.parts.filter(isActivityPart);
 
   return (
     <Message from="assistant">

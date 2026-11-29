@@ -8,66 +8,66 @@ import {
   ChainOfThoughtSearchResults,
   ChainOfThoughtStep,
 } from "@/components/ai-elements/chain-of-thought";
+import {
+  chatTools,
+  isChatToolName,
+  type ActivityToolName,
+} from "@/lib/ai/chat/toolRegistry";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { SearchIcon } from "lucide-react";
 import { useState } from "react";
 
 export type ChatToolPart = Extract<
   ChatUIMessage["parts"][number],
-  { type: "tool-searchArticles" | "tool-getArticle" }
+  { type: `tool-${ActivityToolName}` }
 >;
+
+const toolName = (part: ChatUIMessage["parts"][number]) =>
+  part.type.startsWith("tool-") ? part.type.slice("tool-".length) : undefined;
+
+/** Whether `part` calls a tool the chat shows as a line in its activity. */
+export const isActivityPart = (
+  part: ChatUIMessage["parts"][number],
+): part is ChatToolPart => {
+  const name = toolName(part);
+  return (
+    name !== undefined && isChatToolName(name) && "activity" in chatTools[name]
+  );
+};
+
+/**
+ * The activity wording of the tool `part` calls. The part and the wording
+ * belong to the same tool, which the union of all tools' wordings cannot
+ * express.
+ */
+const wordingFor = (part: ChatToolPart) =>
+  chatTools[toolName(part) as ActivityToolName].activity as {
+    running: (input: unknown) => string;
+    done: (input: unknown, output: unknown) => string;
+    failed: string;
+    found?: (output: unknown) => string[];
+  };
 
 /** One line telling the reader what the assistant looked at. */
 export const describeToolActivity = (part: ChatToolPart): string => {
-  if (part.type === "tool-searchArticles") {
-    const terms = (part.input?.terms ?? [])
-      .filter((term): term is string => typeof term === "string" && !!term)
-      .join(", ");
-    const from = part.input?.from;
-    const to = part.input?.to;
-    const range = from || to ? ` · ${from ?? "…"} – ${to ?? "today"}` : "";
-
-    switch (part.state) {
-      case "output-available":
-        return "error" in part.output
-          ? "Search failed"
-          : `Searched: ${terms}${range}`;
-      case "output-error":
-        return "Search failed";
-      default:
-        return `Searching: ${terms}…`;
-    }
-  }
-
+  const wording = wordingFor(part);
   switch (part.state) {
     case "output-available":
-      return "error" in part.output
-        ? "Article not found"
-        : `Read: ${part.output.title}`;
+      return wording.done(part.input, part.output);
     case "output-error":
-      return "Could not open the article";
+      return wording.failed;
     default:
-      return "Opening an article…";
+      return wording.running(part.input);
   }
 };
-
-const MAX_RESULTS_SHOWN = 5;
 
 const isFinished = (part: ChatToolPart) =>
   part.state === "output-available" || part.state === "output-error";
 
-const foundTitles = (part: ChatToolPart): string[] => {
-  if (
-    part.type !== "tool-searchArticles" ||
-    part.state !== "output-available" ||
-    "error" in part.output
-  ) {
-    return [];
-  }
-  return part.output.results
-    .slice(0, MAX_RESULTS_SHOWN)
-    .map((result) => result.title);
-};
+const foundTitles = (part: ChatToolPart): string[] =>
+  part.state === "output-available"
+    ? (wordingFor(part).found?.(part.output) ?? [])
+    : [];
 
 /**
  * The assistant's searches and reads for one answer, collapsed unless the

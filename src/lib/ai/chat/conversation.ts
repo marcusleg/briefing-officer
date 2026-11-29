@@ -4,7 +4,7 @@ import {
   declineStaleApprovals,
 } from "@/lib/ai/chat/compactHistory";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
-import type { UIMessage } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 
 /**
  * What a chat's messages say about the conversation: which status changes
@@ -23,8 +23,8 @@ export const messageText = (message: ChatUIMessage) =>
     .join("\n\n");
 
 /**
- * The approval ids of the status changes still waiting in the last answer.
- * Changes in earlier answers can no longer run, so they are not waiting.
+ * The approval ids of the changes still waiting in the last answer. Changes
+ * in earlier answers can no longer run, so they are not waiting.
  */
 export const pendingApprovalIds = (messages: ChatUIMessage[]): string[] => {
   const last = messages.at(-1);
@@ -32,7 +32,7 @@ export const pendingApprovalIds = (messages: ChatUIMessage[]): string[] => {
     return [];
   }
   return last.parts.flatMap((part) =>
-    part.type === "tool-setArticleStatus" && part.state === "approval-requested"
+    isToolUIPart(part) && part.state === "approval-requested"
       ? [part.approval.id]
       : [],
   );
