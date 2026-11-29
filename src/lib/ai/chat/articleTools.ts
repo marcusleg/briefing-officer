@@ -1,9 +1,9 @@
 import type { ArticleStatus, Prisma } from "@/generated/prisma/client";
 import { articlePath } from "@/lib/ai/chat/articlePath";
-import { setArticleStatusManyForUser } from "@/lib/articleStatus";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
 import { searchDocuments, type SearchSort } from "@/lib/search/searchIndex";
+import { changeArticleStatus } from "@/lib/triage";
 
 /**
  * What the chat tools do, separate from their AI SDK definitions so it can be
@@ -203,41 +203,16 @@ export type SetArticleStatusOutput =
     }
   | { error: string };
 
-/**
- * Runs only after the reader approved the change in the chat. Articles that
- * already have the target status are left untouched so History keeps the
- * moment they were first dismissed.
- */
+/** Runs only after the reader approved the change in the chat. */
 export const changeArticleStatusForUser = async (
   userId: string,
   { ids, status }: SetArticleStatusInput,
 ): Promise<SetArticleStatusOutput> => {
-  const unique = [...new Set(ids)];
-
-  let changed: number;
-  let found: number;
+  let outcome;
   try {
-    const articles = await prisma.article.findMany({
-      where: { id: { in: unique }, userId },
-      select: { id: true, status: true },
-    });
-    found = articles.length;
-    const toChange = articles
-      .filter((article) => article.status !== status)
-      .map((article) => article.id);
-
     // Nothing is revalidated: the /feed pages render per request, and the
     // chat page refreshes its own navigation.
-    changed =
-      toChange.length === 0
-        ? 0
-        : (
-            await setArticleStatusManyForUser(
-              userId,
-              { id: { in: toChange }, status: { not: status } },
-              status,
-            )
-          ).count;
+    outcome = await changeArticleStatus(userId, ids, { status });
   } catch (error) {
     logger.error({ err: error, userId }, "Chat status change failed.");
     return { error: "update failed" };
@@ -245,8 +220,8 @@ export const changeArticleStatusForUser = async (
 
   return {
     status,
-    changed,
-    alreadyInStatus: found - changed,
-    notFound: unique.length - found,
+    changed: outcome.changed.length,
+    alreadyInStatus: outcome.alreadyInStatus.length,
+    notFound: outcome.notFound.length,
   };
 };
