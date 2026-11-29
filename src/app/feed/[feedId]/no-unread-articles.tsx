@@ -8,7 +8,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Feed } from "@/generated/prisma/client";
-import prisma from "@/lib/prismaClient";
+import { countArticles } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { CheckCircle, NewspaperIcon } from "lucide-react";
 import Link from "next/link";
@@ -19,9 +19,8 @@ interface NoUnreadArticlesProps {
 
 const NoUnreadArticles = async ({ feed }: NoUnreadArticlesProps) => {
   const userId = await getUserId();
-  const globalUnreadCount = await prisma.article.count({
-    where: { userId, status: "UNREAD" },
-  });
+  // This feed's inbox is empty, so everything in the inbox is another feed's.
+  const otherFeedsCount = await countArticles(userId, "inbox");
 
   return (
     <Empty>
@@ -36,11 +35,11 @@ const NoUnreadArticles = async ({ feed }: NoUnreadArticlesProps) => {
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        {globalUnreadCount > 0 && (
+        {otherFeedsCount > 0 && (
           <>
             <span className="block">
-              You have {globalUnreadCount} unread article
-              {globalUnreadCount !== 1 ? "s" : ""} in your other feeds.
+              You have {otherFeedsCount} article
+              {otherFeedsCount !== 1 ? "s" : ""} waiting in your other feeds.
             </span>
             <Button asChild variant="outline">
               <Link href="/feed">

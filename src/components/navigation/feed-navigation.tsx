@@ -8,8 +8,9 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
-import { Prisma } from "@/generated/prisma/client";
+import type { Feed } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
+import { countArticlesByFeed } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { NewspaperIcon, PauseIcon } from "lucide-react";
 import Link from "next/link";
@@ -18,14 +19,10 @@ import React from "react";
 const FeedNavigation = async () => {
   const userId = await getUserId();
 
+  // Each badge counts the articles the feed's page lists by default.
+  const inboxCounts = await countArticlesByFeed(userId, "inbox");
+
   const uncategorizedFeeds = await prisma.feed.findMany({
-    include: {
-      _count: {
-        select: {
-          articles: { where: { status: "UNREAD" } },
-        },
-      },
-    },
     orderBy: { title: "asc" },
     where: { userId, feedCategoryId: null },
   });
@@ -34,39 +31,29 @@ const FeedNavigation = async () => {
     where: { userId },
     include: {
       feeds: {
-        include: {
-          _count: {
-            select: {
-              articles: { where: { status: "UNREAD" } },
-            },
-          },
-        },
         orderBy: { title: "asc" },
       },
     },
   });
 
-  const menuItems = (
-    feeds: Prisma.FeedGetPayload<{
-      include: { _count: { select: { articles: true } } };
-    }>[],
-  ) =>
-    feeds.map((feed) => (
-      <SidebarMenuItem key={feed.id}>
-        <AppSidebarMenuButton href={`/feed/${feed.id}`}>
-          {feed.autoRefresh ? <NewspaperIcon /> : <PauseIcon />}
-          <span
-            className={`grow truncate ${feed.autoRefresh ? "" : "text-muted-foreground"}`}
-          >
-            {feed.title}
-            {!feed.autoRefresh && <span className="sr-only"> (paused)</span>}
-          </span>
-          {feed._count.articles > 0 && (
-            <Badge variant="secondary">{feed._count.articles}</Badge>
-          )}
-        </AppSidebarMenuButton>
-      </SidebarMenuItem>
-    ));
+  const menuItems = (feeds: Feed[]) =>
+    feeds.map((feed) => {
+      const inboxCount = inboxCounts.get(feed.id) ?? 0;
+      return (
+        <SidebarMenuItem key={feed.id}>
+          <AppSidebarMenuButton href={`/feed/${feed.id}`}>
+            {feed.autoRefresh ? <NewspaperIcon /> : <PauseIcon />}
+            <span
+              className={`grow truncate ${feed.autoRefresh ? "" : "text-muted-foreground"}`}
+            >
+              {feed.title}
+              {!feed.autoRefresh && <span className="sr-only"> (paused)</span>}
+            </span>
+            {inboxCount > 0 && <Badge variant="secondary">{inboxCount}</Badge>}
+          </AppSidebarMenuButton>
+        </SidebarMenuItem>
+      );
+    });
 
   return (
     <SidebarGroup>

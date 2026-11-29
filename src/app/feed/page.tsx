@@ -2,6 +2,7 @@ import Dashboard from "@/app/feed/dashboard";
 import FeedTitle from "@/app/feed/feed-title";
 import NoFeedsMessage from "@/app/feed/no-feeds-message";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
+import ReadLaterHeading from "@/app/feed/read-later-heading";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
@@ -34,7 +35,6 @@ const MyFeeds = async () => {
   const unreadCount = articles.filter(
     (article) => article.status === "UNREAD",
   ).length;
-  const readLaterCount = articles.length - unreadCount;
 
   return (
     <div className="flex flex-col gap-4">
@@ -63,11 +63,7 @@ const MyFeeds = async () => {
       {articles.length > 0 && (
         <ArticleList
           articles={articles}
-          readLaterHeading={
-            <div className="mt-6">
-              <FeedTitle title="Read Later" articleCount={readLaterCount} />
-            </div>
-          }
+          readLaterHeading={<ReadLaterHeading articles={articles} />}
         />
       )}
     </div>
