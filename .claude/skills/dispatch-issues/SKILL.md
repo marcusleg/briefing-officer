@@ -6,7 +6,6 @@ description:
   gets reviewed, merges and cleans up after itself, and the dispatcher closes
   whatever a merged issue leaves behind. Run it periodically with
   `/loop 20m /dispatch-issues`.
-disable-model-invocation: true
 ---
 
 # Dispatch issues
