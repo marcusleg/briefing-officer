@@ -10,12 +10,11 @@ vi.mock("@/app/chat/actions", () => ({
   loadArticlesForStatusChange: vi.fn(),
 }));
 
-const article = (id: number, status = "DISMISSED") => ({
+const article = (id: number) => ({
   id,
   title: `Article ${id}`,
   feed: "Markets Daily",
   published: "2026-11-20",
-  status,
 });
 
 const changed = (...ids: number[]) =>
@@ -38,10 +37,10 @@ const part = (overrides: Record<string, unknown> = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-    articles: [article(1), article(2)],
-    notFound: 0,
-  } as never);
+  vi.mocked(loadArticlesForStatusChange).mockResolvedValue([
+    article(1),
+    article(2),
+  ]);
 });
 
 describe("StatusChangeCard", () => {
@@ -62,10 +61,7 @@ describe("StatusChangeCard", () => {
   });
 
   it("lists only the articles that changed", async () => {
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [article(2)],
-      notFound: 0,
-    } as never);
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue([article(2)]);
 
     render(
       <StatusChangeCard
@@ -125,10 +121,9 @@ describe("StatusChangeCard", () => {
   it("shows ten articles and reveals the rest on demand", async () => {
     const user = userEvent.setup();
     const ids = Array.from({ length: 13 }, (_, index) => index + 1);
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: ids.map((id) => article(id)),
-      notFound: 0,
-    } as never);
+    vi.mocked(loadArticlesForStatusChange).mockResolvedValue(
+      ids.map((id) => article(id)),
+    );
 
     render(
       <StatusChangeCard

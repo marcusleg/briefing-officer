@@ -5,9 +5,9 @@ import type { UIMessage } from "ai";
 
 /**
  * What a chat's messages say about the conversation: which status changes
- * ran, which articles the answers cite and what
- * the model gets to see. The chat UI and the chat route both use it, so it
- * runs in the browser and imports no server code.
+ * ran, which articles the answers cite and what the model gets to see. The
+ * chat UI and the chat route both use it, so it runs in the browser and
+ * imports no server code.
  */
 
 /** An answer's text, its parts separated like paragraphs. */

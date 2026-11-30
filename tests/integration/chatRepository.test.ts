@@ -14,7 +14,7 @@ beforeEach(async () => {
 });
 
 describe("getArticlesForStatusChange", () => {
-  it("returns the reader's articles in the order asked, with feed, date and status", async () => {
+  it("returns the reader's articles in the order asked, with feed and date", async () => {
     const first = await createArticle({
       userId,
       feedId,
@@ -29,18 +29,16 @@ describe("getArticlesForStatusChange", () => {
       first.id,
     ]);
 
-    expect(result.notFound).toBe(0);
-    expect(result.articles.map((a) => a.title)).toEqual(["Second", "First"]);
-    expect(result.articles[1]).toEqual({
+    expect(result.map((a) => a.title)).toEqual(["Second", "First"]);
+    expect(result[1]).toEqual({
       id: first.id,
       title: "First",
       feed: "Markets Daily",
       published: "2026-04-25",
-      status: "DISMISSED",
     });
   });
 
-  it("counts another user's and missing articles as not found", async () => {
+  it("leaves out another user's and missing articles", async () => {
     const otherUserId = (await createUser()).id;
     const otherFeedId = (await createFeed({ userId: otherUserId })).id;
     const foreign = await createArticle({
@@ -54,7 +52,7 @@ describe("getArticlesForStatusChange", () => {
       999_999,
     ]);
 
-    expect(result).toEqual({ articles: [], notFound: 2 });
+    expect(result).toEqual([]);
   });
 
   it("ignores duplicates and anything that is not an integer id", async () => {
@@ -67,16 +65,19 @@ describe("getArticlesForStatusChange", () => {
       "7" as unknown as number,
     ]);
 
-    expect(result.articles).toHaveLength(1);
-    expect(result.notFound).toBe(0);
+    expect(result).toHaveLength(1);
   });
 
   it("looks at no more than 50 ids", async () => {
-    const ids = Array.from({ length: 60 }, (_, index) => 900_000 + index);
+    const article = await createArticle({ userId, feedId });
+    const ids = Array.from({ length: 50 }, (_, index) => 900_000 + index);
 
-    const result = await getArticlesForStatusChange(userId, ids);
+    const result = await getArticlesForStatusChange(userId, [
+      ...ids,
+      article.id,
+    ]);
 
-    expect(result.notFound).toBe(50);
+    expect(result).toEqual([]);
   });
 });
 
