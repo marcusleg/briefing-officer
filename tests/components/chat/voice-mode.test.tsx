@@ -1,0 +1,249 @@
+import { VoiceMode } from "@/components/chat/voice-mode";
+import type { ChatUIMessage } from "@/lib/ai/chat/tools";
+import type { VoiceListenerEvents } from "@/lib/voice-listener";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ChatStatus } from "ai";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const listener = vi.hoisted(() => ({
+  events: undefined as VoiceListenerEvents | undefined,
+  listen: vi.fn(),
+  close: vi.fn(),
+}));
+
+vi.mock("@/lib/voice-listener", () => ({
+  VoiceListener: class {
+    constructor(_context: AudioContext, events: VoiceListenerEvents) {
+      listener.events = events;
+    }
+    listen = listener.listen;
+    close = listener.close;
+  },
+}));
+
+// Reading aloud has its own tests; here it only needs to end or fail on cue.
+vi.mock("@/components/chat/read-aloud", () => ({
+  SpeakAnswer: ({
+    text,
+    onEnd,
+    onFailure,
+  }: {
+    text: string;
+    onEnd: () => void;
+    onFailure: () => void;
+  }) => (
+    <div data-testid="speaking">
+      {text}
+      <button onClick={onEnd}>finish reading</button>
+      <button onClick={onFailure}>fail reading</button>
+    </div>
+  ),
+}));
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
+const message = (
+  id: string,
+  role: "user" | "assistant",
+  text: string,
+): ChatUIMessage => ({ id, role, parts: [{ type: "text", text }] });
+
+const props = {
+  audioContext: {} as AudioContext,
+  speechEngine: "server" as const,
+  messages: [] as ChatUIMessage[],
+  status: "ready" as ChatStatus,
+  ask: vi.fn(),
+  stopAnswer: vi.fn(),
+  onEnd: vi.fn(),
+};
+
+const strip = () => screen.getByRole("status");
+const events = () => listener.events!;
+
+const wakeLock = { release: vi.fn(() => Promise.resolve()) };
+const requestWakeLock = vi.fn(() => Promise.resolve(wakeLock));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  listener.events = undefined;
+  Object.defineProperty(navigator, "wakeLock", {
+    value: { request: requestWakeLock },
+    configurable: true,
+  });
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, "wakeLock");
+});
+
+describe("VoiceMode", () => {
+  it("starts listening with a tone and shows Listening…", () => {
+    render(<VoiceMode {...props} />);
+
+    expect(listener.listen).toHaveBeenCalledWith();
+    expect(strip()).toHaveTextContent("Listening…");
+  });
+
+  it("asks the transcribed question and shows Thinking… meanwhile", () => {
+    const { rerender } = render(<VoiceMode {...props} />);
+
+    act(() => events().onTranscribing());
+    expect(strip()).toHaveTextContent("Thinking…");
+
+    act(() => events().onQuestion("What's new in science?"));
+    expect(props.ask).toHaveBeenCalledWith("What's new in science?");
+
+    rerender(
+      <VoiceMode
+        {...props}
+        status="streaming"
+        messages={[
+          message("u1", "user", "What's new in science?"),
+          message("a1", "assistant", "A comet"),
+        ]}
+      />,
+    );
+    expect(strip()).toHaveTextContent("Thinking…");
+    expect(screen.queryByTestId("speaking")).not.toBeInTheDocument();
+  });
+
+  it("reads the complete answer aloud, then listens again with a tone", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?"));
+    listener.listen.mockClear();
+
+    rerender(
+      <VoiceMode
+        {...props}
+        messages={[
+          message("u1", "user", "What's new?"),
+          message("a1", "assistant", "A comet was seen."),
+        ]}
+      />,
+    );
+    expect(strip()).toHaveTextContent("Speaking…");
+    expect(screen.getByTestId("speaking")).toHaveTextContent(
+      "A comet was seen.",
+    );
+
+    await user.click(screen.getByRole("button", { name: "finish reading" }));
+
+    expect(strip()).toHaveTextContent("Listening…");
+    expect(listener.listen).toHaveBeenCalledWith();
+    expect(props.onEnd).not.toHaveBeenCalled();
+  });
+
+  it("speaks the answer to the latest question, not an earlier one", () => {
+    const earlier = [
+      message("u1", "user", "Hi"),
+      message("a1", "assistant", "Hello"),
+    ];
+    const { rerender } = render(<VoiceMode {...props} messages={earlier} />);
+    act(() => events().onQuestion("What's new?"));
+
+    expect(screen.queryByTestId("speaking")).not.toBeInTheDocument();
+
+    rerender(
+      <VoiceMode
+        {...props}
+        messages={[
+          ...earlier,
+          message("u2", "user", "What's new?"),
+          message("a2", "assistant", "A comet."),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("speaking")).toHaveTextContent("A comet.");
+  });
+
+  it("keeps listening without asking when nothing was heard", () => {
+    render(<VoiceMode {...props} />);
+
+    act(() => events().onTranscribing());
+    act(() => events().onNothingHeard());
+
+    expect(strip()).toHaveTextContent("Listening…");
+    expect(props.ask).not.toHaveBeenCalled();
+    expect(props.onEnd).not.toHaveBeenCalled();
+  });
+
+  it("ends after silence", () => {
+    render(<VoiceMode {...props} />);
+
+    act(() => events().onSilence());
+
+    expect(props.onEnd).toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("ends with a toast when the mic is denied", () => {
+    render(<VoiceMode {...props} />);
+
+    act(() => events().onFailure("microphone"));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Voice Mode needs your microphone.",
+      expect.anything(),
+    );
+    expect(props.onEnd).toHaveBeenCalled();
+  });
+
+  it("ends with a toast when the answer cannot be read", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?"));
+    rerender(
+      <VoiceMode
+        {...props}
+        messages={[
+          message("u1", "user", "What's new?"),
+          message("a1", "assistant", "A comet."),
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "fail reading" }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "This answer could not be read aloud.",
+      expect.anything(),
+    );
+    expect(props.onEnd).toHaveBeenCalled();
+  });
+
+  it("ends when the answer fails", () => {
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?"));
+
+    rerender(<VoiceMode {...props} status="error" />);
+
+    expect(props.onEnd).toHaveBeenCalled();
+  });
+
+  it("stops the answer being written when End is tapped", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?"));
+    rerender(<VoiceMode {...props} status="streaming" />);
+
+    await user.click(screen.getByRole("button", { name: "End" }));
+
+    expect(props.stopAnswer).toHaveBeenCalled();
+    expect(props.onEnd).toHaveBeenCalled();
+  });
+
+  it("closes the listener and releases the wake lock when it ends", async () => {
+    const { unmount } = render(<VoiceMode {...props} />);
+    await act(async () => {});
+    expect(requestWakeLock).toHaveBeenCalledWith("screen");
+
+    unmount();
+
+    expect(listener.close).toHaveBeenCalled();
+    expect(wakeLock.release).toHaveBeenCalled();
+  });
+});

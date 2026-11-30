@@ -7,7 +7,13 @@ import { useServerSpeech } from "@/hooks/use-server-speech";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { spokenSentences } from "@/lib/chat-speech-text";
 import { SquareIcon, Volume2Icon } from "lucide-react";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 
 export type SpeechEngine = "browser" | "server";
@@ -33,31 +39,20 @@ const onTheServer = () => false;
 // The speech service never uses the browser's voices, so it does not watch them.
 const ignoreVoices = () => () => {};
 
-interface ChatSpeechProps {
-  sentences: string[];
-  onReadEnd: () => void;
-}
-
 /**
- * Reads the sentences from the first and shows the stop button meanwhile.
- * Mounted only while its answer is read; unmounting stops playback, because
- * both engines' hooks stop when they unmount.
+ * Reads the sentences from the first. `onEnd` runs once all of them have been
+ * heard, `onFailure` instead when they cannot be read. Playback stops when the
+ * calling component unmounts, because both engines' hooks stop when they
+ * unmount.
  */
-const ChatSpeech = ({
-  speech,
-  sentences,
-  onReadEnd,
-}: ChatSpeechProps & { speech: SpeechControls }) => {
-  const {
-    activeIndex,
-    buffering,
-    enqueue,
-    error,
-    finish,
-    paused,
-    playFrom,
-    speaking,
-  } = speech;
+const useReading = (
+  speech: SpeechControls,
+  sentences: string[],
+  onEnd: () => void,
+  onFailure: () => void,
+) => {
+  const { activeIndex, enqueue, error, finish, paused, playFrom, speaking } =
+    speech;
   // Strict Mode remounts with the hook's sentences retained, so the replay only
   // restarts playback instead of queuing every sentence a second time.
   const queued = useRef(false);
@@ -80,24 +75,41 @@ const ChatSpeech = ({
     if (ended.current) return;
     if (activeIndex !== undefined) heard.current = true;
 
-    // This component never pauses playback. A pause before anything was heard
-    // means the browser blocked it, such as autoplay without a user gesture.
-    // Nothing would resume it, so reading ends like it does on an error. A
-    // later pause came from outside the page, such as a headset button, which
-    // can also resume it.
+    // Reading never pauses playback. A pause before anything was heard means
+    // the browser blocked it, such as autoplay without a user gesture. Nothing
+    // would resume it, so reading ends like it does on an error. A later pause
+    // came from outside the page, such as a headset button, which can also
+    // resume it.
     if (error || (paused && !heard.current)) {
       ended.current = true;
-      reportFailure();
-      onReadEnd();
+      onFailure();
     } else if (paused) {
       return;
     } else if (speaking) {
       started.current = true;
     } else if (started.current) {
       ended.current = true;
-      onReadEnd();
+      onEnd();
     }
-  }, [activeIndex, error, paused, speaking, onReadEnd]);
+  }, [activeIndex, error, paused, speaking, onEnd, onFailure]);
+};
+
+interface ChatSpeechProps {
+  sentences: string[];
+  onReadEnd: () => void;
+}
+
+/** Reads the sentences and shows the stop button meanwhile. */
+const ChatSpeech = ({
+  speech,
+  sentences,
+  onReadEnd,
+}: ChatSpeechProps & { speech: SpeechControls }) => {
+  const failReading = useCallback(() => {
+    reportFailure();
+    onReadEnd();
+  }, [onReadEnd]);
+  useReading(speech, sentences, onReadEnd, failReading);
 
   return (
     <MessageAction
@@ -105,7 +117,7 @@ const ChatSpeech = ({
       aria-label="Stop reading"
       onClick={onReadEnd}
     >
-      {buffering ? <Spinner /> : <SquareIcon />}
+      {speech.buffering ? <Spinner /> : <SquareIcon />}
     </MessageAction>
   );
 };
@@ -120,6 +132,76 @@ const ServerChatSpeech = (props: ChatSpeechProps) => {
 const BrowserChatSpeech = (props: ChatSpeechProps) => {
   const speech = useSpeechSynthesis(null);
   return <ChatSpeech {...props} speech={speech} />;
+};
+
+interface SpeakAnswerProps {
+  /** The answer's Markdown. */
+  text: string;
+  onEnd: () => void;
+  onFailure: () => void;
+}
+
+const ServerAnswerSpeech = ({
+  sentences,
+  onEnd,
+  onFailure,
+}: Omit<SpeakAnswerProps, "text"> & { sentences: string[] }) => {
+  useReading(useServerSpeech(), sentences, onEnd, onFailure);
+  return null;
+};
+
+const BrowserAnswerSpeech = ({
+  sentences,
+  onEnd,
+  onFailure,
+}: Omit<SpeakAnswerProps, "text"> & { sentences: string[] }) => {
+  useReading(useSpeechSynthesis(null), sentences, onEnd, onFailure);
+  return null;
+};
+
+/** Ends at once: an answer without prose, such as a status change, has nothing to read. */
+const NothingToSpeak = ({ onDone }: { onDone: () => void }) => {
+  useEffect(() => {
+    onDone();
+  }, [onDone]);
+  return null;
+};
+
+/**
+ * Reads a chat answer aloud while mounted, the way the read-aloud button does,
+ * and shows nothing. Without the browser's voices, where they would read it,
+ * the answer cannot be read.
+ */
+export const SpeakAnswer = ({
+  engine,
+  text,
+  onEnd,
+  onFailure,
+}: SpeakAnswerProps & { engine: SpeechEngine }) => {
+  const sentences = useMemo(() => spokenSentences(text), [text]);
+
+  if (sentences.length === 0) {
+    return <NothingToSpeak onDone={onEnd} />;
+  }
+  if (engine === "server") {
+    return (
+      <ServerAnswerSpeech
+        sentences={sentences}
+        onEnd={onEnd}
+        onFailure={onFailure}
+      />
+    );
+  }
+  if (!hasVoices()) {
+    return <NothingToSpeak onDone={onFailure} />;
+  }
+  return (
+    <BrowserAnswerSpeech
+      sentences={sentences}
+      onEnd={onEnd}
+      onFailure={onFailure}
+    />
+  );
 };
 
 interface ReadAloudProps {

@@ -45,6 +45,9 @@ node_modules/
 /playwright/.cache/
 /playwright/.auth/
 
+# Voice Mode's VAD assets, copied from node_modules by scripts/copy-vad-assets.mjs
+/public/vad/
+
 # local database
 shadow.db
 
