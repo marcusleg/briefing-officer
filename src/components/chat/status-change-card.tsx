@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { articleCount, statusChangeWording } from "@/lib/ai/chat/toolRegistry";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
-import type { StatusChangeArticles } from "@/lib/repository/chatRepository";
+import type { StatusChangeArticle } from "@/lib/repository/chatRepository";
 import { useEffect, useState } from "react";
 
 export type StatusChangePart = Extract<
@@ -17,14 +17,10 @@ const LIST_PREVIEW = 10;
 
 type Lookup =
   | { state: "loading" }
-  | { state: "loaded"; result: StatusChangeArticles }
+  | { state: "loaded"; articles: StatusChangeArticle[] }
   | { state: "failed" };
 
-const ArticleList = ({
-  items,
-}: {
-  items: StatusChangeArticles["articles"];
-}) => {
+const ArticleList = ({ items }: { items: StatusChangeArticle[] }) => {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? items : items.slice(0, LIST_PREVIEW);
   const hidden = items.length - shown.length;
@@ -82,7 +78,7 @@ const StatusChangeCard = ({
     }
     let cancelled = false;
     loadArticlesForStatusChange(idsKey.split(",").map(Number)).then(
-      (result) => !cancelled && setLookup({ state: "loaded", result }),
+      (articles) => !cancelled && setLookup({ state: "loaded", articles }),
       () => !cancelled && setLookup({ state: "failed" }),
     );
     return () => {
@@ -112,19 +108,20 @@ const StatusChangeCard = ({
 
   const words = statusChangeWording(output.status);
   const changed = output.changed.length;
+  const nothingFound = changed === 0 && output.alreadyInStatus === 0;
 
   return (
     <Surface>
       <Line>
         {changed > 0
           ? words.applied(changed)
-          : output.alreadyInStatus > 0
-            ? `These articles are ${words.already}`
-            : "None of these articles were found"}
+          : nothingFound
+            ? "None of these articles were found"
+            : `These articles are ${words.already}`}
       </Line>
       {changed > 0 &&
         (lookup.state === "loaded" ? (
-          <ArticleList items={lookup.result.articles} />
+          <ArticleList items={lookup.articles} />
         ) : lookup.state === "failed" ? (
           <p className="text-muted-foreground">
             Couldn&apos;t load these articles.
@@ -137,7 +134,7 @@ const StatusChangeCard = ({
           {output.alreadyInStatus} {words.already}
         </p>
       )}
-      {output.notFound > 0 && (changed > 0 || output.alreadyInStatus > 0) && (
+      {output.notFound > 0 && !nothingFound && (
         <p className="text-muted-foreground">
           {articleCount(output.notFound)} not found
         </p>
