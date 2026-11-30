@@ -464,6 +464,64 @@ describe("POST /api/chat", () => {
   });
 });
 
+describe("POST /api/chat with the voice flag", () => {
+  const answer = () =>
+    new MockLanguageModelV4({
+      modelId: "mock-model",
+      doStream: [
+        streamOf([
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: "Alphabet grew." },
+          { type: "text-end", id: "t1" },
+          {
+            type: "finish",
+            finishReason: { unified: "stop", raw: undefined },
+            usage,
+          },
+        ]),
+      ],
+    });
+
+  it("asks for an answer written to be heard", async () => {
+    const model = answer();
+    substituteLanguageModel(model);
+
+    const response = await POST(
+      chatRequest({ ...question("Alphabet news?"), voice: true }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Alphabet grew.");
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
+      "<spoken_answer>",
+    );
+  });
+
+  it("keeps the normal answer style for a typed question", async () => {
+    const model = answer();
+    substituteLanguageModel(model);
+
+    const response = await POST(
+      chatRequest({ ...question("Alphabet news?"), voice: false }),
+    );
+    await response.text();
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain(
+      "<spoken_answer>",
+    );
+  });
+
+  it("returns 400 when voice is not a boolean and never calls the model", async () => {
+    const response = await POST(
+      chatRequest({ ...question("Alphabet news?"), voice: "yes" }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(untouchedModel.doStreamCalls).toHaveLength(0);
+  });
+});
+
 describe("POST /api/chat opened on an article", () => {
   const answer = () =>
     new MockLanguageModelV4({

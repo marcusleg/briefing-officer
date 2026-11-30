@@ -17,14 +17,15 @@ import { headers } from "next/headers";
 const MAX_STEPS = 10;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-const parseBody = (
-  text: string,
-): { messages?: unknown; articleId?: unknown } | null => {
+type ChatRequestBody = {
+  messages?: unknown;
+  articleId?: unknown;
+  voice?: unknown;
+};
+
+const parseBody = (text: string): ChatRequestBody | null => {
   try {
-    return JSON.parse(text) as {
-      messages?: unknown;
-      articleId?: unknown;
-    } | null;
+    return JSON.parse(text) as ChatRequestBody | null;
   } catch {
     return null;
   }
@@ -70,6 +71,12 @@ export async function POST(request: Request) {
     return textResponse("Invalid chat request.", 400);
   }
 
+  // A question asked aloud in Voice Mode gets an answer written to be heard.
+  const voice = body?.voice ?? false;
+  if (typeof voice !== "boolean") {
+    return textResponse("Invalid chat request.", 400);
+  }
+
   // A chat opened on an article carries its id on every request, so the text
   // summary and every answer after it are grounded in it.
   let article;
@@ -88,7 +95,11 @@ export async function POST(request: Request) {
     result = await streamToReader(
       { userId, purpose: "chat", context: { articleId: article?.id } },
       {
-        instructions: buildChatSystemPrompt({ today: new Date(), article }),
+        instructions: buildChatSystemPrompt({
+          today: new Date(),
+          article,
+          voice,
+        }),
         messages: await convertToModelMessages(
           historyForModel(validation.data),
           { tools },
