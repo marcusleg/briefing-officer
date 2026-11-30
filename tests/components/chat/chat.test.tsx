@@ -1,6 +1,5 @@
 import { loadArticleSources } from "@/app/chat/actions";
 import Chat, { transport } from "@/components/chat/chat";
-import { DECLINED_BY_REPLY } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { useChat } from "@ai-sdk/react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -23,7 +22,6 @@ const actions = {
   regenerate: vi.fn(),
   setMessages: vi.fn(),
   clearError: vi.fn(),
-  addToolApprovalResponse: vi.fn(),
 };
 
 const mockChat = (state: object = {}) =>
@@ -395,8 +393,8 @@ describe("transport", () => {
 const chatOptions = () =>
   vi.mocked(useChat).mock.calls[0][0] as ChatInit<ChatUIMessage>;
 
-const pendingChange = [
-  { id: "u1", role: "user", parts: [{ type: "text", text: "Mark them read" }] },
+const appliedChange = [
+  { id: "u1", role: "user", parts: [{ type: "text", text: "Dismiss it" }] },
   {
     id: "a1",
     role: "assistant",
@@ -404,212 +402,51 @@ const pendingChange = [
       {
         type: "tool-setArticleStatus",
         toolCallId: "call-1",
-        state: "approval-requested",
+        state: "output-available",
         input: { ids: [1], status: "DISMISSED" },
-        approval: { id: "approval-1" },
+        output: {
+          status: "DISMISSED",
+          changed: [{ id: 1, previousStatus: "UNREAD" }],
+          alreadyInStatus: 0,
+          notFound: 0,
+        },
       },
     ],
   },
 ];
 
 describe("status changes", () => {
-  it("continues the conversation once every approval is answered", () => {
+  it("never holds the conversation for an approval", () => {
     render(<Chat speechEngine="server" />);
-    const { sendAutomaticallyWhen } = chatOptions();
 
-    const answered = [
-      pendingChange[0],
-      {
-        ...pendingChange[1],
-        parts: [
-          {
-            ...pendingChange[1].parts[0],
-            state: "approval-responded",
-            approval: { id: "approval-1", approved: true },
-          },
-        ],
-      },
-    ];
-
-    expect(sendAutomaticallyWhen?.({ messages: answered as never })).toBe(true);
-    expect(sendAutomaticallyWhen?.({ messages: pendingChange as never })).toBe(
-      false,
-    );
+    expect(chatOptions().sendAutomaticallyWhen).toBeUndefined();
   });
 
-  it("declines a pending change before sending a typed reply, in one request", async () => {
-    const user = userEvent.setup();
-    mockChat({ messages: pendingChange });
-    let autoSendDuringDecline: unknown;
-    actions.addToolApprovalResponse.mockImplementation(async () => {
-      const { sendAutomaticallyWhen } = chatOptions();
-      autoSendDuringDecline = sendAutomaticallyWhen?.({
-        messages: [
-          pendingChange[0],
-          {
-            ...pendingChange[1],
-            parts: [
-              {
-                ...pendingChange[1].parts[0],
-                state: "approval-responded",
-                approval: { id: "approval-1", approved: false },
-              },
-            ],
-          },
-        ] as never,
-      });
-    });
+  it("shows a change as a record with nothing to answer", async () => {
+    mockChat({ messages: appliedChange });
     render(<Chat speechEngine="server" />);
 
-    await user.type(box(), "Only the first one{Enter}");
-
-    await vi.waitFor(() =>
-      expect(actions.sendMessage).toHaveBeenCalledWith({
-        text: "Only the first one",
-      }),
-    );
-    expect(actions.addToolApprovalResponse).toHaveBeenCalledWith({
-      id: "approval-1",
-      approved: false,
-      reason: DECLINED_BY_REPLY,
-    });
-    expect(autoSendDuringDecline).toBe(false);
+    expect(await screen.findByText("Dismissed 1 article")).toBeInTheDocument();
     expect(
-      actions.addToolApprovalResponse.mock.invocationCallOrder[0],
-    ).toBeLessThan(actions.sendMessage.mock.invocationCallOrder[0]);
+      screen.queryByRole("button", { name: /apply|decline/i }),
+    ).not.toBeInTheDocument();
   });
 
-  const twoPending = [
-    pendingChange[0],
-    {
-      ...pendingChange[1],
-      parts: [
-        pendingChange[1].parts[0],
-        {
-          ...pendingChange[1].parts[0],
-          toolCallId: "call-2",
-          approval: { id: "approval-2" },
-        },
-      ],
-    },
-  ];
-
-  it("declines every pending change before sending a typed reply", async () => {
+  it("sends a typed reply after a change as it is", async () => {
     const user = userEvent.setup();
-    mockChat({ messages: twoPending });
+    mockChat({ messages: appliedChange });
     render(<Chat speechEngine="server" />);
 
-    await user.type(box(), "Only the first one{Enter}");
+    await user.type(box(), "Undo that{Enter}");
 
-    await vi.waitFor(() =>
-      expect(actions.sendMessage).toHaveBeenCalledWith({
-        text: "Only the first one",
-      }),
-    );
-    expect(actions.sendMessage).toHaveBeenCalledTimes(1);
-    expect(actions.addToolApprovalResponse.mock.calls).toEqual([
-      [{ id: "approval-1", approved: false, reason: DECLINED_BY_REPLY }],
-      [{ id: "approval-2", approved: false, reason: DECLINED_BY_REPLY }],
-    ]);
-    expect(
-      actions.addToolApprovalResponse.mock.invocationCallOrder[1],
-    ).toBeLessThan(actions.sendMessage.mock.invocationCallOrder[0]);
-  });
-
-  it("still sends a typed reply when declining fails", async () => {
-    const user = userEvent.setup();
-    mockChat({ messages: pendingChange });
-    actions.addToolApprovalResponse.mockRejectedValueOnce(new Error("busy"));
-    render(<Chat speechEngine="server" />);
-
-    await user.type(box(), "Only the first one{Enter}");
-
-    await vi.waitFor(() =>
-      expect(actions.sendMessage).toHaveBeenCalledWith({
-        text: "Only the first one",
-      }),
-    );
-  });
-
-  it("reports an approved change in an earlier answer as not applied", async () => {
-    mockChat({
-      messages: [
-        pendingChange[0],
-        {
-          ...pendingChange[1],
-          parts: [
-            {
-              ...pendingChange[1].parts[0],
-              state: "approval-responded",
-              approval: { id: "approval-1", approved: true },
-            },
-          ],
-        },
-        { id: "u2", role: "user", parts: [{ type: "text", text: "Hm?" }] },
-        {
-          id: "a2",
-          role: "assistant",
-          parts: [{ type: "text", text: "Yes?" }],
-        },
-      ],
-    });
-    render(<Chat speechEngine="server" />);
-
-    expect(
-      await screen.findByText("Couldn't update the articles."),
-    ).toBeInTheDocument();
-  });
-
-  it("passes Apply on the card to the chat", async () => {
-    const user = userEvent.setup();
-    mockChat({ messages: pendingChange });
-    const { loadArticlesForStatusChange } = await import("@/app/chat/actions");
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [
-        {
-          id: 1,
-          title: "Article 1",
-          feed: "Feed",
-          published: "2026-11-20",
-          status: "UNREAD",
-        },
-      ],
-      notFound: 0,
-    } as never);
-    render(<Chat speechEngine="server" />);
-
-    await screen.findByText("Dismiss 1 article?");
-    await user.click(screen.getByRole("button", { name: "Apply" }));
-
-    expect(actions.addToolApprovalResponse).toHaveBeenCalledWith({
-      id: "approval-1",
-      approved: true,
-    });
+    expect(actions.sendMessage).toHaveBeenCalledOnce();
+    expect(actions.sendMessage).toHaveBeenCalledWith({ text: "Undo that" });
   });
 
   it("refreshes the page once after an applied change", () => {
     const refresh = vi.fn();
     vi.mocked(useRouter).mockReturnValue({ refresh } as never);
-    const applied = [
-      pendingChange[0],
-      {
-        ...pendingChange[1],
-        parts: [
-          {
-            ...pendingChange[1].parts[0],
-            state: "output-available",
-            approval: { id: "approval-1", approved: true },
-            output: {
-              status: "DISMISSED",
-              changed: 1,
-              alreadyInStatus: 0,
-              notFound: 0,
-            },
-          },
-        ],
-      },
-    ];
-    mockChat({ messages: applied });
+    mockChat({ messages: appliedChange });
 
     const { rerender } = render(<Chat speechEngine="server" />);
     rerender(<Chat speechEngine="server" />);

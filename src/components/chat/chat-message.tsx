@@ -1,9 +1,7 @@
 "use client";
 
 import { Message, MessageContent } from "@/components/ai-elements/message";
-import StatusChangeCard, {
-  type ApprovalResponse,
-} from "@/components/chat/status-change-card";
+import StatusChangeCard from "@/components/chat/status-change-card";
 import ToolActivity, { isActivityPart } from "@/components/chat/tool-activity";
 import {
   SafeMarkdown,
@@ -15,23 +13,14 @@ import type { ReactNode } from "react";
 const ChatMessage = ({
   message,
   answering = false,
-  interrupted = false,
   actions,
-  onApprovalResponse,
   newTabHref,
 }: {
   message: ChatUIMessage;
   /** Whether this answer is still being written. */
   answering?: boolean;
-  /**
-   * Whether the conversation moved on past this answer, or the request for it
-   * failed, so approved changes in it will not run.
-   */
-  interrupted?: boolean;
   /** Controls shown under the answer once it has been written. */
   actions?: ReactNode;
-  /** Answers a status-change card's Apply or Decline. */
-  onApprovalResponse?: (response: ApprovalResponse) => void;
   /** What becomes of each link in the answer; see `NewTabHref`. */
   newTabHref?: NewTabHref;
 }) => {
@@ -72,14 +61,7 @@ const ChatMessage = ({
               <StatusChangeCard
                 key={part.toolCallId}
                 part={part}
-                interrupted={interrupted}
-                otherPending={message.parts.some(
-                  (other) =>
-                    other.type === "tool-setArticleStatus" &&
-                    other.toolCallId !== part.toolCallId &&
-                    other.state === "approval-requested",
-                )}
-                onRespond={(response) => onApprovalResponse?.(response)}
+                answering={answering}
               />
             );
           }

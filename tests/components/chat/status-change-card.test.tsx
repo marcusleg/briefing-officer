@@ -10,7 +10,7 @@ vi.mock("@/app/chat/actions", () => ({
   loadArticlesForStatusChange: vi.fn(),
 }));
 
-const article = (id: number, status = "UNREAD") => ({
+const article = (id: number, status = "DISMISSED") => ({
   id,
   title: `Article ${id}`,
   feed: "Markets Daily",
@@ -18,17 +18,23 @@ const article = (id: number, status = "UNREAD") => ({
   status,
 });
 
+const changed = (...ids: number[]) =>
+  ids.map((id) => ({ id, previousStatus: "UNREAD" }));
+
 const part = (overrides: Record<string, unknown> = {}) =>
   ({
     type: "tool-setArticleStatus",
     toolCallId: "call-1",
-    state: "approval-requested",
+    state: "output-available",
     input: { ids: [1, 2], status: "DISMISSED" },
-    approval: { id: "approval-1" },
+    output: {
+      status: "DISMISSED",
+      changed: changed(1, 2),
+      alreadyInStatus: 0,
+      notFound: 0,
+    },
     ...overrides,
   }) as unknown as StatusChangePart;
-
-const onRespond = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,60 +45,81 @@ beforeEach(() => {
 });
 
 describe("StatusChangeCard", () => {
-  it("lists the articles from the server and asks for approval", async () => {
-    render(<StatusChangeCard part={part()} onRespond={onRespond} />);
+  it("records the change and lists the changed articles from the server", async () => {
+    render(<StatusChangeCard part={part()} />);
 
-    expect(await screen.findByText("Dismiss 2 articles?")).toBeInTheDocument();
-    expect(screen.getByText("Article 1")).toBeInTheDocument();
+    expect(screen.getByText("Dismissed 2 articles")).toBeInTheDocument();
+    expect(await screen.findByText("Article 1")).toBeInTheDocument();
     expect(screen.getAllByText("Markets Daily · 2026-11-20")).toHaveLength(2);
     expect(loadArticlesForStatusChange).toHaveBeenCalledWith([1, 2]);
   });
 
-  it("shows a loading line with disabled buttons until the articles arrive", () => {
-    vi.mocked(loadArticlesForStatusChange).mockReturnValue(
-      new Promise(() => {}),
-    );
+  it("has no Apply or Decline buttons", async () => {
+    render(<StatusChangeCard part={part()} />);
 
-    render(<StatusChangeCard part={part()} onRespond={onRespond} />);
-
-    expect(screen.getByText("Loading the articles…")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await screen.findByText("Article 1");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("sends Apply and Decline with the approval id", async () => {
-    const user = userEvent.setup();
-    render(<StatusChangeCard part={part()} onRespond={onRespond} />);
-
-    await screen.findByText("Dismiss 2 articles?");
-    await user.click(screen.getByRole("button", { name: "Apply" }));
-    expect(onRespond).toHaveBeenCalledWith({
-      id: "approval-1",
-      approved: true,
-    });
-
-    await user.click(screen.getByRole("button", { name: "Decline" }));
-    expect(onRespond).toHaveBeenCalledWith({
-      id: "approval-1",
-      approved: false,
-    });
-  });
-
-  it("uses the read-later wording", async () => {
+  it("lists only the articles that changed", async () => {
     vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [article(1)],
+      articles: [article(2)],
       notFound: 0,
     } as never);
 
     render(
       <StatusChangeCard
-        part={part({ input: { ids: [1], status: "READ_LATER" } })}
-        onRespond={onRespond}
+        part={part({
+          input: { ids: [1, 2, 3], status: "DISMISSED" },
+          output: {
+            status: "DISMISSED",
+            changed: changed(2),
+            alreadyInStatus: 1,
+            notFound: 1,
+          },
+        })}
       />,
     );
 
-    expect(
-      await screen.findByText("Save 1 article for later?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Dismissed 1 article")).toBeInTheDocument();
+    expect(await screen.findByText("Article 2")).toBeInTheDocument();
+    expect(loadArticlesForStatusChange).toHaveBeenCalledWith([2]);
+    expect(screen.getByText("1 already dismissed")).toBeInTheDocument();
+    expect(screen.getByText("1 article not found")).toBeInTheDocument();
+  });
+
+  it("uses the read-later wording", () => {
+    render(
+      <StatusChangeCard
+        part={part({
+          output: {
+            status: "READ_LATER",
+            changed: changed(1),
+            alreadyInStatus: 0,
+            notFound: 0,
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Saved 1 article for later")).toBeInTheDocument();
+  });
+
+  it("uses the unread wording", () => {
+    render(
+      <StatusChangeCard
+        part={part({
+          output: {
+            status: "UNREAD",
+            changed: changed(1, 2),
+            alreadyInStatus: 0,
+            notFound: 0,
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Marked 2 articles as unread")).toBeInTheDocument();
   });
 
   it("shows ten articles and reveals the rest on demand", async () => {
@@ -105,8 +132,15 @@ describe("StatusChangeCard", () => {
 
     render(
       <StatusChangeCard
-        part={part({ input: { ids, status: "DISMISSED" } })}
-        onRespond={onRespond}
+        part={part({
+          input: { ids, status: "DISMISSED" },
+          output: {
+            status: "DISMISSED",
+            changed: changed(...ids),
+            alreadyInStatus: 0,
+            notFound: 0,
+          },
+        })}
       />,
     );
 
@@ -116,251 +150,101 @@ describe("StatusChangeCard", () => {
     expect(screen.getByText("Article 13")).toBeInTheDocument();
   });
 
-  it("counts articles not found and already in the target status", async () => {
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [article(1), article(2, "DISMISSED")],
-      notFound: 2,
-    } as never);
-
-    render(
-      <StatusChangeCard
-        part={part({ input: { ids: [1, 2, 3, 4], status: "DISMISSED" } })}
-        onRespond={onRespond}
-      />,
-    );
-
-    expect(await screen.findByText("Dismiss 1 article?")).toBeInTheDocument();
-    expect(screen.getByText("1 already dismissed")).toBeInTheDocument();
-    expect(screen.getByText("2 articles not found")).toBeInTheDocument();
-  });
-
-  it("offers only Decline when nothing would change", async () => {
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [article(1, "DISMISSED")],
-      notFound: 0,
-    } as never);
-
-    render(
-      <StatusChangeCard
-        part={part({ input: { ids: [1], status: "DISMISSED" } })}
-        onRespond={onRespond}
-      />,
-    );
-
-    expect(
-      await screen.findByText("These articles are already dismissed"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Apply" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Decline" })).toBeEnabled();
-  });
-
-  it("offers only Decline when none of the articles exist", async () => {
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [],
-      notFound: 2,
-    } as never);
-
-    render(<StatusChangeCard part={part()} onRespond={onRespond} />);
-
-    expect(
-      await screen.findByText("None of these articles were found"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Apply" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("offers only Decline when the articles cannot be loaded", async () => {
-    vi.mocked(loadArticlesForStatusChange).mockRejectedValue(new Error("x"));
-
-    render(<StatusChangeCard part={part()} onRespond={onRespond} />);
-
-    expect(
-      await screen.findByText("Couldn't load these articles."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Apply" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Decline" })).toBeEnabled();
-  });
-
-  it("shows progress while applying", async () => {
+  it("says so when every article already had the status", () => {
     render(
       <StatusChangeCard
         part={part({
-          state: "approval-responded",
-          approval: { id: "approval-1", approved: true },
-        })}
-        onRespond={onRespond}
-      />,
-    );
-
-    expect(await screen.findByText("Applying…")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Apply" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("reports the applied change with the articles behind a toggle", async () => {
-    const user = userEvent.setup();
-    render(
-      <StatusChangeCard
-        part={part({
-          state: "output-available",
-          approval: { id: "approval-1", approved: true },
           output: {
             status: "DISMISSED",
-            changed: 2,
-            alreadyInStatus: 0,
+            changed: [],
+            alreadyInStatus: 2,
             notFound: 0,
           },
         })}
-        onRespond={onRespond}
-      />,
-    );
-
-    expect(await screen.findByText("Dismissed 2 articles")).toBeInTheDocument();
-    expect(screen.queryByText("Article 1")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Show articles" }));
-    expect(screen.getByText("Article 1")).toBeInTheDocument();
-  });
-
-  it.each([
-    [
-      "output-denied",
-      { id: "approval-1", approved: false, reason: "The reader declined." },
-    ],
-    // A decline sent together with a typed reply never reaches output-denied.
-    ["approval-responded", { id: "approval-1", approved: false }],
-  ])("reports a decline in state %s", async (state, approval) => {
-    render(
-      <StatusChangeCard
-        part={part({ state, approval })}
-        onRespond={onRespond}
       />,
     );
 
     expect(
-      await screen.findByText("You declined: dismiss 2 articles"),
+      screen.getByText("These articles are already dismissed"),
     ).toBeInTheDocument();
+    expect(loadArticlesForStatusChange).not.toHaveBeenCalled();
   });
 
-  it("reports a failed update", async () => {
+  it("says so when no article was found", () => {
     render(
       <StatusChangeCard
         part={part({
-          state: "output-available",
-          approval: { id: "approval-1", approved: true },
-          output: { error: "update failed" },
+          output: {
+            status: "DISMISSED",
+            changed: [],
+            alreadyInStatus: 0,
+            notFound: 2,
+          },
         })}
-        onRespond={onRespond}
       />,
     );
 
     expect(
-      await screen.findByText("Couldn't update the articles."),
+      screen.getByText("None of these articles were found"),
     ).toBeInTheDocument();
   });
 
-  const approved = {
-    state: "approval-responded",
-    approval: { id: "approval-1", approved: true },
-  };
+  it("still records the change when the titles cannot be loaded", async () => {
+    vi.mocked(loadArticlesForStatusChange).mockRejectedValue(new Error("down"));
 
-  it("lists only the articles that will change while applying", async () => {
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [article(1), article(2, "DISMISSED")],
-      notFound: 0,
-    } as never);
+    render(<StatusChangeCard part={part()} />);
 
-    render(<StatusChangeCard part={part(approved)} onRespond={onRespond} />);
-
-    expect(await screen.findByText("Article 1")).toBeInTheDocument();
-    expect(screen.getByText("Dismiss 1 article?")).toBeInTheDocument();
-    expect(screen.queryByText("Article 2")).not.toBeInTheDocument();
+    expect(screen.getByText("Dismissed 2 articles")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn't load these articles."),
+    ).toBeInTheDocument();
   });
 
-  it("reports an approved change that was interrupted as not applied", async () => {
+  it("shows progress while the change runs", () => {
     render(
       <StatusChangeCard
-        part={part(approved)}
-        interrupted
-        onRespond={onRespond}
+        part={part({ state: "input-available", output: undefined })}
+        answering
       />,
     );
 
-    expect(
-      await screen.findByText("Couldn't update the articles."),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Applying…")).not.toBeInTheDocument();
+    expect(screen.getByText("Updating the articles…")).toBeInTheDocument();
+    expect(loadArticlesForStatusChange).not.toHaveBeenCalled();
   });
 
-  it("waits for the other proposal before applying", async () => {
+  it("says the change was interrupted when the answer stopped before it finished", () => {
     render(
       <StatusChangeCard
-        part={part(approved)}
-        otherPending
-        onRespond={onRespond}
+        part={part({ state: "input-available", output: undefined })}
       />,
     );
 
-    expect(
-      await screen.findByText("Applies once you answer the other proposal."),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Dismiss 2 articles?")).toBeInTheDocument();
-    expect(screen.queryByText("Applying…")).not.toBeInTheDocument();
+    expect(screen.getByText("The change was interrupted.")).toBeInTheDocument();
   });
 
-  it("reports a change that failed to run", async () => {
+  it("reports a failed change", () => {
+    render(
+      <StatusChangeCard part={part({ output: { error: "update failed" } })} />,
+    );
+
+    expect(
+      screen.getByText("Couldn't update the articles."),
+    ).toBeInTheDocument();
+  });
+
+  it("reports a tool error", () => {
     render(
       <StatusChangeCard
         part={part({
           state: "output-error",
-          approval: { id: "approval-1", approved: true },
+          output: undefined,
           errorText: "boom",
         })}
-        onRespond={onRespond}
       />,
     );
 
     expect(
-      await screen.findByText("Couldn't update the articles."),
+      screen.getByText("Couldn't update the articles."),
     ).toBeInTheDocument();
-  });
-
-  it("keeps saying nothing would change after a decline", async () => {
-    vi.mocked(loadArticlesForStatusChange).mockResolvedValue({
-      articles: [article(1, "DISMISSED"), article(2, "DISMISSED")],
-      notFound: 0,
-    } as never);
-
-    render(
-      <StatusChangeCard
-        part={part({
-          state: "approval-responded",
-          approval: { id: "approval-1", approved: false },
-        })}
-        onRespond={onRespond}
-      />,
-    );
-
-    expect(
-      await screen.findByText("These articles are already dismissed"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/You declined/)).not.toBeInTheDocument();
-  });
-
-  it("says it is preparing while the model is still writing the call", () => {
-    render(
-      <StatusChangeCard
-        part={part({ state: "input-streaming", input: undefined })}
-        onRespond={onRespond}
-      />,
-    );
-
-    expect(screen.getByText("Preparing a change…")).toBeInTheDocument();
-    expect(loadArticlesForStatusChange).not.toHaveBeenCalled();
   });
 });

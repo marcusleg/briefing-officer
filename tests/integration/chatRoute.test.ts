@@ -306,112 +306,31 @@ describe("POST /api/chat", () => {
       },
     ]);
 
-  // The conversation as the browser sends it after the reader answered the
-  // card: the assistant's tool part carries the approval response.
-  const afterApproval = (
-    ids: number[],
-    approval: { approved: boolean; reason?: string },
-  ) => ({
-    id: "chat-1",
-    trigger: "submit-message",
-    messages: [
-      {
-        id: "m1",
-        role: "user",
-        parts: [{ type: "text", text: "Mark them as read" }],
-      },
-      {
-        id: "a1",
-        role: "assistant",
-        parts: [
-          { type: "step-start" },
-          {
-            type: "tool-setArticleStatus",
-            toolCallId: "call-status",
-            state: "approval-responded",
-            input: { ids, status: "DISMISSED" },
-            approval: { id: "approval-1", ...approval },
-          },
-        ],
-      },
-    ],
-  });
-
-  it("holds a status change for approval and changes nothing yet", async () => {
+  it("changes the articles right away and lets the model confirm it", async () => {
     const feedId = (await createFeed({ userId })).id;
     const article = await createArticle({ userId, feedId });
     const model = new MockLanguageModelV4({
       modelId: "mock-model",
-      doStream: [statusCall([article.id])],
+      doStream: [statusCall([article.id]), textAnswer("Dismissed it.")],
     });
     substituteLanguageModel(model);
 
-    const response = await POST(chatRequest(question("Mark it as read")));
+    const response = await POST(chatRequest(question("Dismiss it")));
     const body = await response.text();
 
     expect(response.status).toBe(200);
-    expect(body).toContain("tool-approval-request");
-    expect(model.doStreamCalls).toHaveLength(1);
-    const unchanged = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
-    });
-    expect(unchanged.status).toBe("UNREAD");
-  });
-
-  it("applies an approved change and lets the model confirm it", async () => {
-    const feedId = (await createFeed({ userId })).id;
-    const article = await createArticle({ userId, feedId });
-    const model = new MockLanguageModelV4({
-      modelId: "mock-model",
-      doStream: [textAnswer("Done.")],
-    });
-    substituteLanguageModel(model);
-
-    const response = await POST(
-      chatRequest(afterApproval([article.id], { approved: true })),
-    );
-    const body = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(body).toContain("Done.");
+    expect(body).not.toContain("tool-approval-request");
+    expect(body).toContain("Dismissed it.");
     const updated = await prisma.article.findUniqueOrThrow({
       where: { id: article.id },
     });
     expect(updated.status).toBe("DISMISSED");
-    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
-      '"changed":1',
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(
+      `{"id":${article.id},"previousStatus":"UNREAD"}`,
     );
   });
 
-  it("changes nothing after a decline and tells the model", async () => {
-    const feedId = (await createFeed({ userId })).id;
-    const article = await createArticle({ userId, feedId });
-    const model = new MockLanguageModelV4({
-      modelId: "mock-model",
-      doStream: [textAnswer("Okay, left them.")],
-    });
-    substituteLanguageModel(model);
-
-    const response = await POST(
-      chatRequest(
-        afterApproval([article.id], {
-          approved: false,
-          reason: "The reader declined.",
-        }),
-      ),
-    );
-    await response.text();
-
-    const unchanged = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
-    });
-    expect(unchanged.status).toBe("UNREAD");
-    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
-      "The reader declined.",
-    );
-  });
-
-  it("never changes another user's article, even when approved", async () => {
+  it("never changes another user's article", async () => {
     const otherUserId = (await createUser()).id;
     const otherFeedId = (await createFeed({ userId: otherUserId })).id;
     const foreign = await createArticle({
@@ -420,97 +339,128 @@ describe("POST /api/chat", () => {
     });
     const model = new MockLanguageModelV4({
       modelId: "mock-model",
-      doStream: [textAnswer("Done.")],
+      doStream: [statusCall([foreign.id]), textAnswer("Not found.")],
     });
     substituteLanguageModel(model);
 
-    const response = await POST(
-      chatRequest(afterApproval([foreign.id], { approved: true })),
-    );
+    const response = await POST(chatRequest(question("Dismiss it")));
     await response.text();
 
     const unchanged = await prisma.article.findUniqueOrThrow({
       where: { id: foreign.id },
     });
     expect(unchanged.status).toBe("UNREAD");
-    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(
       '"notFound":1',
     );
   });
 
-  // The approval responses above followed by a typed reply from the reader.
-  const thenReply = (
-    conversation: ReturnType<typeof afterApproval>,
-    text: string,
-  ) => ({
-    ...conversation,
-    messages: [
-      ...conversation.messages,
-      { id: "m2", role: "user", parts: [{ type: "text", text }] },
-    ],
-  });
-
-  it("approved but never applied, then a reply: answers without applying it", async () => {
+  it("undoes a change, putting each article back to its own previous status", async () => {
     const feedId = (await createFeed({ userId })).id;
-    const article = await createArticle({ userId, feedId });
+    const wasUnread = await createArticle({
+      userId,
+      feedId,
+      status: "DISMISSED",
+    });
+    const wasSaved = await createArticle({
+      userId,
+      feedId,
+      status: "DISMISSED",
+    });
     const model = new MockLanguageModelV4({
       modelId: "mock-model",
-      doStream: [textAnswer("Okay.")],
+      doStream: [
+        streamOf([
+          {
+            type: "tool-call",
+            toolCallId: "undo-unread",
+            toolName: "setArticleStatus",
+            input: JSON.stringify({ ids: [wasUnread.id], status: "UNREAD" }),
+          },
+          {
+            type: "tool-call",
+            toolCallId: "undo-saved",
+            toolName: "setArticleStatus",
+            input: JSON.stringify({
+              ids: [wasSaved.id],
+              status: "READ_LATER",
+            }),
+          },
+          {
+            type: "finish",
+            finishReason: { unified: "tool-calls", raw: undefined },
+            usage,
+          },
+        ]),
+        textAnswer("Put them back."),
+      ],
     });
     substituteLanguageModel(model);
 
+    // The earlier change as the browser sends it back: an earlier turn, which
+    // keeps the previous statuses its result records.
+    const changed = [
+      { id: wasUnread.id, previousStatus: "UNREAD" },
+      { id: wasSaved.id, previousStatus: "READ_LATER" },
+    ];
     const response = await POST(
-      chatRequest(
-        thenReply(
-          afterApproval([article.id], { approved: true }),
-          "never mind",
-        ),
-      ),
+      chatRequest({
+        id: "chat-1",
+        trigger: "submit-message",
+        messages: [
+          {
+            id: "m1",
+            role: "user",
+            parts: [{ type: "text", text: "Dismiss them" }],
+          },
+          {
+            id: "a1",
+            role: "assistant",
+            parts: [
+              { type: "step-start" },
+              {
+                type: "tool-setArticleStatus",
+                toolCallId: "call-status",
+                state: "output-available",
+                input: {
+                  ids: [wasUnread.id, wasSaved.id],
+                  status: "DISMISSED",
+                },
+                output: {
+                  status: "DISMISSED",
+                  changed,
+                  alreadyInStatus: 0,
+                  notFound: 0,
+                },
+              },
+              { type: "text", text: "Dismissed 2 articles." },
+            ],
+          },
+          {
+            id: "m2",
+            role: "user",
+            parts: [{ type: "text", text: "Undo that" }],
+          },
+        ],
+      }),
     );
     const body = await response.text();
 
     expect(response.status).toBe(200);
-    expect(body).toContain("Okay.");
-    expect(model.doStreamCalls).toHaveLength(1);
-    const unchanged = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
-    });
-    expect(unchanged.status).toBe("UNREAD");
-    const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
-    expect(prompt).toContain("The change was not applied.");
-    expect(prompt).toContain("never mind");
-  });
-
-  it("a decline sent together with a typed reply: answers and changes nothing", async () => {
-    const feedId = (await createFeed({ userId })).id;
-    const article = await createArticle({ userId, feedId });
-    const model = new MockLanguageModelV4({
-      modelId: "mock-model",
-      doStream: [textAnswer("Only the first, then.")],
-    });
-    substituteLanguageModel(model);
-
-    const response = await POST(
-      chatRequest(
-        thenReply(
-          afterApproval([article.id], {
-            approved: false,
-            reason: "The reader replied instead of approving.",
-          }),
-          "only the first",
-        ),
-      ),
+    expect(body).toContain("Put them back.");
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
+      JSON.stringify(changed),
     );
-    await response.text();
-
-    expect(response.status).toBe(200);
-    const unchanged = await prisma.article.findUniqueOrThrow({
-      where: { id: article.id },
+    const restored = await prisma.article.findMany({
+      where: { id: { in: [wasUnread.id, wasSaved.id] } },
+      select: { id: true, status: true },
     });
-    expect(unchanged.status).toBe("UNREAD");
-    const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
-    expect(prompt).toContain("The reader replied instead of approving.");
-    expect(prompt).toContain("only the first");
+    expect(restored).toEqual(
+      expect.arrayContaining([
+        { id: wasUnread.id, status: "UNREAD" },
+        { id: wasSaved.id, status: "READ_LATER" },
+      ]),
+    );
   });
 });
 

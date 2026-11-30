@@ -9,9 +9,8 @@ import { z } from "zod";
 
 /**
  * Every chat tool, declared once: what the model is told about it, its input,
- * whether the reader approves each call, what earlier turns keep of its
- * output and how the chat describes it. What a tool does lives in
- * `articleTools` and is bound to a user in `tools`.
+ * what earlier turns keep of its output and how the chat describes it. What a
+ * tool does lives in `articleTools` and is bound to a user in `tools`.
  *
  * Runs in the browser too, so it imports no server code.
  */
@@ -41,10 +40,8 @@ interface StatusTarget {
   inPrompt: string;
   /** How the status-change card words a change to this status. */
   card: {
-    propose: (count: number) => string;
     already: string;
     applied: (count: number) => string;
-    declined: (count: number) => string;
   };
 }
 
@@ -54,30 +51,24 @@ const statusTargets = {
     meaning: "DISMISSED dismisses",
     inPrompt: "dismiss articles",
     card: {
-      propose: (n) => `Dismiss ${articleCount(n)}?`,
       already: "already dismissed",
       applied: (n) => `Dismissed ${articleCount(n)}`,
-      declined: (n) => `You declined: dismiss ${articleCount(n)}`,
     },
   },
   UNREAD: {
     meaning: "UNREAD puts back in the inbox (also off Read later)",
     inPrompt: "mark them unread",
     card: {
-      propose: (n) => `Mark ${articleCount(n)} as unread?`,
       already: "already unread",
       applied: (n) => `Marked ${articleCount(n)} as unread`,
-      declined: (n) => `You declined: mark ${articleCount(n)} as unread`,
     },
   },
   READ_LATER: {
     meaning: "READ_LATER saves for later",
     inPrompt: "save them for later",
     card: {
-      propose: (n) => `Save ${articleCount(n)} for later?`,
       already: "already saved for later",
       applied: (n) => `Saved ${articleCount(n)} for later`,
-      declined: (n) => `You declined: save ${articleCount(n)} for later`,
     },
   },
 } satisfies Partial<Record<ArticleStatus, StatusTarget>>;
@@ -89,7 +80,7 @@ export const CHAT_STATUS_TARGETS = Object.keys(statusTargets) as [
   ...ChatStatusTarget[],
 ];
 
-/** Keeps one confirmation card readable. */
+/** Keeps one status-change card readable. */
 export const MAX_STATUS_CHANGE_IDS = 50;
 
 /** How the chat's activity line describes a call while and after it runs. */
@@ -119,18 +110,14 @@ const activityTool =
     declaration: ToolDeclaration<Schema, Output> & {
       activity: ActivityWording<z.output<Schema>, Output>;
     },
-  ) => ({
-    ...declaration,
-    needsApproval: false as const,
-  });
+  ) =>
+    declaration;
 
-/** A tool that changes something, shown as a card the reader approves. */
-const approvalTool =
+/** A tool that changes something, shown as a card recording the change. */
+const changeTool =
   <Output>() =>
-  <Schema extends z.ZodType>(declaration: ToolDeclaration<Schema, Output>) => ({
-    ...declaration,
-    needsApproval: true as const,
-  });
+  <Schema extends z.ZodType>(declaration: ToolDeclaration<Schema, Output>) =>
+    declaration;
 
 const MAX_RESULTS_SHOWN = 5;
 
@@ -218,9 +205,9 @@ export const chatTools = {
       failed: "Could not open the article",
     },
   }),
-  setArticleStatus: approvalTool<SetArticleStatusOutput>()({
+  setArticleStatus: changeTool<SetArticleStatusOutput>()({
     description:
-      "Changes the reading status of the reader's articles. The reader sees the articles and approves or declines before anything changes. Returns how many changed, how many already had that status and how many were not found.",
+      "Changes the reading status of the reader's articles right away. Returns each changed article's id with the status it had before, and how many already had the new status or were not found.",
     inputSchema: z.object({
       ids: z
         .array(z.number().int())
@@ -251,13 +238,6 @@ export const toolNames = Object.fromEntries(
 
 export const isChatToolName = (name: string): name is ChatToolName =>
   Object.hasOwn(chatTools, name);
-
-/** The approval rule of every tool the reader approves before it runs. */
-export const chatToolApproval = Object.fromEntries(
-  Object.entries(chatTools).flatMap(([name, declaration]) =>
-    declaration.needsApproval ? [[name, "user-approval"]] : [],
-  ),
-) as Partial<Record<ChatToolName, "user-approval">>;
 
 /** How the status-change card words a change to `status`. */
 export const statusChangeWording = (status: ChatStatusTarget) =>

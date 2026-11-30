@@ -184,13 +184,20 @@ export interface SetArticleStatusInput {
 export type SetArticleStatusOutput =
   | {
       status: ChatStatusTarget;
-      changed: number;
+      /**
+       * Each changed article with the status it had before, which is what
+       * undoing the change puts it back to.
+       */
+      changed: { id: number; previousStatus: ArticleStatus }[];
       alreadyInStatus: number;
       notFound: number;
     }
   | { error: string };
 
-/** Runs only after the reader approved the change in the chat. */
+/**
+ * Runs as soon as the model asks for it. The chat shows the outcome as a
+ * record of the change, and the reader can ask to undo it.
+ */
 export const changeArticleStatusForUser = async (
   userId: string,
   { ids, status }: SetArticleStatusInput,
@@ -207,7 +214,7 @@ export const changeArticleStatusForUser = async (
 
   return {
     status,
-    changed: outcome.changed.length,
+    changed: outcome.changed,
     alreadyInStatus: outcome.alreadyInStatus.length,
     notFound: outcome.notFound.length,
   };

@@ -1,7 +1,6 @@
 import { articleIdFromPath } from "@/lib/ai/chat/articlePath";
 import {
   CHAT_STATUS_TARGETS,
-  chatToolApproval,
   chatTools,
   statusChangesInPrompt,
 } from "@/lib/ai/chat/toolRegistry";
@@ -9,10 +8,6 @@ import { buildChatSystemPrompt } from "@/lib/ai/prompts";
 import { describe, expect, it } from "vitest";
 
 describe("chat tool registry", () => {
-  it("has the reader approve status changes and nothing else", () => {
-    expect(chatToolApproval).toEqual({ setArticleStatus: "user-approval" });
-  });
-
   it("offers the model every status the card can word", () => {
     expect(chatTools.setArticleStatus.inputSchema.shape.status.options).toEqual(
       CHAT_STATUS_TARGETS,

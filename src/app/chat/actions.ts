@@ -11,7 +11,7 @@ import { getUserId } from "@/lib/repository/userRepository";
  * reader and forwards to a data function that takes the reader's id.
  */
 
-/** The signed-in reader's articles a proposed status change would touch. */
+/** The signed-in reader's articles a chat status change touched. */
 export const loadArticlesForStatusChange = async (ids: number[]) =>
   getArticlesForStatusChange(await getUserId(), ids);
 
