@@ -345,7 +345,7 @@ describe("changeArticleStatusForUser", () => {
 
     expect(output).toEqual({
       status: target,
-      changed: 1,
+      changed: [{ id: article.id, previousStatus: from }],
       alreadyInStatus: 0,
       notFound: 0,
     });
@@ -371,7 +371,7 @@ describe("changeArticleStatusForUser", () => {
 
     expect(output).toEqual({
       status: "DISMISSED",
-      changed: 0,
+      changed: [],
       alreadyInStatus: 0,
       notFound: 1,
     });
@@ -394,11 +394,33 @@ describe("changeArticleStatusForUser", () => {
 
     expect(output).toEqual({
       status: "DISMISSED",
-      changed: 1,
+      changed: [{ id: unread.id, previousStatus: "UNREAD" }],
       alreadyInStatus: 1,
       notFound: 0,
     });
     expect((await reload(dismissed.id)).statusChangedAt).toEqual(longAgo);
+  });
+
+  it("records each changed article's own previous status", async () => {
+    const unread = await createArticle({ userId, feedId });
+    const later = await createArticle({
+      userId,
+      feedId,
+      status: "READ_LATER",
+    });
+
+    const output = await changeArticleStatusForUser(userId, {
+      ids: [unread.id, later.id],
+      status: "DISMISSED",
+    });
+
+    expect(output).toMatchObject({
+      changed: expect.arrayContaining([
+        { id: unread.id, previousStatus: "UNREAD" },
+        { id: later.id, previousStatus: "READ_LATER" },
+      ]),
+    });
+    expect("changed" in output && output.changed).toHaveLength(2);
   });
 
   it("counts deleted ids as not found and duplicates once", async () => {
@@ -411,7 +433,7 @@ describe("changeArticleStatusForUser", () => {
 
     expect(output).toEqual({
       status: "DISMISSED",
-      changed: 1,
+      changed: [{ id: article.id, previousStatus: "UNREAD" }],
       alreadyInStatus: 0,
       notFound: 1,
     });

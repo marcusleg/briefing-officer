@@ -31,9 +31,9 @@ export interface StatusChangeArticles {
 }
 
 /**
- * What the chat's confirmation card lists for a proposed status change. The
- * titles come from the database for the ids the tool will change, never from
- * the model's text, so the card cannot show one article while another changes.
+ * What the chat's status-change card lists for a change. The titles come from
+ * the database for the ids the tool changed, never from the model's text, so
+ * the card cannot show one article while another changed.
  * Other readers' articles count as not found.
  */
 export const getArticlesForStatusChange = async (

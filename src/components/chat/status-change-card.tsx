@@ -13,8 +13,6 @@ export type StatusChangePart = Extract<
   { type: "tool-setArticleStatus" }
 >;
 
-export type ApprovalResponse = { id: string; approved: boolean };
-
 const LIST_PREVIEW = 10;
 
 type Lookup =
@@ -58,33 +56,26 @@ const ArticleList = ({
 };
 
 /**
- * Asks the reader to approve a status change the assistant proposed, then
- * reports how it went. The list comes from the server for the ids the tool
- * will change; the model's own text never names what the card shows.
+ * Records a status change the assistant made: which articles changed, to
+ * which status, and how many already had it or were not found. The titles
+ * come from the server for the ids that changed; the model's own text never
+ * names what the card shows.
  */
 const StatusChangeCard = ({
   part,
-  interrupted = false,
-  otherPending = false,
-  onRespond,
+  answering = false,
 }: {
   part: StatusChangePart;
-  /**
-   * The conversation moved on, or the request for this answer failed: an
-   * approved change that has not run by now never will.
-   */
-  interrupted?: boolean;
-  /** Another change in the same answer still waits for the reader. */
-  otherPending?: boolean;
-  onRespond: (response: ApprovalResponse) => void;
+  /** Whether the answer holding this change is still being written. */
+  answering?: boolean;
 }) => {
-  const ids = part.state === "input-streaming" ? undefined : part.input?.ids;
-  const status = part.input?.status;
+  const output = part.state === "output-available" ? part.output : undefined;
+  const changedIds =
+    output && !("error" in output) ? output.changed.map(({ id }) => id) : [];
   const [lookup, setLookup] = useState<Lookup>({ state: "loading" });
-  const [listOpen, setListOpen] = useState(false);
 
-  // Loaded once per tool call; the card keeps the list for its later states.
-  const idsKey = ids?.join(",");
+  // Loaded once the change has run; the ids it changed never change after.
+  const idsKey = changedIds.join(",");
   useEffect(() => {
     if (!idsKey) {
       return;
@@ -99,45 +90,7 @@ const StatusChangeCard = ({
     };
   }, [idsKey]);
 
-  if (!ids || !status) {
-    return (
-      <Surface>
-        <Line spinner>Preparing a change…</Line>
-      </Surface>
-    );
-  }
-
-  const words = statusChangeWording(status);
-  const loaded = lookup.state === "loaded" ? lookup.result : undefined;
-  const already =
-    loaded?.articles.filter((item) => item.status === status).length ?? 0;
-  const toChange = loaded ? loaded.articles.length - already : ids.length;
-  const nothingFound = loaded !== undefined && loaded.articles.length === 0;
-  const nothingToChange = (
-    <Line>
-      {nothingFound
-        ? "None of these articles were found"
-        : `These articles are ${words.already}`}
-    </Line>
-  );
-  const changing = loaded?.articles.filter((item) => item.status !== status);
-  const declined =
-    part.state === "output-denied" ||
-    (part.state === "approval-responded" && part.approval.approved === false);
-
-  if (declined) {
-    return (
-      <Surface>
-        {loaded && toChange === 0 ? (
-          nothingToChange
-        ) : (
-          <Line>{words.declined(toChange)}</Line>
-        )}
-      </Surface>
-    );
-  }
-
-  if (part.state === "output-error") {
+  if (part.state === "output-error" || (output && "error" in output)) {
     return (
       <Surface>
         <Line>Couldn&apos;t update the articles.</Line>
@@ -145,140 +98,50 @@ const StatusChangeCard = ({
     );
   }
 
-  if (part.state === "output-available") {
-    const output = part.output;
-    if ("error" in output) {
-      return (
-        <Surface>
-          <Line>Couldn&apos;t update the articles.</Line>
-        </Surface>
-      );
-    }
+  if (!output) {
     return (
       <Surface>
-        <Line>
-          {output.changed > 0
-            ? words.applied(output.changed)
-            : `These articles are ${words.already}`}
-        </Line>
-        {loaded && loaded.articles.length > 0 && (
-          <>
-            <Button
-              variant="link"
-              size="sm"
-              className="self-start px-0"
-              onClick={() => setListOpen((open) => !open)}
-            >
-              {listOpen ? "Hide articles" : "Show articles"}
-            </Button>
-            {listOpen && <ArticleList items={loaded.articles} />}
-          </>
-        )}
-      </Surface>
-    );
-  }
-
-  if (part.state === "approval-responded") {
-    if (interrupted) {
-      return (
-        <Surface>
-          <Line>Couldn&apos;t update the articles.</Line>
-        </Surface>
-      );
-    }
-    // The SDK sends approvals once every card in the answer is answered.
-    return (
-      <Surface>
-        <Line>{words.propose(toChange)}</Line>
-        {changing && <ArticleList items={changing} />}
-        {otherPending ? (
-          <p className="text-muted-foreground">
-            Applies once you answer the other proposal.
-          </p>
+        {answering ? (
+          <Line spinner>Updating the articles…</Line>
         ) : (
-          <Line spinner>Applying…</Line>
+          <Line>The change was interrupted.</Line>
         )}
       </Surface>
     );
   }
 
-  if (part.state !== "approval-requested") {
-    // input-available: the server is about to ask for approval.
-    return (
-      <Surface>
-        <Line spinner>Preparing a change…</Line>
-      </Surface>
-    );
-  }
-
-  const approvalId = part.approval.id;
-  const decline = (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => onRespond({ id: approvalId, approved: false })}
-    >
-      Decline
-    </Button>
-  );
-
-  if (lookup.state === "failed") {
-    return (
-      <Surface>
-        <Line>Couldn&apos;t load these articles.</Line>
-        <Actions>{decline}</Actions>
-      </Surface>
-    );
-  }
-
-  if (!loaded) {
-    return (
-      <Surface>
-        <Line spinner>Loading the articles…</Line>
-        <Actions>
-          <Button size="sm" disabled>
-            Apply
-          </Button>
-          <Button variant="outline" size="sm" disabled>
-            Decline
-          </Button>
-        </Actions>
-      </Surface>
-    );
-  }
-
-  if (toChange === 0) {
-    return (
-      <Surface>
-        {nothingToChange}
-        <Actions>{decline}</Actions>
-      </Surface>
-    );
-  }
+  const words = statusChangeWording(output.status);
+  const changed = output.changed.length;
 
   return (
     <Surface>
-      <Line>{words.propose(toChange)}</Line>
-      <ArticleList items={changing ?? []} />
-      {already > 0 && (
+      <Line>
+        {changed > 0
+          ? words.applied(changed)
+          : output.alreadyInStatus > 0
+            ? `These articles are ${words.already}`
+            : "None of these articles were found"}
+      </Line>
+      {changed > 0 &&
+        (lookup.state === "loaded" ? (
+          <ArticleList items={lookup.result.articles} />
+        ) : lookup.state === "failed" ? (
+          <p className="text-muted-foreground">
+            Couldn&apos;t load these articles.
+          </p>
+        ) : (
+          <Line spinner>Loading the articles…</Line>
+        ))}
+      {changed > 0 && output.alreadyInStatus > 0 && (
         <p className="text-muted-foreground">
-          {already} {words.already}
+          {output.alreadyInStatus} {words.already}
         </p>
       )}
-      {loaded.notFound > 0 && (
+      {output.notFound > 0 && (changed > 0 || output.alreadyInStatus > 0) && (
         <p className="text-muted-foreground">
-          {articleCount(loaded.notFound)} not found
+          {articleCount(output.notFound)} not found
         </p>
       )}
-      <Actions>
-        <Button
-          size="sm"
-          onClick={() => onRespond({ id: approvalId, approved: true })}
-        >
-          Apply
-        </Button>
-        {decline}
-      </Actions>
     </Surface>
   );
 };
@@ -300,10 +163,6 @@ const Line = ({
     {spinner && <Spinner />}
     {children}
   </p>
-);
-
-const Actions = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex gap-2">{children}</div>
 );
 
 export default StatusChangeCard;

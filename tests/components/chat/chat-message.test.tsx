@@ -522,10 +522,9 @@ describe("ChatMessage actions", () => {
 
 describe("status changes in an answer", () => {
   it("renders a status change as a card in place, outside the chain of thought", async () => {
-    const onApprovalResponse = vi.fn();
     render(
       <ChatMessage
-        onApprovalResponse={onApprovalResponse}
+        answering
         message={
           {
             id: "a1",
@@ -535,9 +534,8 @@ describe("status changes in an answer", () => {
               {
                 type: "tool-setArticleStatus",
                 toolCallId: "call-1",
-                state: "approval-requested",
+                state: "input-available",
                 input: { ids: [1, 2], status: "DISMISSED" },
-                approval: { id: "approval-1" },
               },
             ],
           } as never
@@ -546,7 +544,7 @@ describe("status changes in an answer", () => {
     );
 
     expect(screen.getByText("I found two articles.")).toBeInTheDocument();
-    expect(screen.getByText("Loading the articles…")).toBeInTheDocument();
+    expect(screen.getByText("Updating the articles…")).toBeInTheDocument();
     expect(
       screen.queryByText("Searched your articles"),
     ).not.toBeInTheDocument();

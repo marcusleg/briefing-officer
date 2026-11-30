@@ -1,6 +1,5 @@
 import { getOpenedArticleForUser } from "@/lib/ai/chat/articleTools";
 import { historyForModel } from "@/lib/ai/chat/conversation";
-import { chatToolApproval } from "@/lib/ai/chat/toolRegistry";
 import { createChatTools, type ChatUIMessage } from "@/lib/ai/chat/tools";
 import { buildChatSystemPrompt } from "@/lib/ai/prompts";
 import { NoLanguageModelError, streamToReader } from "@/lib/ai/writer";
@@ -95,9 +94,6 @@ export async function POST(request: Request) {
           { tools },
         ),
         tools,
-        // The reader approves every change in the chat before it runs; a
-        // hostile article can make the model propose one, never apply it.
-        toolApproval: chatToolApproval,
         stopWhen: stepCountIs(MAX_STEPS),
         abortSignal: request.signal,
         // The last allowed step cannot call tools, so the loop ends on text.

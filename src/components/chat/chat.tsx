@@ -24,21 +24,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { articleIdFromPath } from "@/lib/ai/chat/articlePath";
 import {
   citedArticles,
-  DECLINED_BY_REPLY,
   historyForModel,
   messageText,
   newlyAppliedChanges,
-  pendingApprovalIds,
   showsOnlyTextSummary,
 } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { cn } from "@/lib/utils";
 import { useChat } from "@ai-sdk/react";
-import {
-  APICallError,
-  DefaultChatTransport,
-  lastAssistantMessageIsCompleteWithApprovalResponses,
-} from "ai";
+import { APICallError, DefaultChatTransport } from "ai";
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -146,10 +140,6 @@ const Chat = ({
   /** Shown above the conversation, scrolling with it. */
   header?: ReactNode;
 }) => {
-  // Set while a typed reply declines a pending card, so the decline goes out
-  // with the reply in one request instead of on its own first.
-  const decliningForReply = useRef(false);
-
   // A page shows one article for its whole life, so its transport is made once.
   const [chatTransport] = useState(() =>
     article ? createTransport(article.id) : transport,
@@ -164,15 +154,7 @@ const Chat = ({
     regenerate,
     setMessages,
     clearError,
-    addToolApprovalResponse,
-  } = useChat<ChatUIMessage>({
-    transport: chatTransport,
-    // Apply and Decline on a card send the conversation back so the server
-    // runs (or skips) the change and the assistant can confirm it.
-    sendAutomaticallyWhen: ({ messages }) =>
-      !decliningForReply.current &&
-      lastAssistantMessageIsCompleteWithApprovalResponses({ messages }),
-  });
+  } = useChat<ChatUIMessage>({ transport: chatTransport });
 
   // The navigation's unread counts are server-rendered; refresh them once per
   // applied change.
@@ -282,33 +264,16 @@ const Chat = ({
     }
   }, [atTop]);
 
-  const send = async (text: string) => {
+  const send = (text: string) => {
     if (busy || !text.trim()) {
       return;
-    }
-    // Typing instead of answering the cards declines them, so "no, only the
-    // first three" reaches the assistant as a reply to its proposal.
-    decliningForReply.current = true;
-    try {
-      for (const id of pendingApprovalIds(messages)) {
-        await addToolApprovalResponse({
-          id,
-          approved: false,
-          reason: DECLINED_BY_REPLY,
-        });
-      }
-    } catch {
-      // The reply still goes out. A card left in approval-requested is safe:
-      // convertToModelMessages drops such a part from earlier turns.
-    } finally {
-      decliningForReply.current = false;
     }
     void sendMessage({ text });
   };
 
   // Files never get attached (see above), and the route takes text only.
   const handleSubmit = ({ text }: PromptInputMessage) => {
-    void send(text);
+    send(text);
   };
 
   // While answering, Enter would submit (and clear) the form without sending;
@@ -381,13 +346,6 @@ const Chat = ({
                 key={message.id}
                 message={message}
                 answering={busy && index === messages.length - 1}
-                interrupted={
-                  index < messages.length - 1 ||
-                  (status === "error" && index === messages.length - 1)
-                }
-                onApprovalResponse={(response) =>
-                  void addToolApprovalResponse(response)
-                }
                 newTabHref={newTabHref}
                 actions={
                   text.trim() !== "" && (

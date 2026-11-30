@@ -15,8 +15,7 @@ import {
 /**
  * The chat's tools, bound to one user. The model can choose what to search for
  * and which articles to change, but never whose: the user id is closed over
- * here. Changes run only after the reader approves them (see the route's
- * toolApproval).
+ * here.
  */
 export const createChatTools = (userId: string) =>
   ({
