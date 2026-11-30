@@ -1,4 +1,8 @@
-import { getTranscriptionModel } from "@/lib/ai/transcription";
+import { resolveSpokenLanguage } from "@/lib/ai/spokenLanguage";
+import {
+  getTranscriptionModel,
+  reportingLanguage,
+} from "@/lib/ai/transcription";
 import { auth } from "@/lib/auth";
 import logger from "@/lib/logger";
 import { MAX_RECORDING_SECONDS } from "@/lib/voice-listener";
@@ -25,8 +29,9 @@ const textResponse = (text: string, status: number) =>
 
 /**
  * Transcribes one spoken question, sent as a WAV recording, and answers with
- * `{ text }`. The audio is passed to the speech-to-text service and nowhere
- * else: it is neither stored nor logged.
+ * `{ text, language }`: the transcript and the ISO 639-1 code of the language
+ * it is in, which the answer is read aloud in. The audio is passed to the
+ * speech-to-text service and nowhere else: it is neither stored nor logged.
  */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -58,9 +63,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const service = reportingLanguage(model);
+  let text: string;
   try {
-    const { text } = await transcribe({
-      model,
+    ({ text } = await transcribe({
+      model: service.model,
       audio,
       // No language is sent, so the service detects it: a language code forces
       // that language, and a wrong one comes back as empty text. Some services
@@ -72,12 +79,7 @@ export async function POST(request: Request) {
       },
       maxRetries: 1,
       abortSignal: request.signal,
-    });
-
-    return Response.json(
-      { text: text.trim() },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    }));
   } catch (error) {
     // Only the status is logged: the SDK's errors carry the request they
     // failed on, and that holds the recording.
@@ -89,4 +91,16 @@ export async function POST(request: Request) {
     }
     return textResponse("The speech-to-text service failed.", 502);
   }
+
+  const transcript = text.trim();
+  const language = await resolveSpokenLanguage({
+    reported: service.reportedLanguage(),
+    transcript,
+    userId: session.user.id,
+  });
+
+  return Response.json(
+    { text: transcript, language },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE } from "@/lib/language";
 import type { Heading, ListItem, Nodes, Paragraph, TableCell } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -15,7 +16,17 @@ const parser = unified()
   .use(remarkGfm)
   .use(remarkMath, { singleDollarTextMath: false });
 
-const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+const segmenters = new Map<string, Intl.Segmenter>();
+
+/** Splits text into sentences by the rules of `language`. */
+const segmenterFor = (language: string) => {
+  let segmenter = segmenters.get(language);
+  if (!segmenter) {
+    segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
+    segmenters.set(language, segmenter);
+  }
+  return segmenter;
+};
 
 /** Nodes that are not prose: read aloud they would be noise. */
 const SKIPPED = new Set([
@@ -124,8 +135,8 @@ const capLength = (sentence: string): string[] => {
   return pieces;
 };
 
-const sentencesIn = (text: string) =>
-  Array.from(segmenter.segment(normalize(text)), ({ segment }) =>
+const sentencesIn = (text: string, language: string) =>
+  Array.from(segmenterFor(language).segment(normalize(text)), ({ segment }) =>
     segment.trim(),
   ).filter((sentence) => sentence !== "");
 
@@ -134,12 +145,17 @@ const sentencesIn = (text: string) =>
  *
  * Each paragraph, heading, list item and table cell is split on its own, so a
  * heading or list item without a final period is still its own sentence.
- * Answers are read as English, so the segmenter's rules are English ones.
+ * Sentences end where they do in `language`, the answer's language.
  */
-export const spokenSentences = (markdown: string): string[] =>
+export const spokenSentences = (
+  markdown: string,
+  language = DEFAULT_LANGUAGE,
+): string[] =>
   partsOf(markdown)
     .flatMap((part) =>
-      part.kind === "block" ? sentencesIn(inlineText(part.block)) : [],
+      part.kind === "block"
+        ? sentencesIn(inlineText(part.block), language)
+        : [],
     )
     .flatMap(capLength);
 
@@ -258,14 +274,14 @@ const headerCandidateStart = (text: string) => {
  * A sentence that runs into a line a table may yet take as its header is not:
  * the paragraph would end before that line.
  */
-const startedSentences = (text: string) => {
+const startedSentences = (text: string, language: string) => {
   const normalized = normalize(text);
   const headerStart = headerCandidateStart(text);
   const beforeHeader =
     headerStart === -1 ? 0 : normalize(text.slice(0, headerStart)).length;
 
   const sentences: string[] = [];
-  for (const { index, segment } of segmenter.segment(normalized)) {
+  for (const { index, segment } of segmenterFor(language).segment(normalized)) {
     const end = index + segment.length;
     if (!LETTER.test(normalized.slice(end))) break;
     if (index < beforeHeader && end > beforeHeader + 1) break;
@@ -283,7 +299,10 @@ const startedSentences = (text: string) => {
  * ended and no definition can change it. A list item that may yet be a
  * citation is held until it is settled, since citations are never read.
  */
-export const completeSentences = (markdown: string): string[] => {
+export const completeSentences = (
+  markdown: string,
+  language = DEFAULT_LANGUAGE,
+): string[] => {
   const sentences: string[] = [];
 
   for (const part of partsOf(markdown)) {
@@ -294,13 +313,13 @@ export const completeSentences = (markdown: string): string[] => {
 
     const { block, item } = part;
     if (isSettled(markdown, block) && !hasBrackets(block)) {
-      sentences.push(...sentencesIn(inlineText(block)));
+      sentences.push(...sentencesIn(inlineText(block), language));
       continue;
     }
 
     const { children, text } = stableChildren(markdown, block);
     if (!mayBecomeCitation(item, block, children)) {
-      sentences.push(...startedSentences(text));
+      sentences.push(...startedSentences(text, language));
     }
     break;
   }

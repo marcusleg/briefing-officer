@@ -2,6 +2,7 @@ import {
   ReadAloud,
   SpeakAnswer,
   type SpeechEngine,
+  VOICES_TIMEOUT_MS,
 } from "@/components/chat/read-aloud";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,6 +62,7 @@ describe("ReadAloud with the speech service", () => {
       "Analysts expected less.",
     ]);
     expect(speech.requests[0]).not.toHaveProperty("articleId");
+    expect(speech.requests[0]).toMatchObject({ language: "en" });
     expect(screen.getByRole("status")).toBeInTheDocument();
 
     speech.requests[0].respond();
@@ -292,15 +294,23 @@ describe("ReadAloud with the browser's voices", () => {
 describe("SpeakAnswer while the answer is being written", () => {
   const callbacks = () => ({ onEnd: vi.fn(), onFailure: vi.fn() });
 
-  /** Renders the answer as it was written so far, returning a rerender for more. */
+  /**
+   * Renders the answer as it was written so far, returning a rerender for
+   * more. The server engine is a server voice that reads English.
+   */
   const speak = (
     engine: SpeechEngine,
     { onEnd, onFailure }: ReturnType<typeof callbacks>,
+    {
+      language = "en",
+      serverLanguages = engine === "server" ? ["en"] : [],
+    } = {},
   ) => {
     const answer = (text: string, complete = false) => (
       <SpeakAnswer
-        engine={engine}
+        serverLanguages={serverLanguages}
         text={text}
+        language={language}
         complete={complete}
         onEnd={onEnd}
         onFailure={onFailure}
@@ -399,8 +409,9 @@ describe("SpeakAnswer while the answer is being written", () => {
     const answer = (text: string, complete = false) => (
       <StrictMode>
         <SpeakAnswer
-          engine="server"
+          serverLanguages={["en"]}
           text={text}
+          language="en"
           complete={complete}
           {...reading}
         />
@@ -493,5 +504,90 @@ describe("SpeakAnswer while the answer is being written", () => {
 
     act(() => engine.spoken().at(-1)!.onend!());
     expect(reading.onEnd).toHaveBeenCalledTimes(1);
+  });
+  it("reads an answer with the server voice when it speaks the answer's language", async () => {
+    const speech = installServerSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading, {
+      language: "de",
+      serverLanguages: ["en", "de"],
+    });
+
+    write("Die Aktie stieg. Analysten erwarteten weniger.", true);
+
+    expect(speech.requested()).toEqual([
+      "Die Aktie stieg.",
+      "Analysten erwarteten weniger.",
+    ]);
+    expect(speech.requests[0]).toMatchObject({ language: "de" });
+  });
+
+  it("reads an answer with the browser's voice for its language when the server voice cannot", () => {
+    const server = installServerSpeech();
+    const engine = installSpeechEngine([
+      { name: "English", lang: "en-US" },
+      { name: "German", lang: "de-DE" },
+    ]);
+    const write = speak("server", callbacks(), { language: "de" });
+
+    write("Die Aktie stieg.", true);
+
+    expect(server.requested()).toEqual([]);
+    const [utterance] = engine.spoken();
+    expect(utterance.text).toBe("Die Aktie stieg.");
+    expect(utterance.lang).toBe("de");
+    expect(utterance.voice).toMatchObject({ name: "German" });
+  });
+
+  it("waits for the browser's voices to load before choosing one", () => {
+    installServerSpeech();
+    const voices: { name: string; lang: string }[] = [];
+    const engine = installSpeechEngine(voices);
+    const reading = callbacks();
+    const write = speak("server", reading, { language: "de" });
+
+    write("Die Aktie stieg.", true);
+    expect(reading.onFailure).not.toHaveBeenCalled();
+    expect(engine.spoken()).toEqual([]);
+
+    voices.push({ name: "German", lang: "de-DE" });
+    const [, onVoicesChanged] = engine.addEventListener.mock.calls.find(
+      ([type]) => type === "voiceschanged",
+    )!;
+    act(() => onVoicesChanged());
+
+    expect(engine.spoken().map((u) => u.text)).toEqual(["Die Aktie stieg."]);
+    expect(reading.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("fails when the browser's voices never load", () => {
+    vi.useFakeTimers();
+    try {
+      installServerSpeech();
+      installSpeechEngine([]);
+      const reading = callbacks();
+      const write = speak("server", reading, { language: "de" });
+
+      write("Die Aktie stieg.", true);
+      act(() => vi.advanceTimersByTime(VOICES_TIMEOUT_MS - 1));
+      expect(reading.onFailure).not.toHaveBeenCalled();
+
+      act(() => vi.advanceTimersByTime(1));
+      expect(reading.onFailure).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails when neither the server voice nor the browser speaks the answer's language", () => {
+    installServerSpeech();
+    installSpeechEngine([{ name: "English", lang: "en-US" }]);
+    const reading = callbacks();
+    const write = speak("server", reading, { language: "de" });
+
+    write("Die Aktie stieg.", true);
+
+    expect(reading.onFailure).toHaveBeenCalledTimes(1);
+    expect(reading.onEnd).not.toHaveBeenCalled();
   });
 });

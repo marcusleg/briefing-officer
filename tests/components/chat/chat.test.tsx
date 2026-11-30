@@ -20,13 +20,13 @@ vi.mock("@ai-sdk/react", () => ({ useChat: vi.fn() }));
 /** The callbacks of the last Voice Mode listener, to stand in for speech. */
 const voiceListener = vi.hoisted(() => ({
   callbacks: undefined as
-    { onQuestion: (question: string) => void } | undefined,
+    { onQuestion: (question: string, language: string) => void } | undefined,
 }));
 vi.mock("@/lib/voice-listener", () => ({
   VoiceListener: class {
     constructor(
       _audio: AudioContext,
-      callbacks: { onQuestion: (question: string) => void },
+      callbacks: { onQuestion: (question: string, language: string) => void },
     ) {
       voiceListener.callbacks = callbacks;
     }
@@ -150,7 +150,7 @@ describe("Chat", () => {
     render(<Chat speechEngine="server" offerVoiceMode />);
 
     await user.click(screen.getByRole("button", { name: "Voice Mode" }));
-    act(() => voiceListener.callbacks?.onQuestion("What's new?"));
+    act(() => voiceListener.callbacks?.onQuestion("What's new?", "en"));
 
     expect(actions.sendMessage).toHaveBeenLastCalledWith(
       { text: "What's new?" },
@@ -176,7 +176,7 @@ describe("Chat", () => {
     );
     const { rerender } = render(<Chat speechEngine="server" offerVoiceMode />);
     await user.click(screen.getByRole("button", { name: "Voice Mode" }));
-    act(() => voiceListener.callbacks?.onQuestion("What's new?"));
+    act(() => voiceListener.callbacks?.onQuestion("What's new?", "en"));
 
     mockChat({ status: "error", error: new Error("boom"), messages: [] });
     rerender(<Chat speechEngine="server" offerVoiceMode />);

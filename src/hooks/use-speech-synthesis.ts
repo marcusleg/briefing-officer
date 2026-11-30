@@ -33,6 +33,10 @@ const findVoice = (language: string) =>
         candidate.lang?.toLowerCase().split(/[-_]/)[0] === language,
     );
 
+/** Whether the browser has a voice that speaks `language`. */
+export const hasVoiceFor = (language: string) =>
+  findVoice(language) !== undefined;
+
 /**
  * Drives the Web Speech API as a queue of sentences.
  *

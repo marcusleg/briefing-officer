@@ -27,16 +27,22 @@ vi.mock("@/lib/voice-listener", () => ({
 vi.mock("@/components/chat/read-aloud", () => ({
   SpeakAnswer: ({
     text,
+    language,
     complete,
     onEnd,
     onFailure,
   }: {
     text: string;
+    language: string;
     complete: boolean;
     onEnd: () => void;
     onFailure: () => void;
   }) => (
-    <div data-testid="speaking" data-complete={complete}>
+    <div
+      data-testid="speaking"
+      data-complete={complete}
+      data-language={language}
+    >
       {text}
       <button onClick={onEnd}>finish reading</button>
       <button onClick={onFailure}>fail reading</button>
@@ -54,7 +60,7 @@ const message = (
 
 const props = {
   audioContext: {} as AudioContext,
-  speechEngine: "server" as const,
+  serverSpeechLanguages: ["en"],
   messages: [] as ChatUIMessage[],
   status: "ready" as ChatStatus,
   ask: vi.fn(),
@@ -95,7 +101,7 @@ describe("VoiceMode", () => {
     act(() => events().onTranscribing());
     expect(strip()).toHaveTextContent("Thinking…");
 
-    act(() => events().onQuestion("What's new in science?"));
+    act(() => events().onQuestion("What's new in science?", "en"));
     expect(props.ask).toHaveBeenCalledWith("What's new in science?");
 
     rerender(
@@ -113,7 +119,7 @@ describe("VoiceMode", () => {
 
   it("reads the answer while it is being written", () => {
     const { rerender } = render(<VoiceMode {...props} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
     const question = message("u1", "user", "What's new?");
 
     rerender(
@@ -148,7 +154,7 @@ describe("VoiceMode", () => {
   it("reads the complete answer aloud, then listens again with a tone", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<VoiceMode {...props} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
     listener.listen.mockClear();
 
     rerender(
@@ -178,7 +184,7 @@ describe("VoiceMode", () => {
       message("a1", "assistant", "Hello"),
     ];
     const { rerender } = render(<VoiceMode {...props} messages={earlier} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
 
     expect(screen.queryByTestId("speaking")).not.toBeInTheDocument();
 
@@ -193,6 +199,38 @@ describe("VoiceMode", () => {
       />,
     );
     expect(screen.getByTestId("speaking")).toHaveTextContent("A comet.");
+  });
+
+  it("reads each answer in the language its question was asked in", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("Was gibt es Neues?", "de"));
+    const german = [
+      message("u1", "user", "Was gibt es Neues?"),
+      message("a1", "assistant", "Ein Komet."),
+    ];
+    rerender(<VoiceMode {...props} messages={german} />);
+    expect(screen.getByTestId("speaking")).toHaveAttribute(
+      "data-language",
+      "de",
+    );
+
+    await user.click(screen.getByRole("button", { name: "finish reading" }));
+    act(() => events().onQuestion("What's new?", "en"));
+    rerender(
+      <VoiceMode
+        {...props}
+        messages={[
+          ...german,
+          message("u2", "user", "What's new?"),
+          message("a2", "assistant", "A comet."),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("speaking")).toHaveAttribute(
+      "data-language",
+      "en",
+    );
   });
 
   it("keeps listening without asking when nothing was heard", () => {
@@ -230,7 +268,7 @@ describe("VoiceMode", () => {
   it("ends with a toast when the answer cannot be read", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<VoiceMode {...props} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
     rerender(
       <VoiceMode
         {...props}
@@ -252,7 +290,7 @@ describe("VoiceMode", () => {
 
   it("ends when the answer fails", () => {
     const { rerender } = render(<VoiceMode {...props} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
 
     rerender(<VoiceMode {...props} status="error" />);
 
@@ -262,7 +300,7 @@ describe("VoiceMode", () => {
   it("stops the answer being written when End is tapped", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<VoiceMode {...props} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
     rerender(<VoiceMode {...props} status="streaming" />);
 
     await user.click(screen.getByRole("button", { name: "End" }));
@@ -274,7 +312,7 @@ describe("VoiceMode", () => {
   it("stops the answer being written when End is tapped while it is read", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<VoiceMode {...props} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
     rerender(
       <VoiceMode
         {...props}
@@ -295,7 +333,7 @@ describe("VoiceMode", () => {
   it("does not stop an answer that has been written when End is tapped", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<VoiceMode {...props} />);
-    act(() => events().onQuestion("What's new?"));
+    act(() => events().onQuestion("What's new?", "en"));
     rerender(
       <VoiceMode
         {...props}

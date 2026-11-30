@@ -1,5 +1,8 @@
 import { parseSpeechLanguages } from "@/lib/ai/speech-providers/openAi";
-import { getSpeechModelFor } from "@/lib/ai/speechRegistry";
+import {
+  getServerSpeechLanguages,
+  getSpeechModelFor,
+} from "@/lib/ai/speechRegistry";
 import { generateSpeech } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -152,5 +155,23 @@ describe("getSpeechModelFor", () => {
         "llm-secret",
       );
     });
+  });
+});
+
+describe("getServerSpeechLanguages", () => {
+  it("is empty when no voice is configured", () => {
+    configure({ OPENAI_TTS_LANGUAGES: "en,de" });
+
+    expect(getServerSpeechLanguages()).toEqual([]);
+  });
+
+  it("lists the languages the configured voice reads", () => {
+    configure({
+      OPENAI_TTS_MODEL: "kokoro-latest",
+      OPENAI_TTS_VOICE: "af_heart",
+      OPENAI_TTS_LANGUAGES: "en, de",
+    });
+
+    expect(getServerSpeechLanguages()).toEqual(["en", "de"]);
   });
 });

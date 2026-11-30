@@ -1,11 +1,12 @@
 "use client";
 
 import { PromptInputButton } from "@/components/ai-elements/prompt-input";
-import { SpeakAnswer, type SpeechEngine } from "@/components/chat/read-aloud";
+import { SpeakAnswer } from "@/components/chat/read-aloud";
 import { Button } from "@/components/ui/button";
 import { useScreenWakeLock } from "@/hooks/use-screen-wake-lock";
 import { messageText } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
+import { DEFAULT_LANGUAGE } from "@/lib/language";
 import { VoiceListener, type VoiceListenerFailure } from "@/lib/voice-listener";
 import type { ChatStatus } from "ai";
 import { AudioLinesIcon } from "lucide-react";
@@ -50,7 +51,8 @@ type Phase = "listening" | "transcribing" | "answering";
 interface VoiceModeProps {
   /** Plays the tone and hears the mic; resumed already, and not closed here. */
   audioContext: AudioContext;
-  speechEngine: SpeechEngine;
+  /** The languages the server voice reads; the browser's voices read others. */
+  serverSpeechLanguages: string[];
   messages: ChatUIMessage[];
   status: ChatStatus;
   /** Sends a question the reader spoke to the chat. */
@@ -70,7 +72,7 @@ interface VoiceModeProps {
  */
 export const VoiceMode = ({
   audioContext,
-  speechEngine,
+  serverSpeechLanguages,
   messages,
   status,
   ask,
@@ -83,14 +85,19 @@ export const VoiceMode = ({
   // How many messages the conversation held when the last question was asked:
   // the question is at that index and its answer right after it.
   const [askedAt, setAskedAt] = useState(0);
+  // The answer is read in the language its question was asked in.
+  const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
 
   const listener = useRef<VoiceListener>(null);
 
-  const handleQuestion = useEffectEvent((question: string) => {
-    setAskedAt(messages.length);
-    setPhase("answering");
-    ask(question);
-  });
+  const handleQuestion = useEffectEvent(
+    (question: string, questionLanguage: string) => {
+      setAskedAt(messages.length);
+      setLanguage(questionLanguage);
+      setPhase("answering");
+      ask(question);
+    },
+  );
   const handleFailure = useEffectEvent((failure: VoiceListenerFailure) => {
     reportFailure(FAILURE_MESSAGES[failure]);
     onEnd();
@@ -162,8 +169,9 @@ export const VoiceMode = ({
       {hasAnswer && (
         <SpeakAnswer
           key={answer.id}
-          engine={speechEngine}
+          serverLanguages={serverSpeechLanguages}
           text={answerText}
+          language={language}
           complete={answerComplete}
           onEnd={listenAgain}
           onFailure={failSpeaking}

@@ -41,7 +41,7 @@ const fail = async (speech: Speech, text: string) => {
 
 const startPlayback = async (sentences: string[]) => {
   const speech = installStreamSpeech();
-  const queue = new StreamSpeechQueue(42, passthroughFormat);
+  const queue = new StreamSpeechQueue({ articleId: 42 }, passthroughFormat);
   for (const sentence of sentences) queue.enqueue(sentence);
   queue.playFrom(0);
   await flush();
@@ -341,12 +341,15 @@ describe("StreamSpeechQueue", () => {
 
   it("fails a clip the format cannot convert", async () => {
     const speech = installStreamSpeech();
-    const queue = new StreamSpeechQueue(42, {
-      type: "audio/mpeg",
-      segmenter: () => () => {
-        throw new Error("No MP3 frames found.");
+    const queue = new StreamSpeechQueue(
+      { articleId: 42 },
+      {
+        type: "audio/mpeg",
+        segmenter: () => () => {
+          throw new Error("No MP3 frames found.");
+        },
       },
-    });
+    );
     queue.enqueue("One.");
     queue.playFrom(0);
     await flush();
@@ -370,7 +373,7 @@ describe("StreamSpeechQueue", () => {
 
   it("plays after dispose and a replay, as Strict Mode and the player do", async () => {
     const speech = installStreamSpeech();
-    const queue = new StreamSpeechQueue(42, passthroughFormat);
+    const queue = new StreamSpeechQueue({ articleId: 42 }, passthroughFormat);
 
     queue.enqueue("One.");
     queue.playFrom(0);
@@ -429,7 +432,7 @@ describe("findStreamFormat", () => {
 describe("useServerSpeech", () => {
   it("streams where the browser can, and plays clip by clip elsewhere", async () => {
     const speech = installStreamSpeech();
-    const { result } = renderHook(() => useServerSpeech(42));
+    const { result } = renderHook(() => useServerSpeech({ articleId: 42 }));
     await act(async () => {
       result.current.enqueue("One.");
       result.current.playFrom(0);
@@ -438,7 +441,7 @@ describe("useServerSpeech", () => {
     expect(speech.appended()).toEqual(["One."]);
 
     vi.stubGlobal("MediaSource", undefined);
-    const fallback = renderHook(() => useServerSpeech(42));
+    const fallback = renderHook(() => useServerSpeech({ articleId: 42 }));
     await act(async () => {
       fallback.result.current.enqueue("Two.");
       fallback.result.current.playFrom(0);

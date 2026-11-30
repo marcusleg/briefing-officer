@@ -24,3 +24,38 @@ export const getTranscriptionModel = (): TranscriptionModelV4 | undefined => {
     apiKey: process.env.OPENAI_STT_API_KEY ?? "",
   }).transcription(model);
 };
+
+/**
+ * The language field of the service's answer, as it was sent. The SDK's own
+ * `language` keeps only two-letter codes and English language names, so a
+ * tag such as `de-DE` is read from the raw answer instead.
+ */
+const rawLanguage = (body: unknown) => {
+  const language =
+    typeof body === "object" && body !== null && "language" in body
+      ? body.language
+      : undefined;
+  return typeof language === "string" ? language : undefined;
+};
+
+/**
+ * Wraps `model` so the language the service reported for its last transcript
+ * can be read after `transcribe`. `reportedLanguage()` prefers the SDK's
+ * reading of it and falls back to the raw field.
+ */
+export const reportingLanguage = (model: TranscriptionModelV4) => {
+  let reported: string | undefined;
+
+  const wrapped: TranscriptionModelV4 = {
+    specificationVersion: model.specificationVersion,
+    provider: model.provider,
+    modelId: model.modelId,
+    doGenerate: async (options) => {
+      const result = await model.doGenerate(options);
+      reported = result.language || rawLanguage(result.response.body);
+      return result;
+    },
+  };
+
+  return { model: wrapped, reportedLanguage: () => reported };
+};

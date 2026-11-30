@@ -4,14 +4,16 @@ import { MessageAction } from "@/components/ai-elements/message";
 import { Spinner } from "@/components/ui/spinner";
 import type { SpeechControls } from "@/hooks/speech-controls";
 import { useServerSpeech } from "@/hooks/use-server-speech";
-import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
+import { hasVoiceFor, useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { completeSentences, spokenSentences } from "@/lib/chat-speech-text";
+import { DEFAULT_LANGUAGE } from "@/lib/language";
 import { SquareIcon, Volume2Icon } from "lucide-react";
 import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
@@ -141,7 +143,7 @@ const ChatSpeech = ({
 // One component per engine, so only the selected engine's hook mounts. An idle
 // browser hook would otherwise take speechSynthesis from another page.
 const ServerChatSpeech = (props: ChatSpeechProps) => {
-  const speech = useServerSpeech();
+  const speech = useServerSpeech({ language: DEFAULT_LANGUAGE });
   return <ChatSpeech {...props} speech={speech} />;
 };
 
@@ -153,6 +155,8 @@ const BrowserChatSpeech = (props: ChatSpeechProps) => {
 interface SpeakAnswerProps {
   /** The answer's Markdown, so far. */
   text: string;
+  /** The ISO 639-1 code of the language the answer is read in. */
+  language: string;
   /** Whether the answer has been written to its end. */
   complete: boolean;
   onEnd: () => void;
@@ -165,22 +169,81 @@ type AnswerSpeechProps = Omit<SpeakAnswerProps, "text"> & {
 
 const ServerAnswerSpeech = ({
   sentences,
+  language,
   complete,
   onEnd,
   onFailure,
 }: AnswerSpeechProps) => {
-  useReading(useServerSpeech(), sentences, complete, onEnd, onFailure);
+  useReading(
+    useServerSpeech({ language }),
+    sentences,
+    complete,
+    onEnd,
+    onFailure,
+  );
   return null;
 };
 
 const BrowserAnswerSpeech = ({
   sentences,
+  language,
   complete,
   onEnd,
   onFailure,
 }: AnswerSpeechProps) => {
-  useReading(useSpeechSynthesis(null), sentences, complete, onEnd, onFailure);
+  useReading(
+    useSpeechSynthesis(language),
+    sentences,
+    complete,
+    onEnd,
+    onFailure,
+  );
   return null;
+};
+
+/** How long to wait for the browser's voices before taking it to have none. */
+export const VOICES_TIMEOUT_MS = 2000;
+
+type BrowserVoice = "loading" | "available" | "missing";
+
+const browserVoiceFor = (language: string): BrowserVoice => {
+  if (!("speechSynthesis" in window)) return "missing";
+  if (window.speechSynthesis.getVoices().length === 0) return "loading";
+  return hasVoiceFor(language) ? "available" : "missing";
+};
+const voicesLoading = (): BrowserVoice => "loading";
+
+/**
+ * Whether the browser has a voice for `language`. Chrome fills its voices in
+ * asynchronously, so an empty list is still loading until `voiceschanged`
+ * fills it, or until `VOICES_TIMEOUT_MS` passes without it, as on Linux
+ * without a speech backend.
+ */
+const useBrowserVoice = (language: string): BrowserVoice => {
+  const voice = useSyncExternalStore(
+    subscribeToVoices,
+    () => browserVoiceFor(language),
+    voicesLoading,
+  );
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (voice !== "loading") return;
+    const timer = setTimeout(() => setTimedOut(true), VOICES_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [voice]);
+
+  return voice === "loading" && timedOut ? "missing" : voice;
+};
+
+/**
+ * Reads with the browser's voice for the answer's language once its voices
+ * have loaded, and fails without one.
+ */
+const BrowserAnswerSpeechWhenVoiced = (props: AnswerSpeechProps) => {
+  const voice = useBrowserVoice(props.language);
+  if (voice === "loading") return null;
+  if (voice === "missing") return <NothingToSpeak onDone={props.onFailure} />;
+  return <BrowserAnswerSpeech {...props} />;
 };
 
 /** Ends at once: an answer without prose, such as a status change, has nothing to read. */
@@ -192,46 +255,39 @@ const NothingToSpeak = ({ onDone }: { onDone: () => void }) => {
 };
 
 /**
- * Reads a chat answer aloud while mounted, the way the read-aloud button does,
- * and shows nothing. While the answer is still being written, each sentence is
- * read as soon as it is complete. Without the browser's voices, where they
- * would read it, the answer cannot be read.
+ * Reads a chat answer aloud in `language` while mounted, the way the
+ * read-aloud button does, and shows nothing. While the answer is still being
+ * written, each sentence is read as soon as it is complete. The server voice
+ * reads it when it speaks the language, and otherwise the browser's own voices
+ * for it do. Without either, the answer cannot be read.
  */
 export const SpeakAnswer = ({
-  engine,
+  serverLanguages,
   text,
+  language,
   complete,
   onEnd,
   onFailure,
-}: SpeakAnswerProps & { engine: SpeechEngine }) => {
+}: SpeakAnswerProps & {
+  /** The languages the server voice reads. */
+  serverLanguages: string[];
+}) => {
   const sentences = useMemo(
-    () => (complete ? spokenSentences(text) : completeSentences(text)),
-    [text, complete],
+    () =>
+      complete
+        ? spokenSentences(text, language)
+        : completeSentences(text, language),
+    [text, language, complete],
   );
 
   if (sentences.length === 0) {
     return complete ? <NothingToSpeak onDone={onEnd} /> : null;
   }
-  if (engine === "server") {
-    return (
-      <ServerAnswerSpeech
-        sentences={sentences}
-        complete={complete}
-        onEnd={onEnd}
-        onFailure={onFailure}
-      />
-    );
-  }
-  if (!hasVoices()) {
-    return <NothingToSpeak onDone={onFailure} />;
-  }
-  return (
-    <BrowserAnswerSpeech
-      sentences={sentences}
-      complete={complete}
-      onEnd={onEnd}
-      onFailure={onFailure}
-    />
+  const props = { sentences, language, complete, onEnd, onFailure };
+  return serverLanguages.includes(language) ? (
+    <ServerAnswerSpeech {...props} />
+  ) : (
+    <BrowserAnswerSpeechWhenVoiced {...props} />
   );
 };
 

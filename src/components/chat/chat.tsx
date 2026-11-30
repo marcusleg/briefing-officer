@@ -129,6 +129,7 @@ const promptSurface = cn(
 const Chat = ({
   speechEngine,
   offerVoiceMode = false,
+  serverSpeechLanguages = [],
   article,
   header,
 }: {
@@ -138,6 +139,12 @@ const Chat = ({
    * configured; a chat opened on an article does not.
    */
   offerVoiceMode?: boolean;
+  /**
+   * The languages the server voice reads. Voice Mode reads an answer in the
+   * language of its question: with the server voice when it is listed here,
+   * otherwise with the browser's own voices.
+   */
+  serverSpeechLanguages?: string[];
   /**
    * Opens the chat on this article: it asks for the text summary right away,
    * and every request carries the article's id, which grounds the answers in
@@ -452,7 +459,7 @@ const Chat = ({
         {voiceModeOn && voiceAudio ? (
           <VoiceMode
             audioContext={voiceAudio}
-            speechEngine={speechEngine}
+            serverSpeechLanguages={serverSpeechLanguages}
             messages={messages}
             status={status}
             // Asked aloud, so the answer is written to be heard.

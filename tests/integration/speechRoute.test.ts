@@ -92,14 +92,50 @@ describe("POST /api/speech", () => {
     expect(getSpeechModelFor).toHaveBeenCalledWith("de");
   });
 
-  it("reads text without an article as English", async () => {
+  it("reads text without an article as English when it names no language", async () => {
     const response = await POST(speechRequest({ text: "Hello." }));
 
     expect(response.status).toBe(200);
-    expect(getSpeechModelFor).toHaveBeenCalledWith(null);
+    expect(getSpeechModelFor).toHaveBeenCalledWith("en");
     expect(generateSpeech).toHaveBeenCalledWith(
       expect.objectContaining({ text: "Hello." }),
     );
+  });
+
+  it("reads text without an article in the language it names", async () => {
+    const response = await POST(
+      speechRequest({ text: "Hallo.", language: "de-DE" }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(getSpeechModelFor).toHaveBeenCalledWith("de");
+    expect(generateSpeech).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Hallo." }),
+    );
+  });
+
+  it("returns 422 for text in a language no voice is configured for", async () => {
+    vi.mocked(getSpeechModelFor).mockImplementation((language) =>
+      language === "en" ? (speechModel as never) : undefined,
+    );
+
+    const response = await POST(
+      speechRequest({ text: "Hallo.", language: "de" }),
+    );
+
+    expect(response.status).toBe(422);
+    expect(generateSpeech).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "an unknown code", language: "xx" },
+    { name: "an empty string", language: "" },
+    { name: "a number", language: 7 },
+  ])("returns 400 for a language that is $name", async ({ language }) => {
+    const response = await POST(speechRequest({ text: "Hello.", language }));
+
+    expect(response.status).toBe(400);
+    expect(generateSpeech).not.toHaveBeenCalled();
   });
 
   it("returns 422 for text without an article when no voice covers English", async () => {

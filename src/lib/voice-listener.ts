@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE } from "@/lib/language";
 import type { MicVAD } from "@ricky0123/vad-web";
 
 /** The longest question Voice Mode records and /api/transcription accepts, in seconds. */
@@ -27,8 +28,11 @@ export type VoiceListenerFailure =
 export interface VoiceListenerEvents {
   /** The reader stopped speaking; the mic is closed while it is transcribed. */
   onTranscribing: () => void;
-  /** What the reader asked. The mic stays closed until `listen()`. */
-  onQuestion: (text: string) => void;
+  /**
+   * What the reader asked, and the ISO 639-1 code of the language they asked
+   * it in. The mic stays closed until `listen()`.
+   */
+  onQuestion: (text: string, language: string) => void;
   /** The recording held no words; the listener starts a new turn. */
   onNothingHeard: () => void;
   /** The reader said nothing for `SILENCE_TIMEOUT_MS`. */
@@ -68,8 +72,14 @@ const transcribe = async (audio: Float32Array, signal: AbortSignal) => {
   if (!response.ok) {
     throw new Error(`Transcription failed with ${response.status}.`);
   }
-  const { text } = (await response.json()) as { text?: unknown };
-  return typeof text === "string" ? text.trim() : "";
+  const { text, language } = (await response.json()) as {
+    text?: unknown;
+    language?: unknown;
+  };
+  return {
+    text: typeof text === "string" ? text.trim() : "",
+    language: typeof language === "string" ? language : DEFAULT_LANGUAGE,
+  };
 };
 
 /**
@@ -183,20 +193,20 @@ export class VoiceListener {
     this.#events.onTranscribing();
     const request = new AbortController();
     this.#request = request;
-    let text: string;
+    let question: { text: string; language: string };
     try {
-      text = await transcribe(audio, request.signal);
+      question = await transcribe(audio, request.signal);
     } catch {
       this.#fail("transcription");
       return;
     }
     if (this.#closed) return;
 
-    if (text === "") {
+    if (question.text === "") {
       this.#events.onNothingHeard();
       void this.listen();
     } else {
-      this.#events.onQuestion(text);
+      this.#events.onQuestion(question.text, question.language);
     }
   }
 

@@ -8,8 +8,12 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST } from "@/app/api/transcription/route";
+import { substituteLanguageModel } from "@/lib/ai/writer";
 import { auth } from "@/lib/auth";
 import logger from "@/lib/logger";
+import { MockLanguageModelV4 } from "ai/test";
+import { createUser } from "../helpers/factories";
+import { answering, promptOf } from "../helpers/languageModel";
 
 const SAMPLE_RATE = 16000;
 
@@ -64,7 +68,7 @@ const stubService = () =>
     }),
   );
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("OPENAI_STT_BASE_URL", "http://stt.test/v1");
   vi.stubEnv("OPENAI_STT_API_KEY", "stt-key");
   vi.stubEnv("OPENAI_STT_MODEL", "Systran/faster-whisper-small");
@@ -79,22 +83,99 @@ beforeEach(() => {
     });
   stubService();
 
+  const reader = await createUser();
   vi.mocked(auth.api.getSession).mockResolvedValue({
-    user: { id: "reader" },
+    user: { id: reader.id },
   } as never);
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  substituteLanguageModel(undefined);
 });
 
+/** Makes the language model answer the detection with `language`. */
+const detecting = (language: string) => {
+  const model = answering({ language });
+  substituteLanguageModel(model);
+  return model;
+};
+
 describe("POST /api/transcription", () => {
-  it("returns the transcript", async () => {
+  it("returns the transcript and the language the service reported", async () => {
+    const model = detecting("de");
+
     const response = await POST(transcriptionRequest(wav(2)));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ text: "What's new in science?" });
+    expect(await response.json()).toEqual({
+      text: "What's new in science?",
+      language: "en",
+    });
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("reduces a reported language tag to its language", async () => {
+    const model = detecting("en");
+    serviceResponse = () =>
+      Response.json({ text: "Was gibt es Neues?", language: "de-DE" });
+
+    const response = await POST(transcriptionRequest(wav(2)));
+
+    expect(await response.json()).toEqual({
+      text: "Was gibt es Neues?",
+      language: "de",
+    });
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
+
+  it.each([
+    { name: "no language", reported: {} },
+    { name: "an empty language", reported: { language: "" } },
+  ])(
+    "detects the language from the transcript when the service reports $name",
+    async ({ reported }) => {
+      const model = detecting("de");
+      serviceResponse = () =>
+        Response.json({ text: "Was gibt es Neues?", ...reported });
+
+      const response = await POST(transcriptionRequest(wav(2)));
+
+      expect(await response.json()).toEqual({
+        text: "Was gibt es Neues?",
+        language: "de",
+      });
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(promptOf(model.doGenerateCalls[0])).toContain(
+        "Was gibt es Neues?",
+      );
+    },
+  );
+
+  it("falls back to English when the language cannot be determined", async () => {
+    detecting("und");
+    serviceResponse = () => Response.json({ text: "Hmm." });
+
+    const response = await POST(transcriptionRequest(wav(2)));
+
+    expect(await response.json()).toEqual({ text: "Hmm.", language: "en" });
+  });
+
+  it("falls back to English when the detection fails", async () => {
+    substituteLanguageModel(
+      new MockLanguageModelV4({
+        doGenerate: async () => {
+          throw new Error("model down");
+        },
+      }),
+    );
+    serviceResponse = () => Response.json({ text: "Hmm." });
+
+    const response = await POST(transcriptionRequest(wav(2)));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ text: "Hmm.", language: "en" });
   });
 
   it("sends the recording to the configured service with its own key", async () => {
@@ -121,13 +202,15 @@ describe("POST /api/transcription", () => {
     expect(received?.form.has("timestamp_granularities[]")).toBe(false);
   });
 
-  it("returns empty text for a recording without words", async () => {
+  it("returns empty text for a recording without words, detecting nothing", async () => {
+    const model = detecting("de");
     serviceResponse = () => Response.json({ text: "", segments: [] });
 
     const response = await POST(transcriptionRequest(wav(1)));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ text: "" });
+    expect(await response.json()).toEqual({ text: "", language: "en" });
+    expect(model.doGenerateCalls).toHaveLength(0);
   });
 
   it("accepts a recording of exactly 60 seconds", async () => {

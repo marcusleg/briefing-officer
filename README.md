@@ -106,16 +106,23 @@ the browser's own voices usually stop there.
 | `OPENAI_TTS_API_KEY`   | Optional API key for the speech API; local services often run without one.                                |
 | `OPENAI_TTS_MODEL`     | Speech model name, e.g. `gpt-4o-mini-tts`.                                                                |
 | `OPENAI_TTS_VOICE`     | Voice name, e.g. `alloy`.                                                                                 |
-| `OPENAI_TTS_LANGUAGES` | Comma-separated ISO 639-1 codes of the article languages the voice reads, e.g. `en,de`. Defaults to `en`. |
+| `OPENAI_TTS_LANGUAGES` | Comma-separated ISO 639-1 codes of the languages the voice reads, e.g. `en,de`. Defaults to `en`. |
 
 ### Speech-to-Text
 
 Optional. With an OpenAI-compatible transcription API configured, the chat page
-offers Voice Mode: the reader speaks a question, hears the answer read aloud as
-described above, and speaks the next one, hands-free. Voice Mode is offered only
-when `OPENAI_STT_MODEL` is set. The recordings go to the service and are neither
+offers Voice Mode: the reader speaks a question, hears the answer read aloud, and
+speaks the next one, hands-free. Voice Mode is offered only when
+`OPENAI_STT_MODEL` is set. The recordings go to the service and are neither
 stored nor logged. The service must accept a request without a language and
 detect it.
+
+Each answer is read in the language its question was spoken in: by the speech
+API when `OPENAI_TTS_LANGUAGES` lists that language, otherwise by the browser's
+own voices for it. The language is the one the transcription service reports;
+when it reports none, the language model determines it from the transcript, at
+the cost of one extra model call per question. A language that cannot be
+determined is read as English.
 
 | Environment Variable  | Description                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------ |
