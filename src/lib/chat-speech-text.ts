@@ -162,6 +162,12 @@ const hasBrackets = (node: Nodes): boolean =>
     ? node.value.includes("[")
     : "children" in node && (node.children as Nodes[]).some(hasBrackets);
 
+/** An inline child of a block and the text of it that more text cannot change. */
+interface StableChild {
+  node: Nodes;
+  text: string;
+}
+
 /**
  * The start of a block's inline content that more text cannot change. It ends
  * before the first markup character in its text, and before a last child
@@ -170,7 +176,7 @@ const hasBrackets = (node: Nodes): boolean =>
  * it counts as text: it becomes a link while its letters are written.
  */
 const stableChildren = (markdown: string, block: Block) => {
-  const children: { node: Nodes; text: string }[] = [];
+  const children: StableChild[] = [];
 
   // Some bare links are found after parsing and carry no position.
   const isBareLink = (node: Nodes) =>
@@ -223,7 +229,7 @@ const stableChildren = (markdown: string, block: Block) => {
 const mayBecomeCitation = (
   item: ListItem | undefined,
   block: Block,
-  children: { node: Nodes; text: string }[],
+  children: StableChild[],
 ) =>
   item?.children.length === 1 &&
   item.children[0] === block &&

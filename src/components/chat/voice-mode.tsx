@@ -124,7 +124,7 @@ export const VoiceMode = ({
       : undefined;
   const hasAnswer = answer?.role === "assistant";
   const answerText = hasAnswer ? messageText(answer) : "";
-  const answered = hasAnswer && status === "ready";
+  const answerComplete = hasAnswer && status === "ready";
 
   const listenAgain = useCallback(() => {
     setPhase("listening");
@@ -136,7 +136,7 @@ export const VoiceMode = ({
   }, [onEnd]);
 
   const end = () => {
-    if (phase === "answering" && !answered) stopAnswer();
+    if (phase === "answering" && !answerComplete) stopAnswer();
     onEnd();
   };
 
@@ -164,7 +164,7 @@ export const VoiceMode = ({
           key={answer.id}
           engine={speechEngine}
           text={answerText}
-          complete={answered}
+          complete={answerComplete}
           onEnd={listenAgain}
           onFailure={failSpeaking}
         />
