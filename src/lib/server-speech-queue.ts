@@ -58,16 +58,22 @@ export interface SpeechQueue {
   dispose: () => void;
 }
 
+/**
+ * What the text being read is: about an article, read in the article's
+ * language, or text of its own, such as a chat answer, read in `language`.
+ */
+export type SpeechSubject = { articleId: number } | { language: string };
+
 /** Requests one sentence's audio. Rejects unless the service answered with it. */
 export const requestSpeech = async (
-  articleId: number | undefined,
+  subject: SpeechSubject,
   text: string,
   signal: AbortSignal,
 ) => {
   const response = await fetch("/api/speech", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ articleId, text }),
+    body: JSON.stringify({ ...subject, text }),
     signal,
   });
   if (!response.ok) {
@@ -77,7 +83,7 @@ export const requestSpeech = async (
 };
 
 export class ServerSpeechQueue implements SpeechQueue {
-  private readonly articleId: number | undefined;
+  private readonly subject: SpeechSubject;
   private sentences: string[] = [];
   private clips = new Map<number, Clip>();
   // The sentence playing, or the one playback is waiting for.
@@ -93,9 +99,8 @@ export class ServerSpeechQueue implements SpeechQueue {
   private snapshot = INITIAL_SERVER_SPEECH_SNAPSHOT;
   private listeners = new Set<() => void>();
 
-  /** Without an article id, the text is read as English. */
-  constructor(articleId?: number) {
-    this.articleId = articleId;
+  constructor(subject: SpeechSubject) {
+    this.subject = subject;
   }
 
   subscribe = (listener: () => void) => {
@@ -322,7 +327,7 @@ export class ServerSpeechQueue implements SpeechQueue {
     // abort, before an object URL is created for it.
     const current = () => this.clips.get(index) === entry;
 
-    requestSpeech(this.articleId, this.sentences[index], controller.signal)
+    requestSpeech(this.subject, this.sentences[index], controller.signal)
       .then((response) => response.blob())
       .then(
         (blob) => {

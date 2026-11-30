@@ -41,7 +41,7 @@ const startPlayback = (
   options?: Parameters<typeof installServerSpeech>[0],
 ) => {
   const speech = installServerSpeech(options);
-  const rendered = renderHook(() => useServerSpeech(42));
+  const rendered = renderHook(() => useServerSpeech({ articleId: 42 }));
 
   act(() => {
     for (const sentence of sentences) {
@@ -56,15 +56,15 @@ const startPlayback = (
 describe("useServerSpeech", () => {
   it("reports itself as supported with a voice", () => {
     installServerSpeech();
-    const { result } = renderHook(() => useServerSpeech(42));
+    const { result } = renderHook(() => useServerSpeech({ articleId: 42 }));
 
     expect(result.current.supported).toBe(true);
     expect(result.current.voiceAvailable).toBe(true);
   });
 
-  it("sends no article id when it reads text without an article", () => {
+  it("sends the language when it reads text without an article", () => {
     const speech = installServerSpeech();
-    const { result } = renderHook(() => useServerSpeech());
+    const { result } = renderHook(() => useServerSpeech({ language: "de" }));
 
     act(() => {
       result.current.enqueue("One.");
@@ -72,12 +72,15 @@ describe("useServerSpeech", () => {
     });
 
     const init = speech.fetch.mock.calls[0][1];
-    expect(JSON.parse(init.body as string)).toEqual({ text: "One." });
+    expect(JSON.parse(init.body as string)).toEqual({
+      language: "de",
+      text: "One.",
+    });
   });
 
   it("does not request anything before playback starts", () => {
     const speech = installServerSpeech();
-    const { result } = renderHook(() => useServerSpeech(42));
+    const { result } = renderHook(() => useServerSpeech({ articleId: 42 }));
 
     act(() => result.current.enqueue("One."));
 
@@ -316,7 +319,7 @@ describe("useServerSpeech", () => {
 describe("ServerSpeechQueue", () => {
   it("plays after dispose and a replay, as Strict Mode and the player do", async () => {
     const speech = installServerSpeech();
-    const queue = new ServerSpeechQueue(42);
+    const queue = new ServerSpeechQueue({ articleId: 42 });
 
     queue.enqueue("One.");
     queue.enqueue("Two.");

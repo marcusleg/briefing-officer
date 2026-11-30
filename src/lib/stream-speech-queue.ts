@@ -22,6 +22,7 @@ import {
   requestSpeech,
   type ServerSpeechSnapshot,
   type SpeechQueue,
+  type SpeechSubject,
 } from "@/lib/server-speech-queue";
 
 // How close to the end of the buffered audio a stall counts as having run out,
@@ -96,7 +97,7 @@ interface Stream {
 }
 
 export class StreamSpeechQueue implements SpeechQueue {
-  private readonly articleId: number | undefined;
+  private readonly subject: SpeechSubject;
   private readonly format: StreamFormat;
   private sentences: string[] = [];
   // Clips not yet appended. An appended clip lives on in the SourceBuffer.
@@ -116,9 +117,8 @@ export class StreamSpeechQueue implements SpeechQueue {
   private snapshot = INITIAL_SERVER_SPEECH_SNAPSHOT;
   private listeners = new Set<() => void>();
 
-  /** Without an article id, the text is read as English. */
-  constructor(articleId: number | undefined, format: StreamFormat) {
-    this.articleId = articleId;
+  constructor(subject: SpeechSubject, format: StreamFormat) {
+    this.subject = subject;
     this.format = format;
   }
 
@@ -645,7 +645,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     // response raced the abort.
     const current = () => this.clips.get(index) === entry;
 
-    requestSpeech(this.articleId, this.sentences[index], controller.signal)
+    requestSpeech(this.subject, this.sentences[index], controller.signal)
       .then((response) => response.arrayBuffer())
       .then(
         (buffer) => {
