@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 export default defineConfig([
   {
-    ignores: ["src/generated/**"],
+    ignores: ["src/generated/**", "public/vad/**"],
   },
   {
     extends: [...nextCoreWebVitals],

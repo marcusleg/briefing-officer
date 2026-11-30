@@ -70,6 +70,12 @@ reader asks. A chat opened on an article is grounded in that article and starts
 with its text summary.
 _Avoid_: Assistant, Briefing Officer, article chat
 
+**Voice Mode**:
+A way of chatting on the chat page in which the reader speaks their questions
+and hears the answers read aloud, hands-free, turn after turn. It is the same
+chat: what was said stays in it as text, and the reader can carry on typing.
+_Avoid_: Voice chat, voice-to-voice, conversation mode
+
 ### Triage
 
 **Inbox**:

@@ -108,6 +108,21 @@ the browser's own voices usually stop there.
 | `OPENAI_TTS_VOICE`     | Voice name, e.g. `alloy`.                                                                                 |
 | `OPENAI_TTS_LANGUAGES` | Comma-separated ISO 639-1 codes of the article languages the voice reads, e.g. `en,de`. Defaults to `en`. |
 
+### Speech-to-Text
+
+Optional. With an OpenAI-compatible transcription API configured, the chat page
+offers Voice Mode: the reader speaks a question, hears the answer read aloud as
+described above, and speaks the next one, hands-free. Voice Mode is offered only
+when `OPENAI_STT_MODEL` is set. The recordings go to the service and are neither
+stored nor logged. The service must accept a request without a language and
+detect it.
+
+| Environment Variable  | Description                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `OPENAI_STT_BASE_URL` | Optional base URL for an OpenAI-compatible transcription API. Defaults to `https://api.openai.com/v1`.       |
+| `OPENAI_STT_API_KEY`  | Optional API key for the transcription API; local services often run without one.                            |
+| `OPENAI_STT_MODEL`    | Transcription model name, e.g. `whisper-1`.                                                                  |
+
 ### Authentication
 
 | Environment Variable               | Description                                  | Default          |

@@ -17,6 +17,7 @@ import {
 import ChatMessage from "@/components/chat/chat-message";
 import { CopyAnswer } from "@/components/chat/copy-answer";
 import { ReadAloud, type SpeechEngine } from "@/components/chat/read-aloud";
+import { VoiceMode, VoiceModeButton } from "@/components/chat/voice-mode";
 import type { NewTabHref } from "@/components/markdown/safe-markdown";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -127,10 +128,16 @@ const promptSurface = cn(
 
 const Chat = ({
   speechEngine,
+  offerVoiceMode = false,
   article,
   header,
 }: {
   speechEngine: SpeechEngine;
+  /**
+   * Offers Voice Mode next to Send. The chat page does when speech-to-text is
+   * configured; a chat opened on an article does not.
+   */
+  offerVoiceMode?: boolean;
   /**
    * Opens the chat on this article: it asks for the text summary right away,
    * and every request carries the article's id, which grounds the answers in
@@ -177,6 +184,22 @@ const Chat = ({
   const stopReading = useCallback(() => setReadingId(undefined), []);
 
   const busy = status === "submitted" || status === "streaming";
+
+  // While Voice Mode is on, it takes the prompt's place.
+  const [voiceModeOn, setVoiceModeOn] = useState(false);
+  const endVoiceMode = useCallback(() => setVoiceModeOn(false), []);
+  // Voice Mode's tone and microphone share one audio context. Phones let it
+  // play only once it has been resumed in a tap, so the tap that turns Voice
+  // Mode on resumes it.
+  const [voiceAudio, setVoiceAudio] = useState<AudioContext | null>(null);
+  useEffect(() => () => void voiceAudio?.close(), [voiceAudio]);
+  const startVoiceMode = () => {
+    const audio = voiceAudio ?? new AudioContext();
+    void audio.resume();
+    setVoiceAudio(audio);
+    setReadingId(undefined);
+    setVoiceModeOn(true);
+  };
 
   const conversation = useRef<StickToBottomContext>(null);
 
@@ -289,6 +312,7 @@ const Chat = ({
     clearError();
     setMessages([]);
     setReadingId(undefined);
+    setVoiceModeOn(false);
   };
 
   const isEmpty = messages.length === 0 && !article;
@@ -351,13 +375,17 @@ const Chat = ({
                   text.trim() !== "" && (
                     <MessageActions>
                       <CopyAnswer text={text} />
-                      <ReadAloud
-                        engine={speechEngine}
-                        text={text}
-                        reading={message.id === readingId}
-                        onRead={() => setReadingId(message.id)}
-                        onReadEnd={stopReading}
-                      />
+                      {/* Voice Mode reads its answers itself, and anything
+                          else read would play into its mic. */}
+                      {!voiceModeOn && (
+                        <ReadAloud
+                          engine={speechEngine}
+                          text={text}
+                          reading={message.id === readingId}
+                          onRead={() => setReadingId(message.id)}
+                          onReadEnd={stopReading}
+                        />
+                      )}
                     </MessageActions>
                   )
                 }
@@ -421,29 +449,44 @@ const Chat = ({
         onDragOverCapture={keepDroppedFilesOut}
         onDropCapture={keepDroppedFilesOut}
       >
-        <PromptInput
-          onSubmit={handleSubmit}
-          maxFiles={0}
-          className={promptSurface}
-        >
-          <PromptInputTextarea
-            aria-label={
-              article ? "Ask about this article" : "Ask about your articles"
-            }
-            placeholder={
-              article ? "Ask about this article…" : "Ask about your articles…"
-            }
-            onKeyDown={handleKeyDown}
+        {voiceModeOn && voiceAudio ? (
+          <VoiceMode
+            audioContext={voiceAudio}
+            speechEngine={speechEngine}
+            messages={messages}
+            status={status}
+            ask={(question) => void sendMessage({ text: question })}
+            stopAnswer={() => void stop()}
+            onEnd={endVoiceMode}
           />
-          <PromptInputFooter className="justify-end">
-            {/* After an error the button still sends, so it keeps the Send icon. */}
-            <PromptInputSubmit
-              status={busy ? status : "ready"}
-              onStop={() => void stop()}
-              aria-label={busy ? "Stop" : "Send"}
+        ) : (
+          <PromptInput
+            onSubmit={handleSubmit}
+            maxFiles={0}
+            className={promptSurface}
+          >
+            <PromptInputTextarea
+              aria-label={
+                article ? "Ask about this article" : "Ask about your articles"
+              }
+              placeholder={
+                article ? "Ask about this article…" : "Ask about your articles…"
+              }
+              onKeyDown={handleKeyDown}
             />
-          </PromptInputFooter>
-        </PromptInput>
+            <PromptInputFooter className="justify-end gap-1">
+              {offerVoiceMode && (
+                <VoiceModeButton disabled={busy} onClick={startVoiceMode} />
+              )}
+              {/* After an error the button still sends, so it keeps the Send icon. */}
+              <PromptInputSubmit
+                status={busy ? status : "ready"}
+                onStop={() => void stop()}
+                aria-label={busy ? "Stop" : "Send"}
+              />
+            </PromptInputFooter>
+          </PromptInput>
+        )}
       </div>
     </div>
   );

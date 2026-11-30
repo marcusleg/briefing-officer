@@ -11,6 +11,7 @@ on:
     paths:
       - "src/**"
       - "public/**"
+      - "scripts/copy-vad-assets.mjs"
       - "prisma/**"
       - "prisma.config.ts"
       - "package.json"

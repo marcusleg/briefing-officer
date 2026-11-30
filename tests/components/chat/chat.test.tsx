@@ -11,6 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installServerSpeech } from "../../helpers/server-speech";
 
 vi.mock("@ai-sdk/react", () => ({ useChat: vi.fn() }));
+vi.mock("@/lib/voice-listener", () => ({
+  VoiceListener: class {
+    listen = vi.fn();
+    close = vi.fn();
+  },
+}));
 vi.mock("@/app/chat/actions", () => ({
   loadArticlesForStatusChange: vi.fn(() => new Promise(() => {})),
   loadArticleSources: vi.fn(() => new Promise(() => {})),
@@ -66,6 +72,50 @@ describe("Chat", () => {
     expect(
       screen.queryByRole("button", { name: "New chat" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("offers Voice Mode only when asked to", () => {
+    const { rerender } = render(<Chat speechEngine="server" />);
+    expect(
+      screen.queryByRole("button", { name: "Voice Mode" }),
+    ).not.toBeInTheDocument();
+
+    rerender(<Chat speechEngine="server" offerVoiceMode />);
+    expect(
+      screen.getByRole("button", { name: "Voice Mode" }),
+    ).toBeInTheDocument();
+  });
+
+  it("replaces the prompt with Voice Mode and hides Read aloud meanwhile", async () => {
+    const user = userEvent.setup();
+    const audio = { resume: vi.fn(() => Promise.resolve()), close: vi.fn() };
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function () {
+        return audio;
+      }),
+    );
+    mockChat({ messages: oneExchange });
+    render(<Chat speechEngine="server" offerVoiceMode />);
+    expect(
+      screen.getByRole("button", { name: "Read aloud" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Voice Mode" }));
+
+    expect(audio.resume).toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("Listening…");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Read aloud" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "End" }));
+
+    expect(box()).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Read aloud" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps the same input when the first question moves it to the bottom", () => {
