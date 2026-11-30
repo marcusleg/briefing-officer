@@ -27,14 +27,16 @@ vi.mock("@/lib/voice-listener", () => ({
 vi.mock("@/components/chat/read-aloud", () => ({
   SpeakAnswer: ({
     text,
+    complete,
     onEnd,
     onFailure,
   }: {
     text: string;
+    complete: boolean;
     onEnd: () => void;
     onFailure: () => void;
   }) => (
-    <div data-testid="speaking">
+    <div data-testid="speaking" data-complete={complete}>
       {text}
       <button onClick={onEnd}>finish reading</button>
       <button onClick={onFailure}>fail reading</button>
@@ -102,12 +104,45 @@ describe("VoiceMode", () => {
         status="streaming"
         messages={[
           message("u1", "user", "What's new in science?"),
-          message("a1", "assistant", "A comet"),
+          message("a1", "assistant", ""),
         ]}
       />,
     );
     expect(strip()).toHaveTextContent("Thinking…");
-    expect(screen.queryByTestId("speaking")).not.toBeInTheDocument();
+  });
+
+  it("reads the answer while it is being written", () => {
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?"));
+    const question = message("u1", "user", "What's new?");
+
+    rerender(
+      <VoiceMode
+        {...props}
+        status="streaming"
+        messages={[question, message("a1", "assistant", "A comet")]}
+      />,
+    );
+    expect(strip()).toHaveTextContent("Speaking…");
+    expect(screen.getByTestId("speaking")).toHaveTextContent("A comet");
+    expect(screen.getByTestId("speaking")).toHaveAttribute(
+      "data-complete",
+      "false",
+    );
+
+    rerender(
+      <VoiceMode
+        {...props}
+        messages={[question, message("a1", "assistant", "A comet was seen.")]}
+      />,
+    );
+    expect(screen.getByTestId("speaking")).toHaveTextContent(
+      "A comet was seen.",
+    );
+    expect(screen.getByTestId("speaking")).toHaveAttribute(
+      "data-complete",
+      "true",
+    );
   });
 
   it("reads the complete answer aloud, then listens again with a tone", async () => {
@@ -233,6 +268,47 @@ describe("VoiceMode", () => {
     await user.click(screen.getByRole("button", { name: "End" }));
 
     expect(props.stopAnswer).toHaveBeenCalled();
+    expect(props.onEnd).toHaveBeenCalled();
+  });
+
+  it("stops the answer being written when End is tapped while it is read", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?"));
+    rerender(
+      <VoiceMode
+        {...props}
+        status="streaming"
+        messages={[
+          message("u1", "user", "What's new?"),
+          message("a1", "assistant", "A comet was seen. It"),
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "End" }));
+
+    expect(props.stopAnswer).toHaveBeenCalled();
+    expect(props.onEnd).toHaveBeenCalled();
+  });
+
+  it("does not stop an answer that has been written when End is tapped", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?"));
+    rerender(
+      <VoiceMode
+        {...props}
+        messages={[
+          message("u1", "user", "What's new?"),
+          message("a1", "assistant", "A comet was seen."),
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "End" }));
+
+    expect(props.stopAnswer).not.toHaveBeenCalled();
     expect(props.onEnd).toHaveBeenCalled();
   });
 

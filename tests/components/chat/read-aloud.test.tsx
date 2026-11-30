@@ -1,4 +1,8 @@
-import { ReadAloud, type SpeechEngine } from "@/components/chat/read-aloud";
+import {
+  ReadAloud,
+  SpeakAnswer,
+  type SpeechEngine,
+} from "@/components/chat/read-aloud";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode, useState } from "react";
@@ -282,5 +286,212 @@ describe("ReadAloud with the browser's voices", () => {
     act(() => onVoicesChanged());
 
     expect(readAloud()).toBeInTheDocument();
+  });
+});
+
+describe("SpeakAnswer while the answer is being written", () => {
+  const callbacks = () => ({ onEnd: vi.fn(), onFailure: vi.fn() });
+
+  /** Renders the answer as it was written so far, returning a rerender for more. */
+  const speak = (
+    engine: SpeechEngine,
+    { onEnd, onFailure }: ReturnType<typeof callbacks>,
+  ) => {
+    const answer = (text: string, complete = false) => (
+      <SpeakAnswer
+        engine={engine}
+        text={text}
+        complete={complete}
+        onEnd={onEnd}
+        onFailure={onFailure}
+      />
+    );
+    const { rerender } = render(answer(""));
+    return (text: string, complete?: boolean) =>
+      rerender(answer(text, complete));
+  };
+
+  it("reads each sentence once it is complete, and ends after the last", async () => {
+    const speech = installServerSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading);
+
+    write("Alphabet rose. Analysts");
+    expect(speech.requested()).toEqual(["Alphabet rose."]);
+
+    write("Alphabet rose. Analysts expected less.");
+    expect(speech.requested()).toEqual(["Alphabet rose."]);
+
+    speech.requests[0].respond();
+    await settle();
+    expect(speech.audio().src).toBe("blob:Alphabet rose.");
+
+    write("Alphabet rose. Analysts expected less.", true);
+    expect(speech.requested()).toEqual([
+      "Alphabet rose.",
+      "Analysts expected less.",
+    ]);
+
+    speech.requests[1].respond();
+    await settle();
+    act(() => speech.audio().finish());
+    await settle();
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    act(() => speech.audio().finish());
+    await settle();
+    expect(reading.onEnd).toHaveBeenCalledTimes(1);
+    expect(reading.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("waits for the rest of the answer after reading what was complete", async () => {
+    const speech = installServerSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading);
+
+    write("Alphabet rose. Analysts");
+    speech.requests[0].respond();
+    await settle();
+    act(() => speech.audio().finish());
+    await settle();
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    write("Alphabet rose. Analysts expected less.", true);
+    expect(speech.requested()).toEqual([
+      "Alphabet rose.",
+      "Analysts expected less.",
+    ]);
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    speech.requests[1].respond();
+    await settle();
+    act(() => speech.audio().finish());
+    await settle();
+    expect(reading.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends once the answer is complete when everything has been read", async () => {
+    const speech = installServerSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading);
+
+    write("Alphabet rose.\n\nSources:\n\n- [Alphabet");
+    speech.requests.forEach((request) => request.respond());
+    await settle();
+    act(() => speech.audio().finish());
+    await settle();
+    act(() => speech.audio().finish());
+    await settle();
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    write(
+      "Alphabet rose.\n\nSources:\n\n- [Alphabet beats estimates](/feed/1/article/2/text-summary)",
+      true,
+    );
+
+    expect(speech.requested()).toEqual(["Alphabet rose.", "Sources:"]);
+    expect(reading.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("queues each sentence once under Strict Mode", () => {
+    const speech = installServerSpeech();
+    const reading = callbacks();
+    const answer = (text: string, complete = false) => (
+      <StrictMode>
+        <SpeakAnswer
+          engine="server"
+          text={text}
+          complete={complete}
+          {...reading}
+        />
+      </StrictMode>
+    );
+    const { rerender } = render(answer("Alphabet rose. Analysts"));
+    rerender(answer("Alphabet rose. Analysts expected less.", true));
+
+    expect(
+      speech.requests.filter((r) => !r.signal.aborted).map((r) => r.text),
+    ).toEqual(["Alphabet rose.", "Analysts expected less."]);
+  });
+
+  it("never reads a citation while it is being written", () => {
+    const speech = installServerSpeech();
+    const write = speak("server", callbacks());
+    const answer =
+      "Growth was strong.\n\n- [U.S. Economy Grows](/feed/1/article/3/text-summary)\n- [Alphabet. Beats](/feed/1/article/2/text-summary)";
+
+    for (let end = 1; end <= answer.length; end++) {
+      write(answer.slice(0, end));
+    }
+    write(answer, true);
+
+    expect(speech.requested()).toEqual(["Growth was strong."]);
+  });
+
+  it("ends at once when the finished answer has nothing to read", () => {
+    installServerSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading);
+
+    write("```js\nconst a = 1;");
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    write("```js\nconst a = 1;\n```", true);
+    expect(reading.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("streams sentences into the stream as they complete", async () => {
+    const speech = installStreamSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading);
+    const respondAll = () =>
+      act(async () => {
+        for (const request of speech.requests) {
+          if (!request.settled) request.respond();
+        }
+        for (let i = 0; i < 5; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      });
+
+    write("Alphabet rose. Analysts");
+    await respondAll();
+    expect(speech.appended()).toEqual(["Alphabet rose."]);
+    act(() => speech.audio().playToEnd());
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    write("Alphabet rose. Analysts expected less.", true);
+    await respondAll();
+    expect(speech.appended()).toEqual([
+      "Alphabet rose.",
+      "Analysts expected less.",
+    ]);
+    act(() => speech.audio().playToEnd());
+
+    expect(reading.onEnd).toHaveBeenCalledTimes(1);
+    expect(reading.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("speaks each sentence with the browser's voices once it is complete", () => {
+    const engine = installSpeechEngine();
+    const reading = callbacks();
+    const write = speak("browser", reading);
+
+    write("Alphabet rose. Analysts");
+    expect(engine.allSpoken().map((u) => u.text)).toEqual(["Alphabet rose."]);
+
+    act(() => engine.spoken()[0].onstart!());
+    act(() => engine.spoken()[0].onend!());
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    write("Alphabet rose. Analysts expected less.", true);
+    expect(engine.allSpoken().map((u) => u.text)).toEqual([
+      "Alphabet rose.",
+      "Analysts expected less.",
+    ]);
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    act(() => engine.spoken().at(-1)!.onend!());
+    expect(reading.onEnd).toHaveBeenCalledTimes(1);
   });
 });

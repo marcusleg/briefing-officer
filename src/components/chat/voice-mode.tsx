@@ -116,11 +116,15 @@ export const VoiceMode = ({
     if (failed) onEnd();
   }, [failed, onEnd]);
 
+  // The answer is read while it is being written, from its first complete
+  // sentence on.
   const answer =
-    phase === "answering" && status === "ready"
+    phase === "answering" && status !== "error"
       ? messages[askedAt + 1]
       : undefined;
-  const speaking = answer?.role === "assistant";
+  const hasAnswer = answer?.role === "assistant";
+  const answerText = hasAnswer ? messageText(answer) : "";
+  const answered = hasAnswer && status === "ready";
 
   const listenAgain = useCallback(() => {
     setPhase("listening");
@@ -132,12 +136,16 @@ export const VoiceMode = ({
   }, [onEnd]);
 
   const end = () => {
-    if (phase === "answering" && !speaking) stopAnswer();
+    if (phase === "answering" && !answered) stopAnswer();
     onEnd();
   };
 
   const label =
-    phase === "listening" ? "Listening…" : speaking ? "Speaking…" : "Thinking…";
+    phase === "listening"
+      ? "Listening…"
+      : answerText.trim() !== ""
+        ? "Speaking…"
+        : "Thinking…";
 
   return (
     <div className="bg-muted flex items-center justify-between gap-2 rounded-md border py-2 pr-2 pl-3">
@@ -151,11 +159,12 @@ export const VoiceMode = ({
       <Button variant="outline" size="sm" onClick={end}>
         End
       </Button>
-      {speaking && (
+      {hasAnswer && (
         <SpeakAnswer
           key={answer.id}
           engine={speechEngine}
-          text={messageText(answer)}
+          text={answerText}
+          complete={answered}
           onEnd={listenAgain}
           onFailure={failSpeaking}
         />
