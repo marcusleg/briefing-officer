@@ -291,7 +291,7 @@ const Chat = ({
     if (busy || !text.trim()) {
       return;
     }
-    void sendMessage({ text });
+    void sendMessage({ text }, { body: { voice: false } });
   };
 
   // Files never get attached (see above), and the route takes text only.
@@ -455,7 +455,10 @@ const Chat = ({
             speechEngine={speechEngine}
             messages={messages}
             status={status}
-            ask={(question) => void sendMessage({ text: question })}
+            // Asked aloud, so the answer is written to be heard.
+            ask={(question) =>
+              void sendMessage({ text: question }, { body: { voice: true } })
+            }
             stopAnswer={() => void stop()}
             onEnd={endVoiceMode}
           />

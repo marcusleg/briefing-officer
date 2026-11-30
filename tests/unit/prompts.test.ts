@@ -132,3 +132,24 @@ describe("buildChatSystemPrompt", () => {
     );
   });
 });
+
+describe("buildChatSystemPrompt for a question asked in Voice Mode", () => {
+  const today = new Date("2026-11-22T12:00:00Z");
+
+  it("asks for a brief, spoken answer that still cites its articles", () => {
+    const prompt = buildChatSystemPrompt({ today, voice: true });
+    expect(prompt).toContain("<spoken_answer>");
+    expect(prompt).toMatch(/answer briefly/i);
+    expect(prompt).toContain(
+      "Don't use tables, headings, bold text or long lists.",
+    );
+    expect(prompt).toContain("Keep citing claims with Markdown links");
+  });
+
+  it("leaves a typed question's answer style alone", () => {
+    expect(buildChatSystemPrompt({ today })).not.toContain("<spoken_answer>");
+    expect(buildChatSystemPrompt({ today, voice: false })).not.toContain(
+      "<spoken_answer>",
+    );
+  });
+});

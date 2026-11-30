@@ -2,7 +2,13 @@ import { loadArticleSources } from "@/app/chat/actions";
 import Chat, { transport } from "@/components/chat/chat";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { useChat } from "@ai-sdk/react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { APICallError, type ChatInit } from "ai";
 import { useRouter } from "next/navigation";
@@ -11,8 +17,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installServerSpeech } from "../../helpers/server-speech";
 
 vi.mock("@ai-sdk/react", () => ({ useChat: vi.fn() }));
+/** The callbacks of the last Voice Mode listener, to stand in for speech. */
+const voiceListener = vi.hoisted(() => ({
+  callbacks: undefined as
+    { onQuestion: (question: string) => void } | undefined,
+}));
 vi.mock("@/lib/voice-listener", () => ({
   VoiceListener: class {
+    constructor(
+      _audio: AudioContext,
+      callbacks: { onQuestion: (question: string) => void },
+    ) {
+      voiceListener.callbacks = callbacks;
+    }
     listen = vi.fn();
     close = vi.fn();
   },
@@ -38,6 +55,9 @@ const mockChat = (state: object = {}) =>
     ...actions,
     ...state,
   } as never);
+
+/** How a typed question is sent: not as asked in Voice Mode. */
+const typed = { body: { voice: false } };
 
 const oneExchange = [
   { id: "u1", role: "user", parts: [{ type: "text", text: "Hi" }] },
@@ -118,6 +138,54 @@ describe("Chat", () => {
     ).toBeInTheDocument();
   });
 
+  it("sends questions asked in Voice Mode with the voice flag, and typed ones without", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function () {
+        return { resume: () => Promise.resolve(), close: vi.fn() };
+      }),
+    );
+    mockChat({ messages: oneExchange });
+    render(<Chat speechEngine="server" offerVoiceMode />);
+
+    await user.click(screen.getByRole("button", { name: "Voice Mode" }));
+    act(() => voiceListener.callbacks?.onQuestion("What's new?"));
+
+    expect(actions.sendMessage).toHaveBeenLastCalledWith(
+      { text: "What's new?" },
+      { body: { voice: true } },
+    );
+
+    await user.click(screen.getByRole("button", { name: "End" }));
+    await user.type(box(), "And Alphabet?{Enter}");
+
+    expect(actions.sendMessage).toHaveBeenLastCalledWith(
+      { text: "And Alphabet?" },
+      typed,
+    );
+  });
+
+  it("retries a failed Voice Mode answer in the normal style, outside Voice Mode", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function () {
+        return { resume: () => Promise.resolve(), close: vi.fn() };
+      }),
+    );
+    const { rerender } = render(<Chat speechEngine="server" offerVoiceMode />);
+    await user.click(screen.getByRole("button", { name: "Voice Mode" }));
+    act(() => voiceListener.callbacks?.onQuestion("What's new?"));
+
+    mockChat({ status: "error", error: new Error("boom"), messages: [] });
+    rerender(<Chat speechEngine="server" offerVoiceMode />);
+    expect(box()).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(actions.regenerate).toHaveBeenCalledWith();
+  });
+
   it("keeps the same input when the first question moves it to the bottom", () => {
     const { rerender } = render(<Chat speechEngine="server" />);
     const before = box();
@@ -171,9 +239,10 @@ describe("Chat", () => {
 
     await user.type(box(), "Alphabet news?{Enter}");
 
-    expect(actions.sendMessage).toHaveBeenCalledWith({
-      text: "Alphabet news?",
-    });
+    expect(actions.sendMessage).toHaveBeenCalledWith(
+      { text: "Alphabet news?" },
+      typed,
+    );
     expect(box()).toHaveValue("");
   });
 
@@ -231,7 +300,10 @@ describe("Chat", () => {
     ).toBeNull();
     await user.type(box(), "Try again{Enter}");
 
-    expect(actions.sendMessage).toHaveBeenCalledWith({ text: "Try again" });
+    expect(actions.sendMessage).toHaveBeenCalledWith(
+      { text: "Try again" },
+      typed,
+    );
   });
 
   it("asks to sign in again when the session has expired", () => {
@@ -490,7 +562,10 @@ describe("status changes", () => {
     await user.type(box(), "Undo that{Enter}");
 
     expect(actions.sendMessage).toHaveBeenCalledOnce();
-    expect(actions.sendMessage).toHaveBeenCalledWith({ text: "Undo that" });
+    expect(actions.sendMessage).toHaveBeenCalledWith(
+      { text: "Undo that" },
+      typed,
+    );
   });
 
   it("refreshes the page once after an applied change", () => {
