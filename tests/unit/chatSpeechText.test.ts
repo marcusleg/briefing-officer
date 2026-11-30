@@ -1,4 +1,8 @@
-import { MAX_SENTENCE_LENGTH, spokenSentences } from "@/lib/chat-speech-text";
+import {
+  completeSentences,
+  MAX_SENTENCE_LENGTH,
+  spokenSentences,
+} from "@/lib/chat-speech-text";
 import { describe, expect, it } from "vitest";
 
 describe("spokenSentences", () => {
@@ -125,5 +129,97 @@ describe("spokenSentences", () => {
   it("returns nothing when there is nothing to read", () => {
     expect(spokenSentences("")).toEqual([]);
     expect(spokenSentences("```\ncode\n```")).toEqual([]);
+  });
+});
+
+/** Every prefix of the answer, the way it arrives a character at a time. */
+const prefixes = (answer: string) =>
+  Array.from({ length: answer.length + 1 }, (_, end) => answer.slice(0, end));
+
+const STREAMED_ANSWERS = {
+  "sentences, headings and lists":
+    "Alphabet rose 4%. Analysts expected less. Dr. Smith said so, e.g. in the call.\n\n## Results\n\n- Revenue grew\n- Costs fell. Margins rose\n  - Nested. Deep\n\nIt was etc. 5 apples. Then U.S. Economy grew.",
+  "markup and skipped parts":
+    "Growth was **very strong**. It used `gpt` and _fast_ things. See ![chart](https://x.example/y.png) here. Then $$x^2$$ grew.\n\n```js\nconst a = 1. B = 2;\n```\n\nAfter the code. Done.",
+  "a closing citation list":
+    "Here is what I found. Several things happened.\n\nSources:\n\n- [Alphabet beats. Estimates](/feed/1/article/2/text-summary)\n- [U.S. Economy Grows](/feed/1/article/3/text-summary) · [Other](/feed/1/article/4/text-summary)\n- [Cloud grows](/feed/1/article/5/text-summary).",
+  "a table after a paragraph":
+    "Intro. Then more\n| Company | Note. Something |\n| --- | --- |\n| Alphabet | Up. A lot |\n| Meta | Down |\n\nAfter the table. Fine.",
+  "lines that change the block before them":
+    "Hello. World\n#5 is a number. Yes.\n\n# Heading. Two\nText follows. More\n---\n\nText &amp; more. AT&T rose. snake_case is fine. Ok.",
+  "list items that start with a link":
+    "1986. A year. Then\n\n- [Alphabet](/feed/1/article/2/text-summary) grew. Words\n- Item *one*. Two\n\n> Quote. Here\n> more.",
+  "a table header after a paragraph line":
+    "Here are the figures:\nU.S. Revenue | Growth\n|---|---|\n| 5 | 6 |\n\nThat is all. Done.",
+  "a table header without pipes":
+    "Intro. They grew:\nRevenue in U.S. Dollars\n---|\nUp. A lot\n\nIt ended etc. 5\nDollars more\n:-|\n| x |\n\nAnd a paragraph\nover lines. It ends\nhere. Done.",
+  "bare links and email addresses":
+    "Did it rise? https://example.com says so. Write to press@example.com today. See www.example.com. Shop at AT&amp;www.example.com today. Ok.",
+  "a footnote defined later":
+    "Revenue rose from $5 billion to $7 billion. Costs fell.[^1] Good.\n\n[^1]: Source article.\n\nLast line without newline",
+};
+
+describe("completeSentences", () => {
+  it.each(Object.entries(STREAMED_ANSWERS))(
+    "gives the finished answer's sentences in order while %s stream in",
+    (_name, answer) => {
+      const finished = spokenSentences(answer);
+      let earlier: string[] = [];
+
+      for (const prefix of prefixes(answer)) {
+        const complete = completeSentences(prefix);
+        expect(complete, JSON.stringify(prefix)).toEqual(
+          finished.slice(0, complete.length),
+        );
+        expect(complete.slice(0, earlier.length)).toEqual(earlier);
+        earlier = complete;
+      }
+    },
+  );
+
+  it("completes a sentence once the next one has started", () => {
+    expect(completeSentences("Alphabet rose. Analysts")).toEqual([
+      "Alphabet rose.",
+    ]);
+    expect(completeSentences("Alphabet rose. ")).toEqual([]);
+  });
+
+  it("waits for a letter to settle where a sentence ends", () => {
+    expect(completeSentences("It costs 3 etc. 5")).toEqual([]);
+    expect(completeSentences("It costs 3 etc. 5 apples")).toEqual([]);
+    expect(completeSentences("It ended. 5 Apples")).toEqual(["It ended."]);
+  });
+
+  it("completes a block once the line after it is complete", () => {
+    expect(completeSentences("## Results\n")).toEqual([]);
+    expect(completeSentences("## Results\n\n- Revenue grew\n- Costs")).toEqual([
+      "Results",
+    ]);
+    expect(
+      completeSentences("## Results\n\n- Revenue grew\n- Costs fell\n\n"),
+    ).toEqual(["Results", "Revenue grew", "Costs fell"]);
+  });
+
+  it("reads past complete markup but not into markup still being written", () => {
+    expect(completeSentences("It was **very** big. It [rose")).toEqual([
+      "It was very big.",
+    ]);
+    expect(completeSentences("It was **very big. It rose")).toEqual([]);
+  });
+
+  it("never reads a citation, even before it is complete", () => {
+    const answer =
+      "Growth was strong.\n\n- [Alphabet. Beats estimates](/feed/1/article/2/text-summary)\n- [U.S. Economy Grows](/feed/1/article/3/text-summary)";
+
+    for (const prefix of prefixes(answer)) {
+      expect(["Growth was strong."]).toEqual(
+        expect.arrayContaining(completeSentences(prefix)),
+      );
+    }
+    expect(completeSentences(answer)).toEqual(["Growth was strong."]);
+  });
+
+  it("returns nothing for an answer that has not started", () => {
+    expect(completeSentences("")).toEqual([]);
   });
 });
