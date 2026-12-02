@@ -10,11 +10,11 @@ import {
 import { headers } from "next/headers";
 import FeedTitle from "../feed-title";
 
-interface ArchivedArticlesPageProps {
+interface ArchivePageProps {
   searchParams: Promise<PageRequest>;
 }
 
-const ArchivedArticlesPage = async (props: ArchivedArticlesPageProps) => {
+const ArchivePage = async (props: ArchivePageProps) => {
   const page = await props.searchParams;
   const session = await auth.api.getSession({ headers: await headers() });
 
@@ -32,10 +32,10 @@ const ArchivedArticlesPage = async (props: ArchivedArticlesPageProps) => {
     <div className="flex flex-col gap-4">
       <TopNavigation
         segments={[{ name: "Feeds", href: "/feed" }]}
-        page="Archived Articles"
+        page="Archive"
       />
 
-      <FeedTitle title="Archived Articles" articleCount={total} />
+      <FeedTitle title="Archive" articleCount={total} />
 
       <div className="flex flex-col gap-4">
         {articles.length > 0 ? (
@@ -56,4 +56,4 @@ const ArchivedArticlesPage = async (props: ArchivedArticlesPageProps) => {
   );
 };
 
-export default ArchivedArticlesPage;
+export default ArchivePage;
