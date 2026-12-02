@@ -1,4 +1,5 @@
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
 
@@ -14,17 +15,17 @@ const TextSummaryButton = ({
   className,
 }: TextSummaryButtonProps) => {
   return (
-    <Button
-      asChild
-      variant="secondary"
-      className={className ?? "justify-start text-sm"}
+    <Link
+      href={`/feed/${feedId}/article/${articleId}/text-summary`}
+      className={cn(
+        buttonVariants({ variant: "secondary" }),
+        className ?? "justify-start text-sm",
+      )}
       aria-label="Text summary"
     >
-      <Link href={`/feed/${feedId}/article/${articleId}/text-summary`}>
-        <Sparkles className="mr-1 size-4" />
-        Summarize
-      </Link>
-    </Button>
+      <Sparkles className="mr-1 size-4" />
+      Summarize
+    </Link>
   );
 };
 

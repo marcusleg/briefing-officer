@@ -27,18 +27,19 @@ const CommentsButton = ({
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            asChild
             variant={variant}
             size="icon"
             className="cursor-pointer"
+            nativeButton={false}
+            render={
+              <Link
+                href={article.commentsLink}
+                target="_blank"
+                referrerPolicy="no-referrer"
+              />
+            }
           >
-            <Link
-              href={article.commentsLink}
-              target="_blank"
-              referrerPolicy="no-referrer"
-            >
-              <MessageSquare className="size-4" />
-            </Link>
+            <MessageSquare className="size-4" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>Comments</TooltipContent>
