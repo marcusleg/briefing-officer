@@ -1,5 +1,5 @@
 // From the AI Elements registry (@ai-elements/chain-of-thought),
-// added 2026-11-18. Unmodified.
+// added 2026-11-18. Built on Base UI.
 "use client";
 
 import { Badge } from "@/components/ui/badge";
@@ -9,11 +9,17 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
-import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import type { LucideIcon } from "lucide-react";
 import { BrainIcon, ChevronDownIcon, DotIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { createContext, memo, useContext, useMemo } from "react";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 
 interface ChainOfThoughtContextValue {
   isOpen: boolean;
@@ -49,11 +55,16 @@ export const ChainOfThought = memo(
     children,
     ...props
   }: ChainOfThoughtProps) => {
-    const [isOpen, setIsOpen] = useControllableState({
-      defaultProp: defaultOpen,
-      onChange: onOpenChange,
-      prop: open,
-    });
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+    const isOpen = open ?? uncontrolledOpen;
+    const setIsOpen = useCallback(
+      (next: boolean) => {
+        if (next === isOpen) return;
+        if (open === undefined) setUncontrolledOpen(next);
+        onOpenChange?.(next);
+      },
+      [isOpen, open, onOpenChange],
+    );
 
     const chainOfThoughtContext = useMemo(
       () => ({ isOpen, setIsOpen }),
@@ -188,7 +199,7 @@ export const ChainOfThoughtContent = memo(
         <CollapsibleContent
           className={cn(
             "mt-2 space-y-3",
-            "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-popover-foreground data-[state=closed]:animate-out data-[state=open]:animate-in outline-none",
+            "data-closed:fade-out-0 data-closed:slide-out-to-top-2 data-open:slide-in-from-top-2 text-popover-foreground data-closed:animate-out data-open:animate-in outline-none",
             className,
           )}
           {...props}
