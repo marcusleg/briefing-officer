@@ -16,6 +16,7 @@
 
 import { MP3_IN_MP4_TYPES, Mp3Fmp4Muxer } from "@/lib/mp3-fmp4";
 import {
+  type AudioElementListener,
   INITIAL_SERVER_SPEECH_SNAPSHOT,
   MAX_IN_FLIGHT,
   PREFETCH_AHEAD,
@@ -117,9 +118,16 @@ export class StreamSpeechQueue implements SpeechQueue {
   private snapshot = INITIAL_SERVER_SPEECH_SNAPSHOT;
   private listeners = new Set<() => void>();
 
-  constructor(subject: SpeechSubject, format: StreamFormat) {
+  private readonly onAudioElement: AudioElementListener | undefined;
+
+  constructor(
+    subject: SpeechSubject,
+    format: StreamFormat,
+    onAudioElement?: AudioElementListener,
+  ) {
     this.subject = subject;
     this.format = format;
+    this.onAudioElement = onAudioElement;
   }
 
   subscribe = (listener: () => void) => {
@@ -246,6 +254,7 @@ export class StreamSpeechQueue implements SpeechQueue {
       element.addEventListener("pause", this.handlePause);
       element.addEventListener("error", this.handleError);
       this.element = element;
+      this.onAudioElement?.(element);
     }
     return this.element;
   }

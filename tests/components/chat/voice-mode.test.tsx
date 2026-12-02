@@ -20,6 +20,7 @@ vi.mock("@/lib/voice-listener", () => ({
     }
     listen = listener.listen;
     close = listener.close;
+    loudness = () => 0;
   },
 }));
 
@@ -31,12 +32,16 @@ vi.mock("@/components/chat/read-aloud", () => ({
     complete,
     onEnd,
     onFailure,
+    onHeard,
+    onAudioElement,
   }: {
     text: string;
     language: string;
     complete: boolean;
     onEnd: () => void;
     onFailure: () => void;
+    onHeard: () => void;
+    onAudioElement: (element: HTMLAudioElement) => void;
   }) => (
     <div
       data-testid="speaking"
@@ -44,6 +49,10 @@ vi.mock("@/components/chat/read-aloud", () => ({
       data-language={language}
     >
       {text}
+      <button onClick={onHeard}>start reading</button>
+      <button onClick={() => onAudioElement({} as HTMLAudioElement)}>
+        play through an element
+      </button>
       <button onClick={onEnd}>finish reading</button>
       <button onClick={onFailure}>fail reading</button>
     </div>
@@ -68,7 +77,7 @@ const props = {
   onEnd: vi.fn(),
 };
 
-const strip = () => screen.getByRole("status");
+const status = () => screen.getByRole("status");
 const events = () => listener.events!;
 
 const wakeLock = { release: vi.fn(() => Promise.resolve()) };
@@ -92,14 +101,14 @@ describe("VoiceMode", () => {
     render(<VoiceMode {...props} />);
 
     expect(listener.listen).toHaveBeenCalledWith();
-    expect(strip()).toHaveTextContent("Listening…");
+    expect(status()).toHaveTextContent("Listening…");
   });
 
   it("asks the transcribed question and shows Thinking… meanwhile", () => {
     const { rerender } = render(<VoiceMode {...props} />);
 
     act(() => events().onTranscribing());
-    expect(strip()).toHaveTextContent("Thinking…");
+    expect(status()).toHaveTextContent("Thinking…");
 
     act(() => events().onQuestion("What's new in science?", "en"));
     expect(props.ask).toHaveBeenCalledWith("What's new in science?");
@@ -114,10 +123,11 @@ describe("VoiceMode", () => {
         ]}
       />,
     );
-    expect(strip()).toHaveTextContent("Thinking…");
+    expect(status()).toHaveTextContent("Thinking…");
   });
 
-  it("reads the answer while it is being written", () => {
+  it("reads the answer while it is being written", async () => {
+    const user = userEvent.setup();
     const { rerender } = render(<VoiceMode {...props} />);
     act(() => events().onQuestion("What's new?", "en"));
     const question = message("u1", "user", "What's new?");
@@ -129,8 +139,11 @@ describe("VoiceMode", () => {
         messages={[question, message("a1", "assistant", "A comet")]}
       />,
     );
-    expect(strip()).toHaveTextContent("Speaking…");
+    // Thinking until the voice is heard.
+    expect(status()).toHaveTextContent("Thinking…");
     expect(screen.getByTestId("speaking")).toHaveTextContent("A comet");
+    await user.click(screen.getByRole("button", { name: "start reading" }));
+    expect(status()).toHaveTextContent("Speaking…");
     expect(screen.getByTestId("speaking")).toHaveAttribute(
       "data-complete",
       "false",
@@ -151,6 +164,42 @@ describe("VoiceMode", () => {
     );
   });
 
+  it("follows the voice once it can be measured, and breathes until then", async () => {
+    const user = userEvent.setup();
+    const node = () => ({ connect: vi.fn(), disconnect: vi.fn() });
+    const audioContext = {
+      destination: {},
+      createAnalyser: () => ({
+        ...node(),
+        getFloatTimeDomainData: vi.fn(),
+      }),
+      createMediaElementSource: node,
+    } as unknown as AudioContext;
+    const { rerender } = render(
+      <VoiceMode {...props} audioContext={audioContext} />,
+    );
+    act(() => events().onQuestion("What's new?", "en"));
+    rerender(
+      <VoiceMode
+        {...props}
+        audioContext={audioContext}
+        messages={[
+          message("u1", "user", "What's new?"),
+          message("a1", "assistant", "A comet was seen."),
+        ]}
+      />,
+    );
+    const disc = () => document.querySelector("[data-state]");
+
+    await user.click(screen.getByRole("button", { name: "start reading" }));
+    expect(disc()).toHaveClass("motion-safe:animate-voice-breathe");
+
+    await user.click(
+      screen.getByRole("button", { name: "play through an element" }),
+    );
+    expect(disc()).not.toHaveClass("motion-safe:animate-voice-breathe");
+  });
+
   it("reads the complete answer aloud, then listens again with a tone", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<VoiceMode {...props} />);
@@ -166,14 +215,15 @@ describe("VoiceMode", () => {
         ]}
       />,
     );
-    expect(strip()).toHaveTextContent("Speaking…");
+    await user.click(screen.getByRole("button", { name: "start reading" }));
+    expect(status()).toHaveTextContent("Speaking…");
     expect(screen.getByTestId("speaking")).toHaveTextContent(
       "A comet was seen.",
     );
 
     await user.click(screen.getByRole("button", { name: "finish reading" }));
 
-    expect(strip()).toHaveTextContent("Listening…");
+    expect(status()).toHaveTextContent("Listening…");
     expect(listener.listen).toHaveBeenCalledWith();
     expect(props.onEnd).not.toHaveBeenCalled();
   });
@@ -239,7 +289,7 @@ describe("VoiceMode", () => {
     act(() => events().onTranscribing());
     act(() => events().onNothingHeard());
 
-    expect(strip()).toHaveTextContent("Listening…");
+    expect(status()).toHaveTextContent("Listening…");
     expect(props.ask).not.toHaveBeenCalled();
     expect(props.onEnd).not.toHaveBeenCalled();
   });

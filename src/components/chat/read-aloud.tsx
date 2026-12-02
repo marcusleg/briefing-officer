@@ -7,6 +7,7 @@ import { useServerSpeech } from "@/hooks/use-server-speech";
 import { hasVoiceFor, useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { completeSentences, spokenSentences } from "@/lib/chat-speech-text";
 import { DEFAULT_LANGUAGE } from "@/lib/language";
+import type { AudioElementListener } from "@/lib/server-speech-queue";
 import { SquareIcon, Volume2Icon } from "lucide-react";
 import {
   useCallback,
@@ -44,9 +45,10 @@ const ignoreVoices = () => () => {};
 /**
  * Reads the sentences from the first, and those added to them later as they
  * arrive. `complete` says no more will be added: `onEnd` runs once all of them
- * have been heard, `onFailure` instead when they cannot be read. Playback
- * stops when the calling component unmounts, because both engines' hooks stop
- * when they unmount.
+ * have been heard, `onFailure` instead when they cannot be read. `onHeard`
+ * runs once, when the first of them starts to be heard. Playback stops when
+ * the calling component unmounts, because both engines' hooks stop when they
+ * unmount.
  */
 const useReading = (
   speech: SpeechControls,
@@ -54,6 +56,7 @@ const useReading = (
   complete: boolean,
   onEnd: () => void,
   onFailure: () => void,
+  onHeard?: () => void,
 ) => {
   const { activeIndex, enqueue, error, finish, paused, playFrom, speaking } =
     speech;
@@ -89,7 +92,10 @@ const useReading = (
 
   useEffect(() => {
     if (ended.current) return;
-    if (activeIndex !== undefined) heard.current = true;
+    if (activeIndex !== undefined && !heard.current) {
+      heard.current = true;
+      onHeard?.();
+    }
 
     // Reading never pauses playback. A pause before anything was heard means
     // the browser blocked it, such as autoplay without a user gesture. Nothing
@@ -107,7 +113,16 @@ const useReading = (
       ended.current = true;
       onEnd();
     }
-  }, [activeIndex, error, paused, speaking, complete, onEnd, onFailure]);
+  }, [
+    activeIndex,
+    error,
+    paused,
+    speaking,
+    complete,
+    onEnd,
+    onFailure,
+    onHeard,
+  ]);
 };
 
 interface ChatSpeechProps {
@@ -161,6 +176,13 @@ interface SpeakAnswerProps {
   complete: boolean;
   onEnd: () => void;
   onFailure: () => void;
+  /** The answer starts to be heard. */
+  onHeard?: () => void;
+  /**
+   * Learns of the <audio> element the server voice plays through. The
+   * browser's voices play through none.
+   */
+  onAudioElement?: AudioElementListener;
 }
 
 type AnswerSpeechProps = Omit<SpeakAnswerProps, "text"> & {
@@ -173,13 +195,16 @@ const ServerAnswerSpeech = ({
   complete,
   onEnd,
   onFailure,
+  onHeard,
+  onAudioElement,
 }: AnswerSpeechProps) => {
   useReading(
-    useServerSpeech({ language }),
+    useServerSpeech({ language }, onAudioElement),
     sentences,
     complete,
     onEnd,
     onFailure,
+    onHeard,
   );
   return null;
 };
@@ -190,6 +215,7 @@ const BrowserAnswerSpeech = ({
   complete,
   onEnd,
   onFailure,
+  onHeard,
 }: AnswerSpeechProps) => {
   useReading(
     useSpeechSynthesis(language),
@@ -197,6 +223,7 @@ const BrowserAnswerSpeech = ({
     complete,
     onEnd,
     onFailure,
+    onHeard,
   );
   return null;
 };
@@ -268,6 +295,8 @@ export const SpeakAnswer = ({
   complete,
   onEnd,
   onFailure,
+  onHeard,
+  onAudioElement,
 }: SpeakAnswerProps & {
   /** The languages the server voice reads. */
   serverLanguages: string[];
@@ -283,7 +312,15 @@ export const SpeakAnswer = ({
   if (sentences.length === 0) {
     return complete ? <NothingToSpeak onDone={onEnd} /> : null;
   }
-  const props = { sentences, language, complete, onEnd, onFailure };
+  const props = {
+    sentences,
+    language,
+    complete,
+    onEnd,
+    onFailure,
+    onHeard,
+    onAudioElement,
+  };
   return serverLanguages.includes(language) ? (
     <ServerAnswerSpeech {...props} />
   ) : (

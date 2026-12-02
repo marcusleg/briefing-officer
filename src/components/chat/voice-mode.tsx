@@ -2,7 +2,9 @@
 
 import { PromptInputButton } from "@/components/ai-elements/prompt-input";
 import { SpeakAnswer } from "@/components/chat/read-aloud";
+import { VoiceDisc, type VoiceDiscState } from "@/components/chat/voice-disc";
 import { Button } from "@/components/ui/button";
+import { usePlaybackMeter } from "@/hooks/use-playback-meter";
 import { useScreenWakeLock } from "@/hooks/use-screen-wake-lock";
 import { messageText } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
@@ -30,13 +32,16 @@ const reportFailure = (message: string) =>
 
 /** The button next to Send that turns Voice Mode on. */
 export const VoiceModeButton = ({
+  ref,
   disabled,
   onClick,
 }: {
+  ref?: React.Ref<HTMLButtonElement>;
   disabled: boolean;
   onClick: () => void;
 }) => (
   <PromptInputButton
+    ref={ref}
     aria-label="Voice Mode"
     tooltip="Voice Mode"
     disabled={disabled}
@@ -48,8 +53,17 @@ export const VoiceModeButton = ({
 
 type Phase = "listening" | "transcribing" | "answering";
 
+const LABELS: Record<VoiceDiscState, string> = {
+  listening: "Listening…",
+  thinking: "Thinking…",
+  speaking: "Speaking…",
+};
+
 interface VoiceModeProps {
-  /** Plays the tone and hears the mic; resumed already, and not closed here. */
+  /**
+   * Plays the tone and the server voice, and hears the mic; resumed already,
+   * and not closed here.
+   */
   audioContext: AudioContext;
   /** The languages the server voice reads; the browser's voices read others. */
   serverSpeechLanguages: string[];
@@ -66,9 +80,10 @@ interface VoiceModeProps {
 /**
  * Voice Mode, while mounted: it listens for a spoken question, asks it, reads
  * the answer aloud and listens again, until the reader taps End, says nothing
- * for 30 seconds or something fails. It takes the prompt's place with a strip
- * that tells which of these it is doing. Unmounting ends it and releases the
- * mic, the request and the playback.
+ * for 30 seconds or something fails. It covers the conversation and the
+ * prompt, which stay mounted beneath it, with a large disc that shows whose
+ * turn it is and moves with the voice heard or spoken. Unmounting ends it and
+ * releases the mic, the request and the playback.
  */
 export const VoiceMode = ({
   audioContext,
@@ -87,13 +102,34 @@ export const VoiceMode = ({
   const [askedAt, setAskedAt] = useState(0);
   // The answer is read in the language its question was asked in.
   const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
+  // Whether the answer has started to be heard. Until then the app thinks.
+  const [heard, setHeard] = useState(false);
+  // Whether the voice reading the answer can be measured. Only the server
+  // voice plays through an element, and only if the audio context takes it.
+  const [voiceMeasured, setVoiceMeasured] = useState(false);
 
   const listener = useRef<VoiceListener>(null);
+
+  // What had focus, the Voice Mode button, is covered now, so End takes it.
+  const endButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => endButton.current?.focus(), []);
+  const readerLoudness = useCallback(
+    () => listener.current?.loudness() ?? 0,
+    [],
+  );
+  const voiceMeter = usePlaybackMeter(audioContext);
+  const { measure } = voiceMeter;
+  const measureVoice = useCallback(
+    (element: HTMLAudioElement) => setVoiceMeasured(measure(element)),
+    [measure],
+  );
 
   const handleQuestion = useEffectEvent(
     (question: string, questionLanguage: string) => {
       setAskedAt(messages.length);
       setLanguage(questionLanguage);
+      setHeard(false);
+      setVoiceMeasured(false);
       setPhase("answering");
       ask(question);
     },
@@ -133,8 +169,11 @@ export const VoiceMode = ({
   const answerText = hasAnswer ? messageText(answer) : "";
   const answerComplete = hasAnswer && status === "ready";
 
+  const answerHeard = useCallback(() => setHeard(true), []);
   const listenAgain = useCallback(() => {
     setPhase("listening");
+    setHeard(false);
+    setVoiceMeasured(false);
     void listener.current?.listen();
   }, []);
   const failSpeaking = useCallback(() => {
@@ -147,25 +186,35 @@ export const VoiceMode = ({
     onEnd();
   };
 
-  const label =
-    phase === "listening"
-      ? "Listening…"
-      : answerText.trim() !== ""
-        ? "Speaking…"
-        : "Thinking…";
+  const discState: VoiceDiscState =
+    phase === "listening" ? "listening" : heard ? "speaking" : "thinking";
+  // A voice that cannot be measured leaves the disc breathing.
+  const loudness =
+    discState === "listening"
+      ? readerLoudness
+      : discState === "speaking" && voiceMeasured
+        ? voiceMeter.read
+        : undefined;
 
   return (
-    <div className="bg-muted flex items-center justify-between gap-2 rounded-md border py-2 pr-2 pl-3">
-      <span
-        className="text-muted-foreground flex items-center gap-2 text-sm"
-        role="status"
-      >
-        <AudioLinesIcon className="text-primary size-4" aria-hidden />
-        {label}
-      </span>
-      <Button variant="outline" size="sm" onClick={end}>
-        End
-      </Button>
+    // Covers the conversation and the prompt, which stay mounted beneath it.
+    <div className="bg-page absolute inset-0 z-10 flex items-center justify-center">
+      {/* The disc sits at the center; the status and End hang below it
+          without pushing it up. */}
+      <div className="relative">
+        <VoiceDisc state={discState} loudness={loudness} />
+        <div className="absolute top-full left-1/2 flex -translate-x-1/2 flex-col items-center gap-6 pt-10">
+          <p
+            className="text-muted-foreground text-sm whitespace-nowrap"
+            role="status"
+          >
+            {LABELS[discState]}
+          </p>
+          <Button ref={endButton} variant="outline" onClick={end}>
+            End
+          </Button>
+        </div>
+      </div>
       {hasAnswer && (
         <SpeakAnswer
           key={answer.id}
@@ -175,6 +224,8 @@ export const VoiceMode = ({
           complete={answerComplete}
           onEnd={listenAgain}
           onFailure={failSpeaking}
+          onHeard={answerHeard}
+          onAudioElement={measureVoice}
         />
       )}
     </div>

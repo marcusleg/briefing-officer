@@ -196,6 +196,20 @@
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  /* Voice Mode's disc: a slow pulse while thinking, a quicker one while a
+     voice it cannot hear speaks. */
+  --animate-voice-think: voice-breathe 2.4s ease-in-out infinite;
+  --animate-voice-breathe: voice-breathe 1.4s ease-in-out infinite;
+  @keyframes voice-breathe {
+    0%,
+    100% {
+      scale: 1;
+    }
+    50% {
+      scale: 1.06;
+    }
+  }
 }
 
 @utility container {
@@ -239,13 +253,13 @@
   }
 }
 
-/* The app's mark: a rounded square with the gradient running diagonally and
-   a white icon on top. */
+/* The app's mark: the gradient running diagonally with a white icon on top.
+   Where it is used gives it its shape: a rounded square as the logo, a disc
+   in Voice Mode. */
 @utility brand-mark {
   display: grid;
   place-items: center;
   flex: none;
-  border-radius: 22%;
   color: #ffffff;
   background: linear-gradient(
     135deg,

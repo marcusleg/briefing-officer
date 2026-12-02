@@ -30,7 +30,7 @@ const LeftNavigation = async () => {
     <Sidebar>
       <SidebarHeader className="px-4 py-5">
         <Link href="/" className="flex items-center gap-2.5 self-start">
-          <span className="brand-mark size-8" aria-hidden="true">
+          <span className="brand-mark size-8 rounded-[22%]" aria-hidden="true">
             <NewspaperIcon className="size-[18px]" />
           </span>
           <h1 className="brand-rule py-[0.3em] text-lg leading-none font-bold">
