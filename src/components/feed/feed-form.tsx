@@ -111,8 +111,14 @@ const FeedForm = ({ editFeed, onSubmitComplete }: FeedFormProps) => {
 
   const submitHandler = async (values: FeedSchema) => {
     setSubmitting(true);
-    editFeed ? await updateFeed(editFeed.id, values) : await createFeed(values);
+    const result = editFeed
+      ? await updateFeed(editFeed.id, values)
+      : await createFeed(values);
     setSubmitting(false);
+    if (!result.ok) {
+      form.setError("link", { message: result.linkError });
+      return;
+    }
     onSubmitComplete();
   };
 

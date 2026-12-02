@@ -59,9 +59,39 @@ To deploy to Kubernetes, use the Helm chart. See
 | `FEED_REFRESH_INTERVAL_MINUTES` | Minutes between automatic feed refreshes.                                                                  | `15`    |
 | `BACKGROUND_WORKER_DISABLED`    | Set to `true` to serve pages without refreshing feeds or writing leads.                                    | `false` |
 | `LOG_LEVEL`                     | `trace`, `debug`, `info`, `warn`, `error` or `fatal`. `debug` logs memory usage after each background job. | `info`  |
+| `FETCH_DENIED_NETWORKS`         | Networks feeds and articles are never fetched from. See [Denied networks](#denied-networks).               |         |
 
 Feeds are refreshed, articles scraped, and leads written by a background
 worker inside the application process. No external cron job is needed.
+
+#### Denied networks
+
+Readers choose the URLs the server fetches: feed links, OPML entries, and the
+article links inside those feeds. So that a Reader can't make the server reach
+your local network or a cloud metadata endpoint, every such fetch is refused
+when the address its host resolves to lies in a denied network. Redirects are
+checked hop by hop, and the connection goes to the address that was checked.
+
+Adding or editing a feed with a refused link fails with a message on the link
+field, and an OPML import skips refused entries and lists them. A refresh or
+scrape that is refused fails and is logged with the reason.
+
+`FETCH_DENIED_NETWORKS` sets the denied networks as comma-separated CIDRs; a
+bare address stands for that one address. The value replaces the default as a
+whole, so to open one subnet inside a default range, copy the default and split
+that range by hand. Unset or empty means the default, and `none` denies
+nothing. An entry that doesn't parse stops the application at startup. IPv4-mapped
+IPv6 addresses (`::ffff:10.0.0.1`) are checked as the IPv4 address they map to.
+
+The default denies every address that isn't public unicast:
+
+```text
+0.0.0.0/8,10.0.0.0/8,100.64.0.0/10,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.0.0.0/24,192.0.2.0/24,192.88.99.0/24,192.168.0.0/16,198.18.0.0/15,198.51.100.0/24,203.0.113.0/24,224.0.0.0/4,240.0.0.0/4,::/128,::1/128,64:ff9b:1::/48,100::/64,2001::/32,2001:db8::/32,2002::/16,fc00::/7,fe80::/10,fec0::/10,ff00::/8
+```
+
+These fetches connect directly and ignore `HTTP_PROXY` and `HTTPS_PROXY`, so
+the address checked is the one connected to. The URLs you configure yourself,
+for the AI provider, speech and single sign-on, are not checked.
 
 ### AI Providers
 

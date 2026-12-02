@@ -48,6 +48,8 @@ export type OpmlImportResult =
       categoriesCreated: number;
       /** Titles of entries whose xmlUrl was not an absolute http(s) URL. */
       unusable: string[];
+      /** Titles of entries whose xmlUrl is in a denied network. */
+      refused: string[];
     }
   | { ok: false; error: string };
 

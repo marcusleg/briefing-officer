@@ -2,6 +2,7 @@ import { DEFAULT_DISINTERESTS } from "@/lib/feedFilters";
 import { enqueueMany } from "@/lib/jobs/jobRepository";
 import { wakeWorker } from "@/lib/jobs/worker";
 import logger from "@/lib/logger";
+import { checkUrl } from "@/lib/network/fetchGuard";
 import {
   buildOpml,
   InvalidOpmlError,
@@ -80,7 +81,7 @@ export const importOpml = async (
   const seenInFile = new Set<string>();
   const unusable: string[] = [];
   let skipped = 0;
-  const toCreate = entries.filter((entry) => {
+  const candidates = entries.filter((entry) => {
     if (!isHttpUrl(entry.xmlUrl)) {
       unusable.push(entry.title);
       return false;
@@ -94,6 +95,27 @@ export const importOpml = async (
       return false;
     }
     return true;
+  });
+
+  // A refused entry is left out rather than created as a feed whose every
+  // refresh would fail. The lookups run side by side so a long file doesn't
+  // wait on them one after another.
+  const refusals = await Promise.all(
+    candidates.map((entry) => checkUrl(entry.xmlUrl)),
+  );
+  const toCreate: typeof candidates = [];
+  const refused: string[] = [];
+  candidates.forEach((entry, index) => {
+    const refusal = refusals[index];
+    if (!refusal) {
+      toCreate.push(entry);
+      return;
+    }
+    refused.push(entry.title);
+    logger.info(
+      { err: refusal, link: entry.xmlUrl },
+      "Refused to import feed from OPML.",
+    );
   });
 
   const { createdFeedIds, categoriesCreated } = await prisma.$transaction(
@@ -164,6 +186,7 @@ export const importOpml = async (
       skipped,
       categoriesCreated,
       unusable: unusable.length,
+      refused: refused.length,
     },
     "Imported feeds from OPML.",
   );
@@ -174,6 +197,7 @@ export const importOpml = async (
     skipped,
     categoriesCreated,
     unusable,
+    refused,
   };
 };
 

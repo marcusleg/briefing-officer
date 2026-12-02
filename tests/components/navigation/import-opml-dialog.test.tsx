@@ -56,6 +56,7 @@ describe("ImportOpmlDialog", () => {
       skipped: 3,
       categoriesCreated: 2,
       unusable: ["Broken feed"],
+      refused: [],
     });
     const user = await openDialog();
 
@@ -74,6 +75,27 @@ describe("ImportOpmlDialog", () => {
     expect((formData.get("file") as File).name).toBe("feeds.opml");
   });
 
+  it("lists the entries the server refused to fetch from", async () => {
+    vi.mocked(importOpml).mockResolvedValue({
+      ok: true,
+      imported: 1,
+      skipped: 0,
+      categoriesCreated: 0,
+      unusable: [],
+      refused: ["Home router"],
+    });
+    const user = await openDialog();
+
+    await user.upload(screen.getByLabelText("OPML file"), opmlFile());
+    await user.click(screen.getByRole("button", { name: "Import" }));
+
+    expect(
+      await screen.findByText("This server doesn't allow fetching from:"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Home router")).toBeInTheDocument();
+    expect(screen.queryByText("Could not import:")).not.toBeInTheDocument();
+  });
+
   it("uses singular wording for one of something", async () => {
     vi.mocked(importOpml).mockResolvedValue({
       ok: true,
@@ -81,6 +103,7 @@ describe("ImportOpmlDialog", () => {
       skipped: 1,
       categoriesCreated: 1,
       unusable: [],
+      refused: [],
     });
     const user = await openDialog();
 
@@ -139,6 +162,7 @@ describe("ImportOpmlDialog", () => {
       skipped: 0,
       categoriesCreated: 0,
       unusable: [],
+      refused: [],
     });
     await user.click(screen.getByRole("button", { name: "Import OPML" }));
 

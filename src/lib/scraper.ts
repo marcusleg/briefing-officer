@@ -1,6 +1,11 @@
 import { Article, Feed } from "@/generated/prisma/client";
 import { ARTICLE_RETENTION_DAYS } from "@/lib/constants";
 import logger from "@/lib/logger";
+import {
+  guardedFetch,
+  guardedHttpAgent,
+  guardedHttpsAgent,
+} from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
 import { Readability } from "@mozilla/readability";
 import axios from "axios";
@@ -23,6 +28,11 @@ export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const http = axios.create({
   timeout: 10000,
   responseType: "stream",
+  httpAgent: guardedHttpAgent,
+  httpsAgent: guardedHttpsAgent,
+  // Through a proxy from HTTP_PROXY or HTTPS_PROXY, the guard would check the
+  // proxy's address rather than the article's.
+  proxy: false,
   headers: {
     "User-Agent":
       "Mozilla/5.0 (X11; Linux x86_64; rv:141.0) Gecko/20100101 Firefox/141.0",
@@ -276,7 +286,7 @@ const extractItemMetadata = (feedSource: string) => {
 };
 
 export const scrapeFeed = async (feed: Feed) => {
-  const fetchedFeed = await fetch(feed.link).then((res) => res.text());
+  const fetchedFeed = await guardedFetch(feed.link).then((res) => res.text());
   const parsedFeed = parseFeed(fetchedFeed);
   if (!parsedFeed) {
     logger.error(

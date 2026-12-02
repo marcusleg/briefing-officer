@@ -2,6 +2,13 @@ import { FeedFilterKind, Prisma } from "@/generated/prisma/client";
 import { dedupeKeywords, sortKeywords } from "@/lib/feedFilters";
 import { enqueue, enqueueMany } from "@/lib/jobs/jobRepository";
 import { wakeWorker } from "@/lib/jobs/worker";
+import logger from "@/lib/logger";
+import {
+  checkUrl,
+  FETCH_REFUSED_MESSAGE,
+  FetchRefusedError,
+  guardedFetch,
+} from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
 import { CategorySchema, FeedSchema } from "@/lib/repository/feedSchema";
 import { parseFeed } from "htmlparser2";
@@ -72,10 +79,34 @@ const ensureOwnCategory = async (
   }
 };
 
-export const createFeed = async (userId: string, feed: FeedSchema) => {
+/**
+ * What saving a feed reports back to the form. A link the server refuses to
+ * fetch is the Reader's to fix, so it comes back as a field error rather than
+ * a thrown one, whose message Next.js hides in production.
+ */
+export type SaveFeedResult = { ok: true } | { ok: false; linkError: string };
+
+const refusedLink: SaveFeedResult = {
+  ok: false,
+  linkError: FETCH_REFUSED_MESSAGE,
+};
+
+export const createFeed = async (
+  userId: string,
+  feed: FeedSchema,
+): Promise<SaveFeedResult> => {
   await ensureOwnCategory(feed.feedCategoryId, userId);
 
-  const fetchedFeed = await fetch(feed.link).then((res) => res.text());
+  let fetchedFeed: string;
+  try {
+    fetchedFeed = await guardedFetch(feed.link).then((res) => res.text());
+  } catch (error) {
+    if (error instanceof FetchRefusedError) {
+      logger.info({ err: error, link: feed.link }, "Refused to add feed.");
+      return refusedLink;
+    }
+    throw error;
+  }
   const parsedFeed = parseFeed(fetchedFeed);
 
   if (!parsedFeed || !parsedFeed.title) {
@@ -103,6 +134,8 @@ export const createFeed = async (userId: string, feed: FeedSchema) => {
   revalidatePath("/feed", "layout");
 
   await refreshFeed(userId, createdFeed.id);
+
+  return { ok: true };
 };
 
 export const deleteFeed = async (userId: string, feedId: number) => {
@@ -153,8 +186,17 @@ export const updateFeed = async (
   userId: string,
   feedId: number,
   feed: FeedSchema,
-) => {
+): Promise<SaveFeedResult> => {
   await ensureOwnCategory(feed.feedCategoryId, userId);
+
+  const refusal = await checkUrl(feed.link);
+  if (refusal) {
+    logger.info(
+      { err: refusal, feedId, link: feed.link },
+      "Refused to update feed.",
+    );
+    return refusedLink;
+  }
 
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.feed.update({
@@ -176,6 +218,8 @@ export const updateFeed = async (
   revalidatePath("/feed", "layout");
 
   await refreshFeed(userId, feedId);
+
+  return { ok: true };
 };
 
 export const getCategories = async (userId: string) =>

@@ -82,6 +82,19 @@ beforeAll(async () => {
 
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
+// The test server listens on loopback, which the default denies.
+const deniedNetworks = process.env.FETCH_DENIED_NETWORKS;
+beforeAll(() => {
+  process.env.FETCH_DENIED_NETWORKS = "none";
+});
+afterAll(() => {
+  if (deniedNetworks === undefined) {
+    delete process.env.FETCH_DENIED_NETWORKS;
+  } else {
+    process.env.FETCH_DENIED_NETWORKS = deniedNetworks;
+  }
+});
+
 let articleId: number;
 
 beforeEach(async () => {

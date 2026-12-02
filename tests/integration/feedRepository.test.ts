@@ -1,3 +1,4 @@
+import { FETCH_REFUSED_MESSAGE, guardedFetch } from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -22,6 +23,12 @@ import {
   updateCategory,
   updateFeed,
 } from "@/lib/repository/feedRepository";
+
+vi.mock("@/lib/network/fetchGuard", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/network/fetchGuard")>();
+  return { ...actual, guardedFetch: vi.fn(actual.guardedFetch) };
+});
 
 let userId: string;
 
@@ -86,12 +93,9 @@ describe("feedRepository.refreshFeeds", () => {
 describe("feedRepository.createFeed", () => {
   it("fetches+parses the feed link, creates the row, then queues a refresh", async () => {
     const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Parsed Title</title></channel></rss>`;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(xml)),
-    );
+    vi.mocked(guardedFetch).mockResolvedValueOnce(new Response(xml));
 
-    await createFeedForReader(userId, {
+    const result = await createFeedForReader(userId, {
       title: "",
       link: "https://example.com/new.xml",
       interests: [],
@@ -99,10 +103,31 @@ describe("feedRepository.createFeed", () => {
       autoRefresh: true,
     });
 
+    expect(result).toEqual({ ok: true });
     const created = await prisma.feed.findFirstOrThrow({ where: { userId } });
     expect(created.title).toBe("Parsed Title");
     expect(await queuedRefreshes()).toEqual([created.id]);
-    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    "http://127.0.0.1/feed.xml",
+    "http://10.1.2.3/feed.xml",
+    "http://192.168.1.5/feed.xml",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://[::1]/feed.xml",
+    "http://[::ffff:127.0.0.1]/feed.xml",
+  ])("rejects %s as a link the server won't fetch", async (link) => {
+    const result = await createFeedForReader(userId, {
+      title: "Internal",
+      link,
+      interests: [],
+      disinterests: [],
+      autoRefresh: true,
+    });
+
+    expect(result).toEqual({ ok: false, linkError: FETCH_REFUSED_MESSAGE });
+    expect(await prisma.feed.count({ where: { userId } })).toBe(0);
+    expect(await queuedRefreshes()).toEqual([]);
   });
 });
 
@@ -110,7 +135,7 @@ describe("feedRepository.updateFeed", () => {
   it("updates fields and queues a refresh", async () => {
     const feed = await createFeed({ userId, title: "Old" });
 
-    await updateFeed(userId, feed.id, {
+    const result = await updateFeed(userId, feed.id, {
       title: "New",
       link: feed.link,
       interests: [],
@@ -118,12 +143,36 @@ describe("feedRepository.updateFeed", () => {
       autoRefresh: false,
     });
 
+    expect(result).toEqual({ ok: true });
+
     const updated = await prisma.feed.findUniqueOrThrow({
       where: { id: feed.id },
     });
     expect(updated.title).toBe("New");
     expect(updated.autoRefresh).toBe(false);
     expect(await queuedRefreshes()).toEqual([feed.id]);
+  });
+});
+
+describe("feedRepository.updateFeed with a denied link", () => {
+  it("rejects the link and leaves the feed as it was", async () => {
+    const feed = await createFeed({ userId, title: "Old" });
+
+    const result = await updateFeed(userId, feed.id, {
+      title: "New",
+      link: "http://10.0.0.1/feed.xml",
+      interests: [],
+      disinterests: [],
+      autoRefresh: false,
+    });
+
+    expect(result).toEqual({ ok: false, linkError: FETCH_REFUSED_MESSAGE });
+    const unchanged = await prisma.feed.findUniqueOrThrow({
+      where: { id: feed.id },
+    });
+    expect(unchanged.title).toBe("Old");
+    expect(unchanged.link).toBe(feed.link);
+    expect(await queuedRefreshes()).toEqual([]);
   });
 });
 
@@ -220,10 +269,7 @@ describe("feed keyword filters", () => {
     // no longer adds them back: a feed created with only one disinterest, and
     // none of the defaults, ends up with only that one.
     const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title></channel></rss>`;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(xml)),
-    );
+    vi.mocked(guardedFetch).mockResolvedValueOnce(new Response(xml));
 
     await createFeedForReader(userId, {
       title: "",
@@ -243,8 +289,6 @@ describe("feed keyword filters", () => {
         .filter((filter) => filter.kind === "DISINTEREST")
         .map((filter) => filter.text),
     ).toEqual(["USB driver development"]);
-
-    vi.unstubAllGlobals();
   });
 
   it("replaces the whole filter set on update", async () => {
@@ -458,11 +502,6 @@ describe("feedRepository ownership", () => {
   });
 
   it("createFeed refuses to file a feed under someone else's category", async () => {
-    const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Parsed</title></channel></rss>`;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(xml)),
-    );
     const other = await createUser();
     const theirs = await createCategory({ userId: other.id });
 
@@ -471,7 +510,7 @@ describe("feedRepository ownership", () => {
     ).rejects.toThrow("Category not found");
 
     expect(await prisma.feed.count({ where: { userId } })).toBe(0);
-    vi.unstubAllGlobals();
+    expect(guardedFetch).not.toHaveBeenCalled();
   });
 
   it("getFeedFilters refuses a feed that belongs to someone else", async () => {

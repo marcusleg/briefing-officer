@@ -158,11 +158,12 @@ Credentials for the AI provider and for single sign-on go into a secret named
 after the release (see [Configuration](#configuration)). Settings without a
 chart value of their own can be passed through `env`.
 
-| Name         | Description                                                                                                                                                                       | Value |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `authSecret` | Signs session cookies. Generated on first install and reused on every upgrade; set it only to pin a value. `AUTH_SECRET` in the release secret takes precedence.                  | `""`  |
-| `baseUrl`    | Public URL the application is reached at, including scheme and trailing slash. Defaults to `https://<first httpRoute hostname>/`, or `http://localhost:3000/` without a hostname. | `""`  |
-| `env`        | Extra environment variables for the application container. Appended after the chart's own, so an entry here wins on a name clash.                                                 | `[]`  |
+| Name                  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Value |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `authSecret`          | Signs session cookies. Generated on first install and reused on every upgrade; set it only to pin a value. `AUTH_SECRET` in the release secret takes precedence.                                                                                                                                                                                                                                                                                                                                          | `""`  |
+| `baseUrl`             | Public URL the application is reached at, including scheme and trailing slash. Defaults to `https://<first httpRoute hostname>/`, or `http://localhost:3000/` without a hostname.                                                                                                                                                                                                                                                                                                                         | `""`  |
+| `fetchDeniedNetworks` | Networks the application never fetches feeds or articles from, as CIDRs or single addresses. A list replaces the built-in default as a whole and `[]` denies nothing; `null` keeps the default of every address that isn't public unicast (see [Denied networks](https://github.com/marcusleg/briefing-officer#denied-networks), which lists it). Set it here rather than through `env`: the NetworkPolicy's egress rules are rendered from this value and would otherwise disagree with the application. | `nil` |
+| `env`                 | Extra environment variables for the application container. Appended after the chart's own, so an entry here wins on a name clash.                                                                                                                                                                                                                                                                                                                                                                         | `[]`  |
 
 ### Service
 
@@ -191,10 +192,11 @@ responses off, so the route sets one.
 
 ### NetworkPolicy
 
-When enabled, the pod may only reach DNS in `kube-system` and HTTP(S) on public
-addresses, so it can fetch feeds and call the AI provider but not services
-inside the cluster or on private networks. All ingress is denied unless allowed
-by `networkPolicy.extraIngressRules`.
+When enabled, the pod may only reach DNS in `kube-system` and HTTP(S) outside
+the networks in `fetchDeniedNetworks`, which default to every address that
+isn't public unicast. So it can fetch feeds and call the AI provider but not
+services inside the cluster or on private networks. All ingress is denied
+unless allowed by `networkPolicy.extraIngressRules`.
 
 | Name                              | Description                                                                                                    | Value   |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------- |
