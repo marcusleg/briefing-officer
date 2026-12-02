@@ -69,10 +69,10 @@ const FeedNavigation = async () => {
       <SidebarGroupContent>
         {categories.map((category) => (
           <React.Fragment key={category.id}>
-            <SidebarGroupLabel asChild>
-              <Link href={`/feed/category/${category.id}`}>
-                {category.name}
-              </Link>
+            <SidebarGroupLabel
+              render={<Link href={`/feed/category/${category.id}`} />}
+            >
+              {category.name}
             </SidebarGroupLabel>
             {menuItems(category.feeds)}
           </React.Fragment>
