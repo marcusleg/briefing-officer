@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Pagination,
   PaginationContent,
@@ -47,22 +47,24 @@ const ArticlePager = ({ older, newer }: ArticlePagerProps) => {
       <PaginationContent className="gap-2">
         {newer && (
           <PaginationItem>
-            <Button asChild variant="outline">
-              <Link href={hrefOf(newer)}>
-                <ChevronLeftIcon />
-                Newer
-              </Link>
-            </Button>
+            <Link
+              href={hrefOf(newer)}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <ChevronLeftIcon />
+              Newer
+            </Link>
           </PaginationItem>
         )}
         {older && (
           <PaginationItem>
-            <Button asChild variant="outline">
-              <Link href={hrefOf(older)}>
-                Older
-                <ChevronRightIcon />
-              </Link>
-            </Button>
+            <Link
+              href={hrefOf(older)}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Older
+              <ChevronRightIcon />
+            </Link>
           </PaginationItem>
         )}
       </PaginationContent>

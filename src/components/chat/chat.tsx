@@ -20,7 +20,7 @@ import { ReadAloud, type SpeechEngine } from "@/components/chat/read-aloud";
 import { VoiceMode, VoiceModeButton } from "@/components/chat/voice-mode";
 import type { NewTabHref } from "@/components/markdown/safe-markdown";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { articleIdFromPath } from "@/lib/ai/chat/articlePath";
 import {
@@ -348,12 +348,13 @@ const Chat = ({
         <div className="max-w-content mx-auto flex w-full justify-end">
           {article ? (
             // Starting over here would ask for the text summary again.
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/chat">
-                <PlusIcon />
-                New chat
-              </Link>
-            </Button>
+            <Link
+              href="/chat"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              <PlusIcon />
+              New chat
+            </Link>
           ) : (
             <Button variant="ghost" size="sm" onClick={startOver}>
               <PlusIcon />

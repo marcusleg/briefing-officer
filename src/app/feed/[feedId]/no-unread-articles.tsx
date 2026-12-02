@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -41,12 +41,13 @@ const NoUnreadArticles = async ({ feed }: NoUnreadArticlesProps) => {
               You have {otherFeedsCount} article
               {otherFeedsCount !== 1 ? "s" : ""} waiting in your other feeds.
             </span>
-            <Button asChild variant="outline">
-              <Link href="/feed">
-                <NewspaperIcon />
-                Go to All Feeds
-              </Link>
-            </Button>
+            <Link
+              href="/feed"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <NewspaperIcon />
+              Go to All Feeds
+            </Link>
           </>
         )}
 
