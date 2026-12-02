@@ -1,8 +1,8 @@
 ---
 name: dispatch-issues
 description:
-  Start an Opus implementer in its own herdr space and worktree for each
-  unblocked ready-for-agent issue, at most 4 at a time; each one implements,
+  Start an implementer (Opus, or the model a `model:` label picks) in its own
+  herdr space and worktree for each unblocked ready-for-agent issue, at most 4 at a time; each one implements,
   gets reviewed, merges and reports back, and the dispatcher cleans up after
   it and fills its slot. A watcher wakes it when issues become ready; run it
   with `/loop 1h /dispatch-issues` as a safety net.
@@ -115,10 +115,10 @@ The ready label is the one `docs/agents/triage-labels.md` maps to
 
 ```sh
 gh issue list --label <ready-label> --state open --limit 200 \
-  --json number,title,assignees,blockedBy \
+  --json number,title,labels,assignees,blockedBy \
   --jq '.[] | select((.assignees | length) == 0)
         | select([.blockedBy.nodes[] | select(.state == "OPEN")] | length == 0)
-        | {number, title}'
+        | {number, title, labels: [.labels[].name]}'
 gh pr list --state open --json headRefName,closingIssuesReferences
 git worktree list; git branch --all --list '*issue-*'
 ```
@@ -129,6 +129,10 @@ closing `#<n>`), no `issue-<n>` branch (local or remote) and no worktree at
 
 The **batch** is the lowest-numbered candidates, as many as there are free
 slots. The rest wait for a later pass.
+
+Each candidate's **model** comes from its labels: `fable` with `model:fable`,
+`sonnet` with `model:sonnet`, otherwise `opus`. `docs/agents/triage-labels.md`
+says when the user picks which.
 
 ## 4. Dispatch the batch
 
@@ -145,7 +149,7 @@ issue's remaining steps and move on to the next issue.
 
    ```sh
    herdr-app do space.new --name "#<n> <title>" --folder <worktree> --tab implement \
-     --argv '["claude","--model","opus","--effort","high","--permission-mode","auto"]' \
+     --argv '["claude","--model","<model>","--effort","high","--permission-mode","auto"]' \
      --task "Work on GitHub issue #<n>. Follow .claude/skills/dispatch-issues/WORKER.md." \
      --focus false
    ```
@@ -153,9 +157,10 @@ issue's remaining steps and move on to the next issue.
    It prints the new terminal's ID, or `{ "error": ... }`.
 
 3. **Label**:
-   `hc label <terminal> dispatch.role=implementer dispatch.repo=$repo_id dispatch.issue=<n> dispatch.dispatcher=$HC_TERMINAL_ID`,
+   `hc label <terminal> dispatch.role=implementer dispatch.repo=$repo_id dispatch.issue=<n> dispatch.model=<model> dispatch.dispatcher=$HC_TERMINAL_ID`,
    then `hc get <terminal>` shows it `live` with those labels. The implementer
-   sends its `merged #<n>` report to `dispatch.dispatcher`.
+   sends its `merged #<n>` report to `dispatch.dispatcher` and picks its
+   reviewer's model from `dispatch.model`.
 4. **Claim**: `gh issue edit <n> --add-assignee @me`.
 
 Done when every issue in the batch is claimed with a live, labeled
@@ -168,6 +173,6 @@ one line:
 `0 dispatched, <closed> closed, <running> running, <waiting> waiting for a slot, <skipped> skipped`.
 
 Otherwise list a watcher that failed to start, each closed issue, each
-dispatched issue with its space name and terminal ID, each failed issue with
+dispatched issue with its space name, model and terminal ID, each failed issue with
 the step that failed and its error, the issues left for the user, the
 candidates waiting for a slot, and the skipped issues with their reasons.

@@ -30,11 +30,14 @@ Up to **3 review rounds**. Each round:
    `git push --force-with-lease`.
 2. **Request a review**:
    - Round 1: start the reviewer in a new tab of your space. Your space ID is
-     the `herdr.space` label in `hc get "$HC_TERMINAL_ID"`.
+     the `herdr.space` label in `hc get "$HC_TERMINAL_ID"`. The reviewer's
+     model is `fable` when your `dispatch.model` label is `fable`, otherwise
+     `opus`: never weaker than Opus, since its approval leads to an
+     unattended merge.
 
      ```sh
      herdr-app do tab.new --space <space-id> --name review --folder "$PWD" \
-       --argv '["claude","--model","opus","--effort","high","--permission-mode","auto"]' \
+       --argv '["claude","--model","<reviewer-model>","--effort","high","--permission-mode","auto"]' \
        --task "Review PR #<pr> for issue #<n>. Follow .claude/skills/dispatch-issues/REVIEWER.md." \
        --focus false
      ```
