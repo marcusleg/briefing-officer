@@ -23,24 +23,25 @@ const FeedViewButton = () => {
 
   return (
     <DropdownMenu onOpenChange={setIsOpen} open={isOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button className="cursor-pointer" variant="outline">
-          <Eye className="mr-2 size-4" />
-          View
-          {isOpen ? (
-            <ChevronDownIcon className="ml-2 size-4 rotate-180 transition-transform" />
-          ) : (
-            <ChevronDownIcon className="ml-2 size-4 transition-transform" />
-          )}
-        </Button>
+      <DropdownMenuTrigger
+        render={<Button className="cursor-pointer" variant="outline" />}
+      >
+        <Eye className="mr-2 size-4" />
+        View
+        {isOpen ? (
+          <ChevronDownIcon className="ml-2 size-4 rotate-180 transition-transform" />
+        ) : (
+          <ChevronDownIcon className="ml-2 size-4 transition-transform" />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuLabel>Show articles</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={currentView}>
+          <DropdownMenuLabel>Show articles</DropdownMenuLabel>
           {feedViewOptions.map(({ show, label }) => (
             <DropdownMenuRadioItem
               key={show}
               value={show}
+              closeOnClick
               onClick={() => router.push(`?show=${show}`)}
             >
               {label}
