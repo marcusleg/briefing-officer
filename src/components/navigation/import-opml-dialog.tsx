@@ -131,8 +131,8 @@ const ImportOpmlDialog = ({ open, onOpenChange }: ImportOpmlDialogProps) => {
               titles={result.unusable}
             />
             <div className="flex flex-row justify-end">
-              <DialogClose asChild>
-                <Button className="w-24 cursor-pointer">Close</Button>
+              <DialogClose render={<Button className="w-24 cursor-pointer" />}>
+                Close
               </DialogClose>
             </div>
           </div>
@@ -156,14 +156,16 @@ const ImportOpmlDialog = ({ open, onOpenChange }: ImportOpmlDialogProps) => {
             )}
 
             <div className="flex flex-row justify-end gap-2">
-              <DialogClose asChild>
-                <Button
-                  className="w-24 cursor-pointer"
-                  type="button"
-                  variant="secondary"
-                >
-                  Cancel
-                </Button>
+              <DialogClose
+                render={
+                  <Button
+                    className="w-24 cursor-pointer"
+                    type="button"
+                    variant="secondary"
+                  />
+                }
+              >
+                Cancel
               </DialogClose>
               <Button
                 className="w-24 cursor-pointer"

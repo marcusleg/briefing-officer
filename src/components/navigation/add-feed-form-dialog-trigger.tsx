@@ -12,7 +12,7 @@ import {
 import { useState } from "react";
 
 interface AddFeedFormTriggerProps {
-  children: React.ReactNode;
+  children: React.ReactElement;
 }
 
 const AddFeedFormDialogTrigger = ({ children }: AddFeedFormTriggerProps) => {
@@ -20,7 +20,7 @@ const AddFeedFormDialogTrigger = ({ children }: AddFeedFormTriggerProps) => {
 
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogTrigger render={children} />
 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
