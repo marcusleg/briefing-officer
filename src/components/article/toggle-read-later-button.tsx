@@ -50,21 +50,23 @@ const ToggleReadLaterButton = ({
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant={variant}
-            size="icon"
-            onClick={
-              isReadLater
-                ? handleRemoveFromReadLaterClick
-                : handleReadLaterClick
-            }
-            className="cursor-pointer"
-          >
-            <BookmarkIcon
-              className={`size-4 ${isReadLater ? "fill-current" : "fill-transparent"}`}
+        <TooltipTrigger
+          render={
+            <Button
+              variant={variant}
+              size="icon"
+              onClick={
+                isReadLater
+                  ? handleRemoveFromReadLaterClick
+                  : handleReadLaterClick
+              }
+              className="cursor-pointer"
             />
-          </Button>
+          }
+        >
+          <BookmarkIcon
+            className={`size-4 ${isReadLater ? "fill-current" : "fill-transparent"}`}
+          />
         </TooltipTrigger>
         <TooltipContent>
           {isReadLater ? "Remove from Read Later" : "Read Later"}

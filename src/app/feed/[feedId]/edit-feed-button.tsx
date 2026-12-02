@@ -23,14 +23,16 @@ const EditFeedButton = ({ feed }: EditFeedButtonProps) => {
     <>
       <TooltipProvider>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              className="cursor-pointer"
-              onClick={() => setIsEditFeedDialogOpen(true)}
-              variant="outline"
-            >
-              <Pencil className="size-4" />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                className="cursor-pointer"
+                onClick={() => setIsEditFeedDialogOpen(true)}
+                variant="outline"
+              />
+            }
+          >
+            <Pencil className="size-4" />
           </TooltipTrigger>
           <TooltipContent>Edit Feed</TooltipContent>
         </Tooltip>

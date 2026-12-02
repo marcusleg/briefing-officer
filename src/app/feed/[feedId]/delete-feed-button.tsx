@@ -23,14 +23,16 @@ const DeleteFeedButton = ({ feed }: DeleteFeedButtonProps) => {
     <>
       <TooltipProvider>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              className="cursor-pointer"
-              onClick={() => setIsDeleteFeedDialogOpen(true)}
-              variant="outline"
-            >
-              <Trash className="size-4" />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                className="cursor-pointer"
+                onClick={() => setIsDeleteFeedDialogOpen(true)}
+                variant="outline"
+              />
+            }
+          >
+            <Trash className="size-4" />
           </TooltipTrigger>
           <TooltipContent>Delete Feed</TooltipContent>
         </Tooltip>

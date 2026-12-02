@@ -23,14 +23,16 @@ const EditCategoryButton = ({ category }: EditCategoryButtonProps) => {
     <>
       <TooltipProvider>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              className="cursor-pointer"
-              onClick={() => setIsDialogOpen(true)}
-              variant="outline"
-            >
-              <Pencil className="size-4" />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                className="cursor-pointer"
+                onClick={() => setIsDialogOpen(true)}
+                variant="outline"
+              />
+            }
+          >
+            <Pencil className="size-4" />
           </TooltipTrigger>
           <TooltipContent>Edit Category</TooltipContent>
         </Tooltip>
