@@ -1,4 +1,5 @@
 import { FeedFilterKind, Prisma } from "@/generated/prisma/client";
+import { isDatabaseId } from "@/lib/databaseId";
 import { dedupeKeywords, sortKeywords } from "@/lib/feedFilters";
 import { enqueue, enqueueMany } from "@/lib/jobs/jobRepository";
 import { wakeWorker } from "@/lib/jobs/worker";
@@ -133,6 +134,7 @@ export const createFeed = async (
 
   revalidatePath("/feed", "layout");
 
+  await enqueue("FETCH_FEED_ICON", createdFeed.id);
   await refreshFeed(userId, createdFeed.id);
 
   return { ok: true };
@@ -198,28 +200,57 @@ export const updateFeed = async (
     return refusedLink;
   }
 
-  await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.feed.update({
-      where: { id: feedId, userId },
-      data: {
-        title: feed.title,
-        link: feed.link,
-        autoRefresh: feed.autoRefresh,
-        feedCategoryId: feed.feedCategoryId ?? null,
-      },
-    });
+  const linkChanged = await prisma.$transaction(
+    async (tx: Prisma.TransactionClient) => {
+      const { link } = await tx.feed.findUniqueOrThrow({
+        where: { id: feedId, userId },
+        select: { link: true },
+      });
+      const linkChanged = link !== feed.link;
 
-    await tx.feedFilter.deleteMany({ where: { feedId } });
-    await tx.feedFilter.createMany({
-      data: filterRows(feedId, feed.interests, feed.disinterests),
-    });
-  });
+      await tx.feed.update({
+        where: { id: feedId, userId },
+        data: {
+          title: feed.title,
+          link: feed.link,
+          autoRefresh: feed.autoRefresh,
+          feedCategoryId: feed.feedCategoryId ?? null,
+          // A new link may belong to another website, whose icon differs.
+          ...(linkChanged && { iconCheckedAt: null }),
+        },
+      });
+      if (linkChanged) {
+        await tx.feedIcon.deleteMany({ where: { feedId } });
+      }
+
+      await tx.feedFilter.deleteMany({ where: { feedId } });
+      await tx.feedFilter.createMany({
+        data: filterRows(feedId, feed.interests, feed.disinterests),
+      });
+
+      return linkChanged;
+    },
+  );
 
   revalidatePath("/feed", "layout");
 
+  if (linkChanged) {
+    await enqueue("FETCH_FEED_ICON", feedId);
+  }
   await refreshFeed(userId, feedId);
 
   return { ok: true };
+};
+
+/** The reader's feed's icon, or null when there is none or no such feed. */
+export const getFeedIcon = async (userId: string, feedId: number) => {
+  if (!isDatabaseId(feedId)) {
+    return null;
+  }
+  return prisma.feedIcon.findFirst({
+    where: { feedId, feed: { userId } },
+    select: { data: true, type: true },
+  });
 };
 
 export const getCategories = async (userId: string) =>

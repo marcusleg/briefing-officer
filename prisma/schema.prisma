@@ -28,6 +28,7 @@ enum FeedFilterKind {
 enum JobKind {
   REFRESH_FEED
   PROCESS_ARTICLE
+  FETCH_FEED_ICON
 }
 
 enum JobStatus {
@@ -42,6 +43,9 @@ model Feed {
   link           String
   lastFetched    DateTime
   autoRefresh    Boolean       @default(true)
+  /// When the last icon lookup ran, whether or not it found one.
+  iconCheckedAt  DateTime?
+  icon           FeedIcon?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   articles       Article[]
@@ -63,6 +67,15 @@ model FeedCategory {
   feeds     Feed[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// The icon of the website a feed belongs to. Kept apart from Feed so that
+/// loading feeds never loads icon bytes.
+model FeedIcon {
+  feedId Int    @id
+  feed   Feed   @relation(fields: [feedId], references: [id], onDelete: Cascade)
+  data   Bytes
+  type   String
 }
 
 model FeedFilter {
@@ -130,9 +143,10 @@ model TokenUsage {
   @@id([userId, date, model])
 }
 
-/// Queue of background work. `targetId` is a feed id for REFRESH_FEED and an
-/// article id for PROCESS_ARTICLE; there is no foreign key because the column
-/// is polymorphic. A finished job is deleted, so the unique key is the queue.
+/// Queue of background work. `targetId` is a feed id for REFRESH_FEED and
+/// FETCH_FEED_ICON and an article id for PROCESS_ARTICLE; there is no foreign
+/// key because the column is polymorphic. A finished job is deleted, so the
+/// unique key is the queue.
 model Job {
   id        Int       @id @default(autoincrement())
   kind      JobKind

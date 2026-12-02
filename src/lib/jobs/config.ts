@@ -6,6 +6,7 @@ export const SCHEDULER_INTERVAL_MS = 60_000;
 export const CLEANUP_INTERVAL_MS = 60 * 60_000;
 export const FAILED_JOB_RETENTION_MS = 60 * 60_000;
 export const MISSING_LEAD_LOOKBACK_MS = 24 * 60 * 60_000;
+export const FEED_ICON_RECHECK_MS = 30 * 24 * 60 * 60_000;
 
 const BASE_BACKOFF_MS = 60_000;
 const DEFAULT_FEED_REFRESH_INTERVAL_MINUTES = 15;
@@ -14,6 +15,7 @@ const DEFAULT_FEED_REFRESH_INTERVAL_MINUTES = 15;
 export const CONCURRENCY: Record<JobKind, number> = {
   REFRESH_FEED: 3,
   PROCESS_ARTICLE: 4,
+  FETCH_FEED_ICON: 2,
 };
 
 /** Delay before the next attempt after `failures` failures so far (>= 1). */

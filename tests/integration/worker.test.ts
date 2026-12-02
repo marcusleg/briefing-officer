@@ -1,5 +1,7 @@
+import { JobKind } from "@/generated/prisma/client";
 import { notifyUser } from "@/lib/events/userEvents";
 import { MAX_ATTEMPTS } from "@/lib/jobs/config";
+import type { JobHandler } from "@/lib/jobs/handlers";
 import { enqueue } from "@/lib/jobs/jobRepository";
 import { createWorker, setGlobalWorker, wakeWorker } from "@/lib/jobs/worker";
 import logger from "@/lib/logger";
@@ -19,6 +21,12 @@ const deferred = () => {
 };
 
 const idle = { pollIntervalMs: 60 * 60_000 };
+
+/** The same handler for every job kind. */
+const forEveryKind = (handler: JobHandler) =>
+  Object.fromEntries(
+    Object.values(JobKind).map((kind) => [kind, handler]),
+  ) as Record<JobKind, JobHandler>;
 let worker: ReturnType<typeof createWorker> | undefined;
 
 afterEach(() => {
@@ -30,10 +38,7 @@ afterEach(() => {
 describe("worker", () => {
   it("runs a due job, deletes it, and notifies the owner", async () => {
     const handler = vi.fn(async () => "user-1");
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
     await enqueue("REFRESH_FEED", 1);
 
     await worker.start();
@@ -48,10 +53,7 @@ describe("worker", () => {
   it("logs memory usage when a job finishes", async () => {
     const debug = vi.spyOn(logger, "debug");
     const handler = vi.fn(async () => "user-1");
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
     await enqueue("PROCESS_ARTICLE", 7);
 
     await worker.start();
@@ -63,7 +65,7 @@ describe("worker", () => {
             kind: "PROCESS_ARTICLE",
             targetId: 7,
           }),
-          inFlight: { REFRESH_FEED: 0, PROCESS_ARTICLE: 1 },
+          inFlight: { REFRESH_FEED: 0, PROCESS_ARTICLE: 1, FETCH_FEED_ICON: 0 },
           memory: {
             before: expect.objectContaining({ heapUsed: expect.any(Number) }),
             after: expect.objectContaining({ heapLimit: expect.any(Number) }),
@@ -77,10 +79,7 @@ describe("worker", () => {
 
   it("does not notify when the handler reports no owner", async () => {
     const handler = vi.fn(async () => null);
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
     await enqueue("REFRESH_FEED", 1);
 
     await worker.start();
@@ -99,10 +98,14 @@ describe("worker", () => {
       await gate.promise;
       return "user-1";
     });
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      { ...idle, concurrency: { REFRESH_FEED: 1, PROCESS_ARTICLE: 2 } },
-    );
+    worker = createWorker(forEveryKind(handler), {
+      ...idle,
+      concurrency: {
+        REFRESH_FEED: 1,
+        PROCESS_ARTICLE: 2,
+        FETCH_FEED_ICON: 1,
+      },
+    });
     for (const id of [1, 2, 3]) {
       await enqueue("PROCESS_ARTICLE", id);
     }
@@ -124,10 +127,7 @@ describe("worker", () => {
     const handler = vi.fn(async () => {
       throw new Error("boom");
     });
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
     await enqueue("REFRESH_FEED", 1);
 
     await worker.start();
@@ -143,10 +143,7 @@ describe("worker", () => {
 
   it("backs off a job left running by a previous process", async () => {
     const handler = vi.fn(async () => "user-1");
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
     await prisma.job.create({
       data: { kind: "REFRESH_FEED", targetId: 1, status: "RUNNING" },
     });
@@ -166,10 +163,7 @@ describe("worker", () => {
 
   it("gives up on a job that keeps stopping the process", async () => {
     const handler = vi.fn(async () => "user-1");
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
     await prisma.job.create({
       data: {
         kind: "PROCESS_ARTICLE",
@@ -193,10 +187,7 @@ describe("worker", () => {
 
   it("runs a job enqueued after start when woken", async () => {
     const handler = vi.fn(async () => "user-1");
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
     await worker.start();
     setGlobalWorker(worker);
 
@@ -215,10 +206,7 @@ describe("worker", () => {
 
   it("does nothing unless started", async () => {
     const handler = vi.fn(async () => "user-1");
-    worker = createWorker(
-      { REFRESH_FEED: handler, PROCESS_ARTICLE: handler },
-      idle,
-    );
+    worker = createWorker(forEveryKind(handler), idle);
 
     await enqueue("REFRESH_FEED", 1);
     worker.wake();

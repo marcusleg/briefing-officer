@@ -55,6 +55,7 @@ export const createWorker = (
   const inFlight: Record<JobKind, number> = {
     REFRESH_FEED: 0,
     PROCESS_ARTICLE: 0,
+    FETCH_FEED_ICON: 0,
   };
 
   let running = false;

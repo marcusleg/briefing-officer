@@ -180,11 +180,15 @@ const guardedDispatcher = new Agent({
  * FetchRefusedError itself rather than fetch's generic "fetch failed", so
  * callers can tell it apart.
  */
-export const guardedFetch = async (url: string): Promise<Response> => {
+export const guardedFetch = async (
+  url: string,
+  init: { signal?: AbortSignal; headers?: Record<string, string> } = {},
+): Promise<Response> => {
   try {
     // Typed as the global Response, which undici's implements; the two
     // packages' declarations differ only in detail.
     return (await undiciFetch(url, {
+      ...init,
       dispatcher: guardedDispatcher,
     })) as unknown as Response;
   } catch (error) {

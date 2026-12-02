@@ -2,6 +2,7 @@ import { ARTICLE_RETENTION_DAYS } from "@/lib/constants";
 import {
   CLEANUP_INTERVAL_MS,
   FAILED_JOB_RETENTION_MS,
+  FEED_ICON_RECHECK_MS,
   feedRefreshIntervalMs,
   MISSING_LEAD_LOOKBACK_MS,
   SCHEDULER_INTERVAL_MS,
@@ -28,6 +29,29 @@ export const enqueueDueFeedRefreshes = async (now = new Date()) => {
 
   await enqueueManyIfAbsent(
     "REFRESH_FEED",
+    feeds.map((feed) => feed.id),
+  );
+
+  return feeds.length;
+};
+
+/**
+ * Queues an icon lookup for every feed that has never had one or whose last
+ * lookup is older than the recheck interval. Paused feeds are included: the
+ * lookup reads the website, not the feed. A new feed is picked up on the next
+ * pass, as are existing feeds the first time this runs.
+ */
+export const enqueueDueFeedIcons = async (now = new Date()) => {
+  const cutoff = new Date(now.getTime() - FEED_ICON_RECHECK_MS);
+  const feeds = await prisma.feed.findMany({
+    where: {
+      OR: [{ iconCheckedAt: null }, { iconCheckedAt: { lte: cutoff } }],
+    },
+    select: { id: true },
+  });
+
+  await enqueueManyIfAbsent(
+    "FETCH_FEED_ICON",
     feeds.map((feed) => feed.id),
   );
 
@@ -110,6 +134,7 @@ export const createScheduler = (options: SchedulerOptions = {}) => {
     try {
       const refreshes = await enqueueDueFeedRefreshes(now);
       const leads = await enqueueMissingLeads(now);
+      const icons = await enqueueDueFeedIcons(now);
 
       if (
         lastCleanupAt === undefined ||
@@ -119,8 +144,8 @@ export const createScheduler = (options: SchedulerOptions = {}) => {
         lastCleanupAt = now.getTime();
       }
 
-      if (refreshes + leads > 0) {
-        logger.debug({ refreshes, leads }, "Scheduler queued work.");
+      if (refreshes + leads + icons > 0) {
+        logger.debug({ refreshes, leads, icons }, "Scheduler queued work.");
         options.wake?.();
       }
     } catch (error) {
