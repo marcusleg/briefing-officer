@@ -283,6 +283,31 @@ describe("VoiceMode", () => {
     );
   });
 
+  it("asks at once but waits to read until a missing language is determined", () => {
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("Was gibt es Neues?", undefined));
+    expect(props.ask).toHaveBeenCalledWith("Was gibt es Neues?");
+
+    rerender(
+      <VoiceMode
+        {...props}
+        status="streaming"
+        messages={[
+          message("u1", "user", "Was gibt es Neues?"),
+          message("a1", "assistant", "Ein Komet."),
+        ]}
+      />,
+    );
+    expect(screen.queryByTestId("speaking")).not.toBeInTheDocument();
+    expect(status()).toHaveTextContent("Thinking…");
+
+    act(() => events().onLanguage("de"));
+    expect(screen.getByTestId("speaking")).toHaveAttribute(
+      "data-language",
+      "de",
+    );
+  });
+
   it("keeps listening without asking when nothing was heard", () => {
     render(<VoiceMode {...props} />);
 

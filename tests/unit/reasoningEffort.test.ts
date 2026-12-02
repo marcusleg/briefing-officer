@@ -1,4 +1,5 @@
 import {
+  capReasoningEffort,
   parseReasoningEffort,
   withReasoningEffort,
 } from "@/lib/ai/reasoningEffort";
@@ -80,6 +81,28 @@ const mockModel = () =>
       ]),
     },
   });
+
+describe("capReasoningEffort", () => {
+  it.each(["medium", "high", "xhigh", "max"] as const)(
+    "lowers %s to the cap",
+    (effort) => {
+      expect(capReasoningEffort(effort, "low")).toBe("low");
+    },
+  );
+
+  it.each(["none", "minimal", "low"] as const)(
+    "keeps %s, which is not above the cap",
+    (effort) => {
+      expect(capReasoningEffort(effort, "low")).toBe(effort);
+    },
+  );
+
+  it("leaves the provider default alone, as the model may not reason", () => {
+    expect(capReasoningEffort("provider-default", "low")).toBe(
+      "provider-default",
+    );
+  });
+});
 
 describe("withReasoningEffort", () => {
   it("keeps the model ID used for logging and billing", () => {

@@ -15,8 +15,25 @@ const SAMPLE_RATE = 16000;
 // is cut off a little before the limit.
 const MAX_SPEECH_MS = (MAX_RECORDING_SECONDS - 2) * 1000;
 
+// How long the reader must be quiet before their question counts as finished,
+// about 700 ms: the detector rounds it down to whole 32 ms frames. Every
+// answer waits this long, so it is kept short, yet longer than a pause
+// between words.
+const END_OF_SPEECH_MS = 700;
+
+// How long reading the answer aloud waits for its language to be determined
+// before reading it in English.
+const LANGUAGE_TIMEOUT_MS = 5000;
+
 // Where scripts/copy-vad-assets.mjs puts the model, worklet and WebAssembly.
 const ASSET_PATH = "/vad/";
+
+/**
+ * The ISO 639-1 code of the language a question was asked in, or undefined
+ * while it is still being determined. /api/transcription sends the latter as
+ * null.
+ */
+export type QuestionLanguage = string | undefined;
 
 export type VoiceListenerFailure =
   /** The detector could not load. */
@@ -31,9 +48,13 @@ export interface VoiceListenerEvents {
   onTranscribing: () => void;
   /**
    * What the reader asked, and the ISO 639-1 code of the language they asked
-   * it in. The mic stays closed until `listen()`.
+   * it in. The language is undefined when the speech-to-text service did not
+   * report it; `onLanguage` follows once it is determined. The mic stays
+   * closed until `listen()`.
    */
-  onQuestion: (text: string, language: string) => void;
+  onQuestion: (text: string, language: QuestionLanguage) => void;
+  /** The language of the last question, when `onQuestion` lacked it. */
+  onLanguage: (language: string) => void;
   /** The recording held no words; the listener starts a new turn. */
   onNothingHeard: () => void;
   /** The reader said nothing for `SILENCE_TIMEOUT_MS`. */
@@ -60,7 +81,10 @@ const playTone = (context: AudioContext) =>
     setTimeout(resolve, 400);
   });
 
-const transcribe = async (audio: Float32Array, signal: AbortSignal) => {
+const transcribe = async (
+  audio: Float32Array,
+  signal: AbortSignal,
+): Promise<{ text: string; language: QuestionLanguage }> => {
   const { utils } = await import("@ricky0123/vad-web");
   const samples = audio.subarray(0, MAX_RECORDING_SECONDS * SAMPLE_RATE);
   const response = await fetch("/api/transcription", {
@@ -79,8 +103,37 @@ const transcribe = async (audio: Float32Array, signal: AbortSignal) => {
   };
   return {
     text: typeof text === "string" ? text.trim() : "",
-    language: typeof language === "string" ? language : DEFAULT_LANGUAGE,
+    language: typeof language === "string" ? language : undefined,
   };
+};
+
+/**
+ * The language `text` is in, or English when the request fails or takes
+ * longer than `LANGUAGE_TIMEOUT_MS`. Aborting `signal` stops the request.
+ */
+const requestSpokenLanguage = async (text: string, signal: AbortSignal) => {
+  // AbortSignal.any is newer than some browsers the app supports, so the
+  // turn's signal and the timeout are joined by hand.
+  const request = new AbortController();
+  const stop = () => request.abort();
+  signal.addEventListener("abort", stop, { once: true });
+  const timer = setTimeout(stop, LANGUAGE_TIMEOUT_MS);
+  try {
+    const response = await fetch("/api/spoken-language", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      signal: request.signal,
+    });
+    if (!response.ok) return DEFAULT_LANGUAGE;
+    const { language } = (await response.json()) as { language?: unknown };
+    return typeof language === "string" ? language : DEFAULT_LANGUAGE;
+  } catch {
+    return DEFAULT_LANGUAGE;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
+  }
 };
 
 /**
@@ -166,6 +219,7 @@ export class VoiceListener {
           onnxWASMBasePath: ASSET_PATH,
           audioContext,
           startOnLoad: false,
+          redemptionMs: END_OF_SPEECH_MS,
           // Pausing mid-question, at the length limit, hands over what was said.
           submitUserSpeechOnPause: true,
           onFrameProcessed: (_, frame) => {
@@ -209,7 +263,7 @@ export class VoiceListener {
     this.#events.onTranscribing();
     const request = new AbortController();
     this.#request = request;
-    let question: { text: string; language: string };
+    let question: { text: string; language: QuestionLanguage };
     try {
       question = await transcribe(audio, request.signal);
     } catch {
@@ -221,8 +275,18 @@ export class VoiceListener {
     if (question.text === "") {
       this.#events.onNothingHeard();
       void this.listen();
-    } else {
-      this.#events.onQuestion(question.text, question.language);
+      return;
+    }
+
+    this.#events.onQuestion(question.text, question.language);
+    // The answer is already being written while the language is determined;
+    // it is only needed once the answer is read aloud.
+    if (question.language === undefined) {
+      const language = await requestSpokenLanguage(
+        question.text,
+        request.signal,
+      );
+      if (!this.#closed) this.#events.onLanguage(language);
     }
   }
 

@@ -12,8 +12,19 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
+// The configured AI_REASONING_EFFORT, which a test may change.
+const configured = vi.hoisted(() => ({
+  effort: "provider-default" as ReasoningEffort,
+}));
+vi.mock("@/lib/ai/reasoningEffort", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/reasoningEffort")>()),
+  get reasoningEffort() {
+    return configured.effort;
+  },
+}));
 
 import { POST } from "@/app/api/chat/route";
+import type { ReasoningEffort } from "@/lib/ai/reasoningEffort";
 import { substituteLanguageModel } from "@/lib/ai/writer";
 import { auth } from "@/lib/auth";
 
@@ -60,6 +71,7 @@ beforeEach(async () => {
 afterEach(() => {
   substituteLanguageModel(undefined);
   vi.unstubAllEnvs();
+  configured.effort = "provider-default";
 });
 
 describe("POST /api/chat", () => {
@@ -510,6 +522,33 @@ describe("POST /api/chat with the voice flag", () => {
     expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain(
       "<spoken_answer>",
     );
+  });
+
+  it("lowers a configured effort above low for a spoken answer", async () => {
+    configured.effort = "high";
+    const model = answer();
+    substituteLanguageModel(model);
+
+    const response = await POST(
+      chatRequest({ ...question("Alphabet news?"), voice: true }),
+    );
+    await response.text();
+
+    expect(model.doStreamCalls[0].reasoning).toBe("low");
+  });
+
+  it("keeps the configured effort for a typed answer", async () => {
+    configured.effort = "high";
+    const model = answer();
+    substituteLanguageModel(model);
+
+    const response = await POST(
+      chatRequest({ ...question("Alphabet news?"), voice: false }),
+    );
+    await response.text();
+
+    // Unset on the call, so the model's configured effort applies.
+    expect(model.doStreamCalls[0].reasoning).toBeUndefined();
   });
 
   it("returns 400 when voice is not a boolean and never calls the model", async () => {

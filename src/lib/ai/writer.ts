@@ -5,6 +5,7 @@
  * configured provider; calling it without one throws `NoLanguageModelError`.
  */
 
+import type { ReasoningEffort } from "@/lib/ai/reasoningEffort";
 import {
   getFirstConfiguredLanguageModel,
   NoLanguageModelError,
@@ -94,11 +95,14 @@ export const writeObject = async <OBJECT>({
   schema,
   instructions,
   prompt,
+  reasoning,
   ...generation
 }: Generation & {
   schema: FlexibleSchema<OBJECT>;
   instructions?: Instructions;
   prompt: string;
+  /** Overrides the configured reasoning effort for this call. */
+  reasoning?: ReasoningEffort;
 }): Promise<OBJECT> => {
   const model = await chooseModel(generation);
   const fields = logFields(generation, model);
@@ -109,6 +113,7 @@ export const writeObject = async <OBJECT>({
       output: Output.object({ schema }),
       instructions,
       prompt,
+      reasoning,
     });
     await recordUsage(generation, model, usage);
     logger.info({ ...fields, tokenUsage: usage }, "AI generation finished.");

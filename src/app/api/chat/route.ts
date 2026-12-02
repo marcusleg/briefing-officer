@@ -5,6 +5,11 @@ import {
 import { historyForModel } from "@/lib/ai/chat/conversation";
 import { createChatTools, type ChatUIMessage } from "@/lib/ai/chat/tools";
 import { buildChatSystemPrompt } from "@/lib/ai/prompts";
+import {
+  capReasoningEffort,
+  reasoningEffort,
+  VOICE_REASONING_EFFORT,
+} from "@/lib/ai/reasoningEffort";
 import { NoLanguageModelError, streamToReader } from "@/lib/ai/writer";
 import { isArticleId } from "@/lib/articleId";
 import { auth } from "@/lib/auth";
@@ -109,6 +114,9 @@ export async function POST(request: Request) {
           { tools },
         ),
         tools,
+        reasoning: voice
+          ? capReasoningEffort(reasoningEffort, VOICE_REASONING_EFFORT)
+          : undefined,
         stopWhen: stepCountIs(MAX_STEPS),
         abortSignal: request.signal,
         // The last allowed step cannot call tools, so the loop ends on text.

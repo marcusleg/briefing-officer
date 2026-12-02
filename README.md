@@ -147,12 +147,18 @@ speaks the next one, hands-free. Voice Mode is offered only when
 stored nor logged. The service must accept a request without a language and
 detect it.
 
+A pause of about 0.7 seconds ends a question and sends it.
+
 Each answer is read in the language its question was spoken in: by the speech
 API when `OPENAI_TTS_LANGUAGES` lists that language, otherwise by the browser's
 own voices for it. The language is the one the transcription service reports;
 when it reports none, the language model determines it from the transcript, at
-the cost of one extra model call per question. A language that cannot be
-determined is read as English.
+the cost of one extra model call per question, made while the answer is being
+written. A language that cannot be determined is read as English.
+
+Spoken answers reason at most at `low` effort, so they start sooner. This
+applies only when `AI_REASONING_EFFORT` sets a higher level: with
+`provider-default`, the provider's own level applies to them too.
 
 | Environment Variable  | Description                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------ |
