@@ -101,15 +101,17 @@ const NotInterestedButton = ({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          variant={variant}
-          size="icon"
-          className="cursor-pointer"
-          aria-label="Not interested"
-        >
-          <ThumbsDownIcon className="size-4" />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            variant={variant}
+            size="icon"
+            className="cursor-pointer"
+            aria-label="Not interested"
+          />
+        }
+      >
+        <ThumbsDownIcon className="size-4" />
       </PopoverTrigger>
 
       <PopoverContent className="flex w-80 flex-col gap-3">
