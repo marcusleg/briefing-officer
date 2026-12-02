@@ -85,9 +85,10 @@ const Dashboard = () => {
       {!isMobile && (
         <ToggleGroup
           className="mx-auto"
-          onValueChange={(value) => setSelectedRange(value as DateRangePreset)}
-          type="single"
-          value={selectedRange}
+          onValueChange={(value) =>
+            setSelectedRange(value[0] as DateRangePreset)
+          }
+          value={[selectedRange]}
           variant="outline"
         >
           {Object.values(DateRangePreset).map((range) => (
