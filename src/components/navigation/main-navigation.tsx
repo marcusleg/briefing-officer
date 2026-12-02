@@ -40,9 +40,9 @@ const MainNavigation = async () => {
     },
     { href: "/feed/history", icon: HistoryIcon, label: "History" },
     {
-      href: "/feed/archived",
+      href: "/feed/archive",
       icon: ArchiveIcon,
-      label: "Archived Articles",
+      label: "Archive",
     },
     // No badge: unlike Read Later this is not a queue to work down, and the
     // count only ever grows.

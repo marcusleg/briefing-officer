@@ -113,7 +113,7 @@ export const archiveArticle = async (articleId: number) => {
   );
 
   revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/archived");
+  revalidatePath("/feed/archive");
   revalidatePath("/feed");
 };
 
@@ -125,6 +125,6 @@ export const unarchiveArticle = async (articleId: number) => {
   );
 
   revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/archived");
+  revalidatePath("/feed/archive");
   revalidatePath("/feed");
 };
