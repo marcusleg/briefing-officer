@@ -1,4 +1,4 @@
-FROM docker.io/library/node:26.13.0 AS build
+FROM docker.io/library/node:26.13.1 AS build
 WORKDIR /app
 
 ENV AUTH_SECRET="any-value-will-do-at-build-time1"
@@ -28,7 +28,7 @@ RUN npx prisma db push
 RUN npm run build
 
 
-FROM docker.io/library/node:26.13.0-slim
+FROM docker.io/library/node:26.13.1-slim
 WORKDIR /app
 
 ENV NODE_ENV=production
