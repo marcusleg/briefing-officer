@@ -416,6 +416,41 @@ describe("ChatMessage", () => {
     expect(screen.getAllByText("Alphabet beats").length).toBeGreaterThan(0);
   });
 
+  it("names the feeds and categories a search was limited to", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChatMessage
+        answering
+        message={assistant([
+          searchPart("output-available", {
+            input: {
+              terms: ["Mesa"],
+              feeds: [4],
+              sort: "relevance",
+              limit: 10,
+            },
+            output: { results: [], more: false, scope: ["Phoronix"] },
+          }),
+          searchPart("input-available", {
+            input: { categories: [2], sort: "newest", limit: 10 },
+          }),
+          searchPart("output-available", {
+            input: { categories: [2], sort: "newest", limit: 10 },
+            output: { results: [], more: false, scope: ["Linux", "LWN"] },
+          }),
+        ])}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Searched: Linux, LWN" }),
+    );
+
+    expect(screen.getByText("Searched: Mesa · Phoronix")).toBeInTheDocument();
+    expect(screen.getByText("Searching…")).toBeInTheDocument();
+    expect(screen.getAllByText("Searched: Linux, LWN")).toHaveLength(2);
+  });
+
   it("keeps the steps collapsed while the answer moves between tool calls", () => {
     const running = searchPart("input-available", {
       toolCallId: "call-1",

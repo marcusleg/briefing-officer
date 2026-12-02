@@ -1,4 +1,7 @@
-import { getOpenedArticleForUser } from "@/lib/ai/chat/articleTools";
+import {
+  getFeedGroupsForUser,
+  getOpenedArticleForUser,
+} from "@/lib/ai/chat/articleTools";
 import { historyForModel } from "@/lib/ai/chat/conversation";
 import { createChatTools, type ChatUIMessage } from "@/lib/ai/chat/tools";
 import { buildChatSystemPrompt } from "@/lib/ai/prompts";
@@ -98,6 +101,7 @@ export async function POST(request: Request) {
         instructions: buildChatSystemPrompt({
           today: new Date(),
           article,
+          feeds: await getFeedGroupsForUser(userId),
           voice,
         }),
         messages: await convertToModelMessages(

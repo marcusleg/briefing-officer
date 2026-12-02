@@ -124,10 +124,22 @@ const MAX_RESULTS_SHOWN = 5;
 const searchArticlesInput = z.object({
   terms: z
     .array(z.string().min(1))
-    .min(1)
     .max(10)
+    .optional()
     .describe(
-      "Words, names, phrases, abbreviations or stock tickers to look for. Articles matching more terms rank higher, so include synonyms.",
+      "Words, names, phrases, abbreviations or stock tickers to look for. Articles matching more terms rank higher, so include synonyms. Leave out to list the newest articles of the given feeds or categories.",
+    ),
+  feeds: z
+    .array(z.number().int())
+    .max(50)
+    .optional()
+    .describe("Only articles from these feeds, by id from the feed list."),
+  categories: z
+    .array(z.number().int())
+    .max(50)
+    .optional()
+    .describe(
+      "Only articles from feeds in these categories, by id from the feed list.",
     ),
   from: z.iso
     .date()
@@ -164,24 +176,43 @@ const searchedTerms = (input: SearchInput | undefined) =>
 const searchedRange = (input: SearchInput | undefined) => {
   const from = input?.from;
   const to = input?.to;
-  return from || to ? ` · ${from ?? "…"} – ${to ?? "today"}` : "";
+  return from || to ? `${from ?? "…"} – ${to ?? "today"}` : "";
 };
+
+/** "mesa · Phoronix · 2026-01-01 – today", leaving out what's not given. */
+const describeSearch = (input: SearchInput | undefined, scope: string[] = []) =>
+  [searchedTerms(input), scope.join(", "), searchedRange(input)]
+    .filter(Boolean)
+    .join(" · ");
+
+/** The categories and feeds a finished search was limited to. */
+const searchScope = (output: SearchArticlesOutput) =>
+  "scope" in output && Array.isArray(output.scope)
+    ? output.scope.filter((name) => typeof name === "string")
+    : [];
 
 export const chatTools = {
   searchArticles: activityTool<SearchArticlesOutput>()({
     description:
-      "Full-text search over the reader's articles (title, lead and article text). Returns the best matches with their lead, a snippet and a link path.",
+      "Full-text search over the reader's articles (title, lead and article text), optionally limited to some feeds or categories. Without terms, lists the newest articles of the given feeds or categories. Returns the matches with their lead, a link path and, for terms, a snippet; `more` tells whether more articles matched than were returned.",
     inputSchema: searchArticlesInput,
     compact: (output) =>
       "results" in output && Array.isArray(output.results)
-        ? { results: output.results.flatMap((r) => asReference(r) ?? []) }
+        ? {
+            results: output.results.flatMap((r) => asReference(r) ?? []),
+            more: output.more,
+            scope: output.scope,
+          }
         : output,
     activity: {
-      running: (input) => `Searching: ${searchedTerms(input)}…`,
+      running: (input) => {
+        const terms = searchedTerms(input);
+        return terms ? `Searching: ${terms}…` : "Searching…";
+      },
       done: (input, output) =>
         "error" in output
           ? "Search failed"
-          : `Searched: ${searchedTerms(input)}${searchedRange(input)}`,
+          : `Searched: ${describeSearch(input, searchScope(output))}`,
       failed: "Search failed",
       found: (output) =>
         "error" in output

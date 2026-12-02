@@ -19,6 +19,7 @@ type IndexableArticle = Prisma.ArticleGetPayload<{
 const toSearchDocument = (article: IndexableArticle): SearchDocument => ({
   articleId: article.id,
   userId: article.userId,
+  feedId: article.feedId,
   title: article.title,
   lead: article.lead?.text ?? "",
   body: article.scrape?.textContent ?? article.description ?? "",
