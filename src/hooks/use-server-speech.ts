@@ -1,5 +1,6 @@
 import type { SpeechControls } from "@/hooks/speech-controls";
 import {
+  type AudioElementListener,
   INITIAL_SERVER_SPEECH_SNAPSHOT,
   ServerSpeechQueue,
   type SpeechQueue,
@@ -20,14 +21,18 @@ const getServerSnapshot = () => INITIAL_SERVER_SPEECH_SNAPSHOT;
  *
  * The queue is bound to the subject it was created for. Each instance owns its
  * own <audio> element, so the overlap a client-side navigation creates needs no
- * coordination between pages.
+ * coordination between pages. `onAudioElement` learns of that element once it
+ * is created, such as to measure what it plays.
  */
-export function useServerSpeech(subject: SpeechSubject): SpeechControls {
+export function useServerSpeech(
+  subject: SpeechSubject,
+  onAudioElement?: AudioElementListener,
+): SpeechControls {
   const [queue] = React.useState((): SpeechQueue => {
     const format = findStreamFormat();
     return format
-      ? new StreamSpeechQueue(subject, format)
-      : new ServerSpeechQueue(subject);
+      ? new StreamSpeechQueue(subject, format, onAudioElement)
+      : new ServerSpeechQueue(subject, onAudioElement);
   });
   const state = React.useSyncExternalStore(
     queue.subscribe,

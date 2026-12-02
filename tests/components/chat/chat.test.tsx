@@ -32,6 +32,7 @@ vi.mock("@/lib/voice-listener", () => ({
     }
     listen = vi.fn();
     close = vi.fn();
+    loudness = () => 0;
   },
 }));
 vi.mock("@/app/chat/actions", () => ({
@@ -106,7 +107,7 @@ describe("Chat", () => {
     ).toBeInTheDocument();
   });
 
-  it("replaces the prompt with Voice Mode and hides Read aloud meanwhile", async () => {
+  it("covers the conversation and the prompt with Voice Mode until it ends, keeping both", async () => {
     const user = userEvent.setup();
     const audio = { resume: vi.fn(() => Promise.resolve()), close: vi.fn() };
     vi.stubGlobal(
@@ -120,19 +121,26 @@ describe("Chat", () => {
     expect(
       screen.getByRole("button", { name: "Read aloud" }),
     ).toBeInTheDocument();
+    await user.type(box(), "A draft");
 
     await user.click(screen.getByRole("button", { name: "Voice Mode" }));
 
     expect(audio.resume).toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent("Listening…");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("log")).not.toBeInTheDocument();
+    // Covered, not unmounted.
+    expect(screen.getByRole("log", { hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "End" })).toHaveFocus();
     expect(
       screen.queryByRole("button", { name: "Read aloud" }),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "End" }));
 
-    expect(box()).toBeInTheDocument();
+    expect(box()).toHaveValue("A draft");
+    expect(screen.getByRole("button", { name: "Voice Mode" })).toHaveFocus();
+    expect(screen.getByRole("log")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Read aloud" }),
     ).toBeInTheDocument();
@@ -164,6 +172,26 @@ describe("Chat", () => {
       { text: "And Alphabet?" },
       typed,
     );
+  });
+
+  it("returns focus to the prompt when Voice Mode ends while an answer is written", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function () {
+        return { resume: () => Promise.resolve(), close: vi.fn() };
+      }),
+    );
+    const { rerender } = render(<Chat speechEngine="server" offerVoiceMode />);
+    await user.click(screen.getByRole("button", { name: "Voice Mode" }));
+    act(() => voiceListener.callbacks?.onQuestion("What's new?", "en"));
+    mockChat({ status: "streaming", messages: oneExchange });
+    rerender(<Chat speechEngine="server" offerVoiceMode />);
+
+    await user.click(screen.getByRole("button", { name: "End" }));
+
+    expect(screen.getByRole("button", { name: "Voice Mode" })).toBeDisabled();
+    expect(box()).toHaveFocus();
   });
 
   it("retries a failed Voice Mode answer in the normal style, outside Voice Mode", async () => {

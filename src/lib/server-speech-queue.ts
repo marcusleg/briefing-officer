@@ -58,6 +58,9 @@ export interface SpeechQueue {
   dispose: () => void;
 }
 
+/** Learns of the <audio> element a queue plays through, once it is created. */
+export type AudioElementListener = (element: HTMLAudioElement) => void;
+
 /**
  * What the text being read is: about an article, read in the article's
  * language, or text of its own, such as a chat answer, read in `language`.
@@ -99,8 +102,11 @@ export class ServerSpeechQueue implements SpeechQueue {
   private snapshot = INITIAL_SERVER_SPEECH_SNAPSHOT;
   private listeners = new Set<() => void>();
 
-  constructor(subject: SpeechSubject) {
+  private readonly onAudioElement: AudioElementListener | undefined;
+
+  constructor(subject: SpeechSubject, onAudioElement?: AudioElementListener) {
     this.subject = subject;
+    this.onAudioElement = onAudioElement;
   }
 
   subscribe = (listener: () => void) => {
@@ -186,6 +192,7 @@ export class ServerSpeechQueue implements SpeechQueue {
       element.addEventListener("ended", this.handleEnded);
       element.addEventListener("error", this.handleElementError);
       this.element = element;
+      this.onAudioElement?.(element);
     }
     return this.element;
   }

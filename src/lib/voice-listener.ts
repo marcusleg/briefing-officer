@@ -1,4 +1,5 @@
 import { DEFAULT_LANGUAGE } from "@/lib/language";
+import { loudnessOf } from "@/lib/loudness";
 import type { MicVAD } from "@ricky0123/vad-web";
 
 /** The longest question Voice Mode records and /api/transcription accepts, in seconds. */
@@ -95,6 +96,9 @@ export class VoiceListener {
   #speechTimer: ReturnType<typeof setTimeout> | undefined;
   #request: AbortController | undefined;
   #closed = false;
+  // How loud the reader is speaking, while they are.
+  #loudness = 0;
+  #hearing = false;
 
   /** `context` plays the tone and hears the mic; the listener never closes it. */
   constructor(context: AudioContext, events: VoiceListenerEvents) {
@@ -133,6 +137,12 @@ export class VoiceListener {
     this.#waitForSpeech();
   }
 
+  /**
+   * How loud the reader is speaking right now, from 0 to 1, and 0 whenever no
+   * speech is being heard.
+   */
+  loudness = () => (this.#hearing ? this.#loudness : 0);
+
   /** Stops recording and any transcription, and releases the mic. */
   close() {
     if (this.#closed) return;
@@ -158,6 +168,9 @@ export class VoiceListener {
           startOnLoad: false,
           // Pausing mid-question, at the length limit, hands over what was said.
           submitUserSpeechOnPause: true,
+          onFrameProcessed: (_, frame) => {
+            this.#loudness = loudnessOf(frame);
+          },
           onSpeechStart: () => this.#hearSpeech(),
           onVADMisfire: () => this.#waitForSpeech(),
           onSpeechEnd: (audio) => void this.#finishSpeech(audio),
@@ -168,6 +181,7 @@ export class VoiceListener {
   }
 
   #waitForSpeech() {
+    this.#hearing = false;
     this.#clearTimers();
     this.#silenceTimer = setTimeout(() => {
       if (this.#closed) return;
@@ -176,6 +190,7 @@ export class VoiceListener {
   }
 
   #hearSpeech() {
+    this.#hearing = true;
     this.#clearTimers();
     this.#speechTimer = setTimeout(
       () => void this.#vad?.then((vad) => vad.pause()),
@@ -184,6 +199,7 @@ export class VoiceListener {
   }
 
   async #finishSpeech(audio: Float32Array) {
+    this.#hearing = false;
     if (this.#closed) return;
     this.#clearTimers();
     const vad = await this.#vad;

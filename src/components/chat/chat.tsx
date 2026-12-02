@@ -192,7 +192,9 @@ const Chat = ({
 
   const busy = status === "submitted" || status === "streaming";
 
-  // While Voice Mode is on, it takes the prompt's place.
+  // While Voice Mode is on, it covers the conversation and the prompt. They
+  // stay mounted beneath it, so the conversation keeps following the latest
+  // answer and a draft in the prompt survives.
   const [voiceModeOn, setVoiceModeOn] = useState(false);
   const endVoiceMode = useCallback(() => setVoiceModeOn(false), []);
   // Voice Mode's tone and microphone share one audio context. Phones let it
@@ -323,6 +325,24 @@ const Chat = ({
   };
 
   const isEmpty = messages.length === 0 && !article;
+  const voiceModeShown = voiceModeOn && voiceAudio !== null;
+  // Focus returns to the button that started Voice Mode once it is uncovered,
+  // or to the prompt while an answer still being written disables the button.
+  const voiceModeButton = useRef<HTMLButtonElement>(null);
+  const prompt = useRef<HTMLDivElement>(null);
+  const voiceModeWasShown = useRef(false);
+  useEffect(() => {
+    if (voiceModeWasShown.current && !voiceModeShown) {
+      const button = voiceModeButton.current;
+      if (button && !button.disabled) button.focus();
+      else prompt.current?.querySelector("textarea")?.focus();
+    }
+    voiceModeWasShown.current = voiceModeShown;
+  }, [voiceModeShown]);
+  // What Voice Mode covers can be neither reached nor read meanwhile.
+  const covered = voiceModeShown
+    ? { inert: true, "aria-hidden": true as const }
+    : {};
 
   // A fresh chat centers the prompt; once there is a conversation the prompt
   // moves to the bottom. The input stays the last child either way, so React
@@ -330,12 +350,30 @@ const Chat = ({
   return (
     <div
       className={cn(
-        "flex h-full min-h-0 flex-1 flex-col gap-2",
+        "relative flex h-full min-h-0 flex-1 flex-col gap-2",
         isEmpty && "justify-center gap-6 pb-[10vh]",
       )}
     >
+      {voiceModeShown && (
+        <VoiceMode
+          audioContext={voiceAudio}
+          serverSpeechLanguages={serverSpeechLanguages}
+          messages={messages}
+          status={status}
+          // Asked aloud, so the answer is written to be heard.
+          ask={(question) =>
+            void sendMessage({ text: question }, { body: { voice: true } })
+          }
+          stopAnswer={() => void stop()}
+          onEnd={endVoiceMode}
+        />
+      )}
+
       {isEmpty ? (
-        <div className="max-w-content mx-auto flex w-full flex-col gap-1 text-center">
+        <div
+          className="max-w-content mx-auto flex w-full flex-col gap-1 text-center"
+          {...covered}
+        >
           <h2 className="text-xl font-semibold">
             What would you like to know?
           </h2>
@@ -345,7 +383,10 @@ const Chat = ({
           </p>
         </div>
       ) : (
-        <div className="max-w-content mx-auto flex w-full justify-end">
+        <div
+          className="max-w-content mx-auto flex w-full justify-end"
+          {...covered}
+        >
           {article ? (
             // Starting over here would ask for the text summary again.
             <Link
@@ -368,6 +409,7 @@ const Chat = ({
         className={cn("min-h-0", isEmpty && "hidden")}
         contextRef={conversation}
         targetScrollTop={scrollTarget}
+        {...covered}
       >
         <ConversationContent className="max-w-content mx-auto w-full gap-6 px-0">
           {header}
@@ -452,52 +494,43 @@ const Chat = ({
       </Conversation>
 
       <div
+        ref={prompt}
         className="max-w-content mx-auto w-full"
         onPasteCapture={keepPastedFilesOut}
         onDragOverCapture={keepDroppedFilesOut}
         onDropCapture={keepDroppedFilesOut}
+        {...covered}
       >
-        {voiceModeOn && voiceAudio ? (
-          <VoiceMode
-            audioContext={voiceAudio}
-            serverSpeechLanguages={serverSpeechLanguages}
-            messages={messages}
-            status={status}
-            // Asked aloud, so the answer is written to be heard.
-            ask={(question) =>
-              void sendMessage({ text: question }, { body: { voice: true } })
+        <PromptInput
+          onSubmit={handleSubmit}
+          maxFiles={0}
+          className={promptSurface}
+        >
+          <PromptInputTextarea
+            aria-label={
+              article ? "Ask about this article" : "Ask about your articles"
             }
-            stopAnswer={() => void stop()}
-            onEnd={endVoiceMode}
+            placeholder={
+              article ? "Ask about this article…" : "Ask about your articles…"
+            }
+            onKeyDown={handleKeyDown}
           />
-        ) : (
-          <PromptInput
-            onSubmit={handleSubmit}
-            maxFiles={0}
-            className={promptSurface}
-          >
-            <PromptInputTextarea
-              aria-label={
-                article ? "Ask about this article" : "Ask about your articles"
-              }
-              placeholder={
-                article ? "Ask about this article…" : "Ask about your articles…"
-              }
-              onKeyDown={handleKeyDown}
-            />
-            <PromptInputFooter className="justify-end gap-1">
-              {offerVoiceMode && (
-                <VoiceModeButton disabled={busy} onClick={startVoiceMode} />
-              )}
-              {/* After an error the button still sends, so it keeps the Send icon. */}
-              <PromptInputSubmit
-                status={busy ? status : "ready"}
-                onStop={() => void stop()}
-                aria-label={busy ? "Stop" : "Send"}
+          <PromptInputFooter className="justify-end gap-1">
+            {offerVoiceMode && (
+              <VoiceModeButton
+                ref={voiceModeButton}
+                disabled={busy}
+                onClick={startVoiceMode}
               />
-            </PromptInputFooter>
-          </PromptInput>
-        )}
+            )}
+            {/* After an error the button still sends, so it keeps the Send icon. */}
+            <PromptInputSubmit
+              status={busy ? status : "ready"}
+              onStop={() => void stop()}
+              aria-label={busy ? "Stop" : "Send"}
+            />
+          </PromptInputFooter>
+        </PromptInput>
       </div>
     </div>
   );

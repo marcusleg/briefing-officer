@@ -292,7 +292,12 @@ describe("ReadAloud with the browser's voices", () => {
 });
 
 describe("SpeakAnswer while the answer is being written", () => {
-  const callbacks = () => ({ onEnd: vi.fn(), onFailure: vi.fn() });
+  const callbacks = () => ({
+    onEnd: vi.fn(),
+    onFailure: vi.fn(),
+    onHeard: vi.fn(),
+    onAudioElement: vi.fn(),
+  });
 
   /**
    * Renders the answer as it was written so far, returning a rerender for
@@ -300,7 +305,7 @@ describe("SpeakAnswer while the answer is being written", () => {
    */
   const speak = (
     engine: SpeechEngine,
-    { onEnd, onFailure }: ReturnType<typeof callbacks>,
+    { onEnd, onFailure, onHeard, onAudioElement }: ReturnType<typeof callbacks>,
     {
       language = "en",
       serverLanguages = engine === "server" ? ["en"] : [],
@@ -314,6 +319,8 @@ describe("SpeakAnswer while the answer is being written", () => {
         complete={complete}
         onEnd={onEnd}
         onFailure={onFailure}
+        onHeard={onHeard}
+        onAudioElement={onAudioElement}
       />
     );
     const { rerender } = render(answer(""));
@@ -352,6 +359,40 @@ describe("SpeakAnswer while the answer is being written", () => {
     await settle();
     expect(reading.onEnd).toHaveBeenCalledTimes(1);
     expect(reading.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("tells once when the answer starts to be heard, and hands over the server voice's element", async () => {
+    const speech = installServerSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading);
+
+    write("Alphabet rose. Analysts expected less.", true);
+    expect(reading.onHeard).not.toHaveBeenCalled();
+
+    speech.requests[0].respond();
+    await settle();
+    expect(reading.onHeard).toHaveBeenCalledTimes(1);
+    expect(reading.onAudioElement).toHaveBeenCalledExactlyOnceWith(
+      speech.audio(),
+    );
+
+    speech.requests[1].respond();
+    act(() => speech.audio().finish());
+    await settle();
+    expect(reading.onHeard).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells when the browser's voice starts to read the answer", () => {
+    const engine = installSpeechEngine();
+    const reading = callbacks();
+    const write = speak("browser", reading);
+
+    write("Alphabet rose.", true);
+    expect(reading.onHeard).not.toHaveBeenCalled();
+
+    act(() => engine.spoken()[0].onstart!());
+    expect(reading.onHeard).toHaveBeenCalledTimes(1);
+    expect(reading.onAudioElement).not.toHaveBeenCalled();
   });
 
   it("waits for the rest of the answer after reading what was complete", async () => {
