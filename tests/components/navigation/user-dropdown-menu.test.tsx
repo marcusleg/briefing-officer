@@ -24,6 +24,8 @@ const openMenu = async () => {
     </SidebarProvider>,
   );
   await user.click(screen.getByRole("button", { name: "Demo User" }));
+  // Base UI renders the menu a moment after the click.
+  await screen.findByRole("menu");
   return user;
 };
 
@@ -79,7 +81,9 @@ describe("UserDropdownMenu", () => {
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Demo User" }));
-    await user.click(screen.getByRole("menuitem", { name: "Import OPML" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Import OPML" }),
+    );
 
     expect(
       await screen.findByRole("dialog", { name: "Import OPML" }),

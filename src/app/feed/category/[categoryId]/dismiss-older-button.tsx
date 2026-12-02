@@ -37,20 +37,23 @@ const DismissOlderCategoryButton = ({
 
   return (
     <DropdownMenu onOpenChange={setIsOpen} open={isOpen}>
-      <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button
-          className="cursor-pointer"
-          disabled={disabled}
-          variant="outline"
-        >
-          <CheckIcon className="mr-2 size-4" />
-          Dismiss
-          {isOpen ? (
-            <ChevronDownIcon className="ml-2 size-4 rotate-180 transition-transform" />
-          ) : (
-            <ChevronDownIcon className="ml-2 size-4 transition-transform" />
-          )}
-        </Button>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        render={
+          <Button
+            className="cursor-pointer"
+            disabled={disabled}
+            variant="outline"
+          />
+        }
+      >
+        <CheckIcon className="mr-2 size-4" />
+        Dismiss
+        {isOpen ? (
+          <ChevronDownIcon className="ml-2 size-4 rotate-180 transition-transform" />
+        ) : (
+          <ChevronDownIcon className="ml-2 size-4 transition-transform" />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuItem onClick={() => handleClick(0)}>

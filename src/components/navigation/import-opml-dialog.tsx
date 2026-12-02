@@ -56,7 +56,7 @@ const SkippedFeeds = ({
 
 /**
  * Controlled so it can live next to the menu that opens it rather than inside
- * it: a Radix dropdown unmounts its items when it closes, which would take a
+ * it: a dropdown menu unmounts its items when it closes, which would take a
  * dialog nested in a menu item down with it.
  */
 const ImportOpmlDialog = ({ open, onOpenChange }: ImportOpmlDialogProps) => {
