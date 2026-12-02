@@ -257,14 +257,16 @@ const FeedForm = ({ editFeed, onSubmitComplete }: FeedFormProps) => {
           />
 
           <div className="flex flex-row justify-end gap-2">
-            <DialogClose asChild>
-              <Button
-                className="w-24 cursor-pointer"
-                disabled={submitting}
-                variant="secondary"
-              >
-                Cancel
-              </Button>
+            <DialogClose
+              render={
+                <Button
+                  className="w-24 cursor-pointer"
+                  disabled={submitting}
+                  variant="secondary"
+                />
+              }
+            >
+              Cancel
             </DialogClose>
             <Button
               className="w-24 cursor-pointer"

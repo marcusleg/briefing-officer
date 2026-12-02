@@ -12,7 +12,7 @@ import {
 import { useState } from "react";
 
 interface AddCategoryFormDialogTriggerProps {
-  children: React.ReactNode;
+  children: React.ReactElement;
 }
 
 const AddCategoryFormDialogTrigger = ({
@@ -22,7 +22,7 @@ const AddCategoryFormDialogTrigger = ({
 
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogTrigger render={children} />
 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>

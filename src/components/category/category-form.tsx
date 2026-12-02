@@ -73,10 +73,10 @@ const CategoryForm = ({
           />
 
           <div className="flex flex-row justify-end gap-2">
-            <DialogClose asChild>
-              <Button disabled={submitting} variant="secondary">
-                Cancel
-              </Button>
+            <DialogClose
+              render={<Button disabled={submitting} variant="secondary" />}
+            >
+              Cancel
             </DialogClose>
             <Button disabled={submitting} type="submit">
               {submitting ? (
