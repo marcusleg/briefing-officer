@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.23.0](https://github.com/marcusleg/briefing-officer/compare/v0.22.0...v0.23.0) (2026-12-02)
+
+### Features
+
+- Talk to the chat hands-free with Voice Mode. Tap the waveform button next to
+  Send, ask a question out loud, and hear a short spoken answer, read sentence
+  by sentence while it is still being written and in the language you asked
+  in. Listening resumes after each answer and ends after 30 seconds of silence.
+  Voice Mode needs a speech-to-text service: set `OPENAI_STT_MODEL` (with
+  optional `OPENAI_STT_BASE_URL` and `OPENAI_STT_API_KEY`).
+  ([#901](https://github.com/marcusleg/briefing-officer/pull/901), [#902](https://github.com/marcusleg/briefing-officer/pull/902), [#903](https://github.com/marcusleg/briefing-officer/pull/903),
+  [#904](https://github.com/marcusleg/briefing-officer/pull/904), closes [#896](https://github.com/marcusleg/briefing-officer/issues/896), [#897](https://github.com/marcusleg/briefing-officer/issues/897),
+  [#898](https://github.com/marcusleg/briefing-officer/issues/898), [#899](https://github.com/marcusleg/briefing-officer/issues/899))
+- The chat now dismisses articles, marks them unread or saves them for later
+  right away instead of waiting for you to click Apply. Ask it to undo the
+  change and it puts each article back to the status it had before.
+  ([#900](https://github.com/marcusleg/briefing-officer/pull/900), closes [#895](https://github.com/marcusleg/briefing-officer/issues/895))
+- Copy a chat answer to the clipboard with the Copy button next to Read aloud.
+  Headings, lists and article links survive the paste.
+  ([#870](https://github.com/marcusleg/briefing-officer/pull/870))
+- A feed's View menu now also shows its Read Later and Dismissed articles.
+  ([#893](https://github.com/marcusleg/briefing-officer/pull/893), closes [#889](https://github.com/marcusleg/briefing-officer/issues/889))
+- Long article lists (Filtered, History, Archived, and a feed's Dismissed,
+  Filtered and All articles) show 50 articles per page, with Older and Newer
+  links below the list. The count in the title covers the whole list.
+  ([#894](https://github.com/marcusleg/briefing-officer/pull/894), closes [#890](https://github.com/marcusleg/briefing-officer/issues/890))
+
+### Bug Fixes
+
+- Fixed the known security vulnerabilities in dependencies that GitHub's
+  Dependabot reported: a denial of service in `ws` (GHSA-37g9-w4hg-h9qr) and
+  a command injection in `cross-spawn` (GHSA-ghv9-86vm-4v8m).
+  ([#906](https://github.com/marcusleg/briefing-officer/pull/906), [#907](https://github.com/marcusleg/briefing-officer/pull/907))
+
+### Dependencies
+
+- Updated Node.js to 26.13.1. ([#905](https://github.com/marcusleg/briefing-officer/pull/905))
+
 ## [0.22.0](https://github.com/marcusleg/briefing-officer/compare/v0.21.0...v0.22.0) (2026-11-22)
 
 ### ⚠ Breaking Changes
