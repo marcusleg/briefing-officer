@@ -3,6 +3,11 @@
  * read aloud in it.
  */
 
+import {
+  capReasoningEffort,
+  reasoningEffort,
+  VOICE_REASONING_EFFORT,
+} from "@/lib/ai/reasoningEffort";
 import { writeObject } from "@/lib/ai/writer";
 import { DEFAULT_LANGUAGE, normalizeLanguage } from "@/lib/language";
 import { z } from "zod";
@@ -15,8 +20,16 @@ const detectionSchema = z.object({
     ),
 });
 
-/** Asks the language model which language `transcript` is in. */
-const detectLanguage = async (transcript: string, userId: string) => {
+/**
+ * The language of a spoken question as an ISO 639-1 code, determined by the
+ * language model from its transcript, for when the speech-to-text service
+ * reported none. A language it cannot establish is English.
+ */
+export const detectSpokenLanguage = async (
+  transcript: string,
+  /** The reader the detection's tokens are recorded for. */
+  userId: string,
+): Promise<string> => {
   try {
     const { language } = await writeObject({
       userId,
@@ -25,36 +38,11 @@ const detectLanguage = async (transcript: string, userId: string) => {
       instructions:
         "Determine the language the reader's spoken question is written in. It was transcribed from speech, so it may lack punctuation or contain misheard words.",
       prompt: `<question>\n${transcript}\n</question>`,
+      reasoning: capReasoningEffort(reasoningEffort, VOICE_REASONING_EFFORT),
     });
-    return normalizeLanguage(language);
+    return normalizeLanguage(language) ?? DEFAULT_LANGUAGE;
   } catch {
-    // The writer logs the failure. The question is still answered, and read
-    // in English.
-    return null;
+    // The writer logs the failure. The answer is read in English.
+    return DEFAULT_LANGUAGE;
   }
-};
-
-/**
- * The language of a spoken question as an ISO 639-1 code. The one the
- * speech-to-text service reported is used when it holds one. Some services
- * report none, or only for longer recordings, and then the language model
- * determines it from the transcript. A language neither establishes is
- * English.
- */
-export const resolveSpokenLanguage = async ({
-  reported,
-  transcript,
-  userId,
-}: {
-  /** What the speech-to-text service reported, if anything. */
-  reported: string | undefined;
-  transcript: string;
-  /** The reader the detection's tokens are recorded for. */
-  userId: string;
-}): Promise<string> => {
-  const language =
-    normalizeLanguage(reported) ??
-    (transcript === "" ? null : await detectLanguage(transcript, userId));
-
-  return language ?? DEFAULT_LANGUAGE;
 };

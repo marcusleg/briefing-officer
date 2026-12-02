@@ -1,9 +1,9 @@
-import { resolveSpokenLanguage } from "@/lib/ai/spokenLanguage";
 import {
   getTranscriptionModel,
   reportingLanguage,
 } from "@/lib/ai/transcription";
 import { auth } from "@/lib/auth";
+import { normalizeLanguage } from "@/lib/language";
 import logger from "@/lib/logger";
 import { MAX_RECORDING_SECONDS } from "@/lib/voice-listener";
 import { wavDurationSeconds } from "@/lib/wav";
@@ -30,7 +30,9 @@ const textResponse = (text: string, status: number) =>
 /**
  * Transcribes one spoken question, sent as a WAV recording, and answers with
  * `{ text, language }`: the transcript and the ISO 639-1 code of the language
- * it is in, which the answer is read aloud in. The audio is passed to the
+ * it is in, which the answer is read aloud in. The language is null when the
+ * service reported none it recognizes; /api/spoken-language then determines
+ * it, while the answer is already being written. The audio is passed to the
  * speech-to-text service and nowhere else: it is neither stored nor logged.
  */
 export async function POST(request: Request) {
@@ -92,15 +94,11 @@ export async function POST(request: Request) {
     return textResponse("The speech-to-text service failed.", 502);
   }
 
-  const transcript = text.trim();
-  const language = await resolveSpokenLanguage({
-    reported: service.reportedLanguage(),
-    transcript,
-    userId: session.user.id,
-  });
-
   return Response.json(
-    { text: transcript, language },
+    {
+      text: text.trim(),
+      language: normalizeLanguage(service.reportedLanguage()),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -11,9 +11,8 @@ import { POST } from "@/app/api/transcription/route";
 import { substituteLanguageModel } from "@/lib/ai/writer";
 import { auth } from "@/lib/auth";
 import logger from "@/lib/logger";
-import { MockLanguageModelV4 } from "ai/test";
 import { createUser } from "../helpers/factories";
-import { answering, promptOf } from "../helpers/languageModel";
+import { answering } from "../helpers/languageModel";
 
 const SAMPLE_RATE = 16000;
 
@@ -134,7 +133,7 @@ describe("POST /api/transcription", () => {
     { name: "no language", reported: {} },
     { name: "an empty language", reported: { language: "" } },
   ])(
-    "detects the language from the transcript when the service reports $name",
+    "returns no language, without detecting one, when the service reports $name",
     async ({ reported }) => {
       const model = detecting("de");
       serviceResponse = () =>
@@ -144,39 +143,11 @@ describe("POST /api/transcription", () => {
 
       expect(await response.json()).toEqual({
         text: "Was gibt es Neues?",
-        language: "de",
+        language: null,
       });
-      expect(model.doGenerateCalls).toHaveLength(1);
-      expect(promptOf(model.doGenerateCalls[0])).toContain(
-        "Was gibt es Neues?",
-      );
+      expect(model.doGenerateCalls).toHaveLength(0);
     },
   );
-
-  it("falls back to English when the language cannot be determined", async () => {
-    detecting("und");
-    serviceResponse = () => Response.json({ text: "Hmm." });
-
-    const response = await POST(transcriptionRequest(wav(2)));
-
-    expect(await response.json()).toEqual({ text: "Hmm.", language: "en" });
-  });
-
-  it("falls back to English when the detection fails", async () => {
-    substituteLanguageModel(
-      new MockLanguageModelV4({
-        doGenerate: async () => {
-          throw new Error("model down");
-        },
-      }),
-    );
-    serviceResponse = () => Response.json({ text: "Hmm." });
-
-    const response = await POST(transcriptionRequest(wav(2)));
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ text: "Hmm.", language: "en" });
-  });
 
   it("sends the recording to the configured service with its own key", async () => {
     await POST(transcriptionRequest(wav(2)));
@@ -209,7 +180,7 @@ describe("POST /api/transcription", () => {
     const response = await POST(transcriptionRequest(wav(1)));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ text: "", language: "en" });
+    expect(await response.json()).toEqual({ text: "", language: null });
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 

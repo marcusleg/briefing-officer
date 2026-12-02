@@ -55,6 +55,32 @@ export const reasoningEffort = parseReasoningEffort(
   process.env.AI_REASONING_EFFORT,
 );
 
+// How much each level reasons, in order. A record, like the one above, so the
+// type checker fails here if the SDK adds or removes a level.
+const EFFORT_RANK: Record<
+  Exclude<ReasoningEffort, "provider-default">,
+  number
+> = { none: 0, minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 6 };
+
+/**
+ * The most a question asked aloud in Voice Mode reasons, in the answer and in
+ * determining its language: the reader waits in silence meanwhile.
+ */
+export const VOICE_REASONING_EFFORT = "low";
+
+/**
+ * `effort`, lowered to `cap` when it is higher. "provider-default" stays as it
+ * is: the model may not reason at all, and asking it to would fail the call
+ * or, on Anthropic, turn thinking on and slow it down.
+ */
+export const capReasoningEffort = (
+  effort: ReasoningEffort,
+  cap: Exclude<ReasoningEffort, "provider-default">,
+): ReasoningEffort =>
+  effort !== "provider-default" && EFFORT_RANK[effort] > EFFORT_RANK[cap]
+    ? cap
+    : effort;
+
 /**
  * Sends `reasoning` with every call made through the model, unless the call
  * sets its own. Hand-written rather than the SDK's defaultSettingsMiddleware,

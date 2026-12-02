@@ -9,7 +9,11 @@ import { useScreenWakeLock } from "@/hooks/use-screen-wake-lock";
 import { messageText } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { DEFAULT_LANGUAGE } from "@/lib/language";
-import { VoiceListener, type VoiceListenerFailure } from "@/lib/voice-listener";
+import {
+  type QuestionLanguage,
+  VoiceListener,
+  type VoiceListenerFailure,
+} from "@/lib/voice-listener";
 import type { ChatStatus } from "ai";
 import { AudioLinesIcon } from "lucide-react";
 import {
@@ -100,8 +104,10 @@ export const VoiceMode = ({
   // How many messages the conversation held when the last question was asked:
   // the question is at that index and its answer right after it.
   const [askedAt, setAskedAt] = useState(0);
-  // The answer is read in the language its question was asked in.
-  const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
+  // The answer is read in the language its question was asked in. It is
+  // undefined while that language is still being determined, and reading
+  // waits for it.
+  const [language, setLanguage] = useState<QuestionLanguage>(DEFAULT_LANGUAGE);
   // Whether the answer has started to be heard. Until then the app thinks.
   const [heard, setHeard] = useState(false);
   // Whether the voice reading the answer can be measured. Only the server
@@ -125,7 +131,7 @@ export const VoiceMode = ({
   );
 
   const handleQuestion = useEffectEvent(
-    (question: string, questionLanguage: string) => {
+    (question: string, questionLanguage: QuestionLanguage) => {
       setAskedAt(messages.length);
       setLanguage(questionLanguage);
       setHeard(false);
@@ -144,6 +150,7 @@ export const VoiceMode = ({
     const voice = new VoiceListener(audioContext, {
       onTranscribing: () => setPhase("transcribing"),
       onQuestion: handleQuestion,
+      onLanguage: setLanguage,
       onNothingHeard: () => setPhase("listening"),
       onSilence: handleSilence,
       onFailure: handleFailure,
@@ -215,7 +222,7 @@ export const VoiceMode = ({
           </Button>
         </div>
       </div>
-      {hasAnswer && (
+      {hasAnswer && language !== undefined && (
         <SpeakAnswer
           key={answer.id}
           serverLanguages={serverSpeechLanguages}
