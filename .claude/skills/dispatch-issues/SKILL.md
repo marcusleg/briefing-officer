@@ -4,24 +4,31 @@ description:
   Start an Opus implementer in its own herdr space and worktree for each
   unblocked ready-for-agent issue, at most 4 at a time; each one implements,
   gets reviewed, merges and reports back, and the dispatcher cleans up after
-  it and fills its slot. Run it periodically with `/loop 20m /dispatch-issues`.
+  it and fills its slot. A watcher wakes it when issues become ready; run it
+  with `/loop 1h /dispatch-issues` as a safety net.
 ---
 
 # Dispatch issues
 
-Run from the repository's main checkout. One run is one pass; `/loop 20m
-/dispatch-issues` repeats it so newly labeled or newly unblocked issues get
-picked up. The ready label is the user's approval: dispatch without asking.
+Run from the repository's main checkout. One run is one pass. Passes are
+event-driven; `/loop 1h /dispatch-issues` repeats them as a safety net. The
+ready label is the user's approval: dispatch without asking.
 
 Each dispatched issue gets a git worktree, a herdr space with an implementer
 that follows [`WORKER.md`](WORKER.md), and an assignee so later passes skip
 it. herdr-app and herdr-core (`hc`) are running whenever this skill is
 invoked.
 
-An implementer whose PR has merged reports `merged #<n>` to the dispatcher
-with `hc send`, then waits. When such a report arrives, run a pass right away:
-step 1 cleans the issue up and step 4 fills its slot. The loop catches
-implementers whose report never arrived.
+Two messages arrive in this session with `hc send`. When either arrives, run
+a pass right away:
+
+- `merged #<n>` from an implementer whose PR has merged: step 1 cleans the
+  issue up and step 4 fills its slot.
+- `ready #<n> ...` from the watcher (step 0), when issues become ready,
+  unassigned and unblocked: step 4 dispatches them if slots are free.
+
+The hourly loop catches reports that never arrived and restarts a watcher that
+died.
 
 Once per pass, with `<repo>` as the main checkout's directory name:
 
@@ -33,6 +40,28 @@ git fetch --prune origin
 
 Pruning drops references to branches GitHub has deleted, such as a merged
 PR's branch, so step 3 does not mistake them for work in progress.
+
+## 0. Keep a watcher running
+
+The watcher, [`watch.sh`](watch.sh), polls GitHub every minute and sends
+`ready #<n> ...` to this session when an issue joins the ready, unassigned and
+unblocked set. Each dispatcher has one:
+
+```sh
+hc ls --json --label dispatch.role=watcher --label dispatch.dispatcher=$HC_TERMINAL_ID
+```
+
+When that lists no live terminal, start one, with `<ready-label>` from step 3:
+
+```sh
+hc run --bg --no-notify \
+  --label dispatch.role=watcher --label dispatch.repo=$repo_id \
+  --label dispatch.dispatcher=$HC_TERMINAL_ID \
+  .claude/skills/dispatch-issues/watch.sh "$HC_TERMINAL_ID" <ready-label>
+```
+
+It ends with this session. A watcher that fails to start does not stop the
+pass: record the error for the report.
 
 ## 1. Clean up merged issues
 
@@ -138,7 +167,7 @@ When nothing was dispatched and nothing failed or was left for the user, report
 one line:
 `0 dispatched, <closed> closed, <running> running, <waiting> waiting for a slot, <skipped> skipped`.
 
-Otherwise list each closed issue, each dispatched issue with its space name and
-terminal ID, each failed issue with the step that failed and its error, the
-issues left for the user, the candidates waiting for a slot, and the skipped
-issues with their reasons.
+Otherwise list a watcher that failed to start, each closed issue, each
+dispatched issue with its space name and terminal ID, each failed issue with
+the step that failed and its error, the issues left for the user, the
+candidates waiting for a slot, and the skipped issues with their reasons.
