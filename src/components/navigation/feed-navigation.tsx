@@ -1,5 +1,6 @@
 import AddNavActions from "@/components/navigation/add-nav-actions";
 import AppSidebarMenuButton from "@/components/navigation/app-sidebar-menu-button";
+import FeedIcon from "@/components/navigation/feed-icon";
 import { Badge } from "@/components/ui/badge";
 import {
   SidebarGroup,
@@ -8,13 +9,21 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
-import type { Feed } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
 import { countArticlesByFeed } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
-import { NewspaperIcon, PauseIcon } from "lucide-react";
 import Link from "next/link";
 import React from "react";
+
+// Only whether an icon exists, not its bytes: the image loads from its route.
+const listedFeedInclude = {
+  icon: { select: { feedId: true } },
+} satisfies Prisma.FeedInclude;
+
+type ListedFeed = Prisma.FeedGetPayload<{
+  include: typeof listedFeedInclude;
+}>;
 
 const FeedNavigation = async () => {
   const userId = await getUserId();
@@ -25,6 +34,7 @@ const FeedNavigation = async () => {
   const uncategorizedFeeds = await prisma.feed.findMany({
     orderBy: { title: "asc" },
     where: { userId, feedCategoryId: null },
+    include: listedFeedInclude,
   });
 
   const categories = await prisma.feedCategory.findMany({
@@ -32,17 +42,23 @@ const FeedNavigation = async () => {
     include: {
       feeds: {
         orderBy: { title: "asc" },
+        include: listedFeedInclude,
       },
     },
   });
 
-  const menuItems = (feeds: Feed[]) =>
+  const menuItems = (feeds: ListedFeed[]) =>
     feeds.map((feed) => {
       const inboxCount = inboxCounts.get(feed.id) ?? 0;
       return (
         <SidebarMenuItem key={feed.id}>
           <AppSidebarMenuButton href={`/feed/${feed.id}`}>
-            {feed.autoRefresh ? <NewspaperIcon /> : <PauseIcon />}
+            <FeedIcon
+              feedId={feed.id}
+              iconCheckedAt={feed.iconCheckedAt}
+              hasIcon={feed.icon !== null}
+              paused={!feed.autoRefresh}
+            />
             <span
               className={`grow truncate ${feed.autoRefresh ? "" : "text-muted-foreground"}`}
             >

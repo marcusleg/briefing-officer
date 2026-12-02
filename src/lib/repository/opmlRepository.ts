@@ -178,6 +178,7 @@ export const importOpml = async (
   revalidatePath("/feed", "layout");
 
   await enqueueMany("REFRESH_FEED", createdFeedIds);
+  await enqueueMany("FETCH_FEED_ICON", createdFeedIds);
   wakeWorker();
 
   logger.info(

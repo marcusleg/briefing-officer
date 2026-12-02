@@ -1,5 +1,6 @@
 import {
   createScheduler,
+  enqueueDueFeedIcons,
   enqueueDueFeedRefreshes,
   enqueueMissingLeads,
   purgeOldArticles,
@@ -127,6 +128,35 @@ describe("enqueueMissingLeads", () => {
   });
 });
 
+describe("enqueueDueFeedIcons", () => {
+  it("queues feeds never checked or last checked over 30 days ago, paused ones too", async () => {
+    const unchecked = await createFeed({ userId, link: "https://a.example/x" });
+    const stale = await createFeed({
+      userId,
+      autoRefresh: false,
+      link: "https://b.example/x",
+    });
+    await prisma.feed.update({
+      where: { id: stale.id },
+      data: { iconCheckedAt: daysAgo(31) },
+    });
+    const fresh = await createFeed({ userId, link: "https://c.example/x" });
+    await prisma.feed.update({
+      where: { id: fresh.id },
+      data: { iconCheckedAt: daysAgo(29) },
+    });
+
+    const queued = await enqueueDueFeedIcons();
+
+    expect(queued).toBe(2);
+    const jobs = await prisma.job.findMany({ orderBy: { targetId: "asc" } });
+    expect(jobs.map((job) => [job.kind, job.targetId])).toEqual([
+      ["FETCH_FEED_ICON", unchecked.id],
+      ["FETCH_FEED_ICON", stale.id],
+    ]);
+  });
+});
+
 describe("purgeOldArticles", () => {
   it("deletes old articles except archived and read-later ones", async () => {
     const feed = await createFeed({ userId });
@@ -230,7 +260,9 @@ describe("createScheduler", () => {
 
     await scheduler.runOnce();
 
-    expect(await prisma.job.count()).toBe(1);
+    expect((await prisma.job.findMany()).map((job) => job.kind).sort()).toEqual(
+      ["FETCH_FEED_ICON", "REFRESH_FEED"],
+    );
     expect(wake).toHaveBeenCalledOnce();
     scheduler.stop();
   });

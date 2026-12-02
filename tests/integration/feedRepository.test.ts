@@ -152,6 +152,40 @@ describe("feedRepository.updateFeed", () => {
     expect(updated.autoRefresh).toBe(false);
     expect(await queuedRefreshes()).toEqual([feed.id]);
   });
+
+  it("drops the old icon and looks up a new one when the link changes", async () => {
+    const feed = await createFeed({ userId });
+    const unchanged = await createFeed({ userId });
+    for (const { id } of [feed, unchanged]) {
+      await prisma.feed.update({
+        where: { id },
+        data: {
+          iconCheckedAt: new Date(),
+          icon: { create: { data: Buffer.from("old"), type: "image/png" } },
+        },
+      });
+    }
+    const input = { interests: [], disinterests: [], autoRefresh: true };
+
+    await updateFeed(userId, feed.id, {
+      ...input,
+      title: "Moved",
+      link: "https://example.org/moved.xml",
+    });
+    await updateFeed(userId, unchanged.id, {
+      ...input,
+      title: "Renamed",
+      link: unchanged.link,
+    });
+
+    expect(
+      await prisma.feedIcon.findMany({ select: { feedId: true } }),
+    ).toEqual([{ feedId: unchanged.id }]);
+    const lookups = await prisma.job.findMany({
+      where: { kind: "FETCH_FEED_ICON" },
+    });
+    expect(lookups.map((job) => job.targetId)).toEqual([feed.id]);
+  });
 });
 
 describe("feedRepository.updateFeed with a denied link", () => {

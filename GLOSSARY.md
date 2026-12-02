@@ -25,6 +25,10 @@ _Avoid_: Sysadmin, host
 An RSS or Atom channel a reader has subscribed to.
 _Avoid_: Subscription
 
+**Feed Icon**:
+The small image that identifies the website a **Feed** belongs to.
+_Avoid_: Favicon, logo
+
 **Category**:
 A reader-named group of feeds.
 _Avoid_: Folder

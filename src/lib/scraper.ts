@@ -1,5 +1,5 @@
 import { Article, Feed } from "@/generated/prisma/client";
-import { ARTICLE_RETENTION_DAYS } from "@/lib/constants";
+import { ARTICLE_RETENTION_DAYS, BROWSER_USER_AGENT } from "@/lib/constants";
 import logger from "@/lib/logger";
 import {
   guardedFetch,
@@ -34,8 +34,7 @@ const http = axios.create({
   // proxy's address rather than the article's.
   proxy: false,
   headers: {
-    "User-Agent":
-      "Mozilla/5.0 (X11; Linux x86_64; rv:141.0) Gecko/20100101 Firefox/141.0",
+    "User-Agent": BROWSER_USER_AGENT,
     Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
     "Accept-Encoding": "gzip, deflate, br, zstd",
