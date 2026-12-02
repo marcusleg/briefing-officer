@@ -33,6 +33,32 @@ beforeEach(async () => {
 });
 
 describe("opmlRepository.importOpml", () => {
+  it("skips and reports entries in a denied network and imports the rest", async () => {
+    const result = await importOpml(
+      userId,
+      formWith(
+        opml(
+          feedOutline("Public", "https://public.example/feed") +
+            feedOutline("Router", "http://192.168.1.1/feed") +
+            feedOutline("Metadata", "http://169.254.169.254/latest"),
+        ),
+      ),
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      imported: 1,
+      skipped: 0,
+      categoriesCreated: 0,
+      unusable: [],
+      refused: ["Router", "Metadata"],
+    });
+    const feeds = await prisma.feed.findMany({ where: { userId } });
+    expect(feeds.map((feed) => feed.link)).toEqual([
+      "https://public.example/feed",
+    ]);
+  });
+
   it("creates feeds and categories from the file and reports the counts", async () => {
     const result = await importOpml(
       userId,
@@ -50,6 +76,7 @@ describe("opmlRepository.importOpml", () => {
       skipped: 0,
       categoriesCreated: 1,
       unusable: [],
+      refused: [],
     });
 
     const feeds = await prisma.feed.findMany({
@@ -151,6 +178,7 @@ describe("opmlRepository.importOpml", () => {
       skipped: 1,
       categoriesCreated: 0,
       unusable: [],
+      refused: [],
     });
     const feed = await prisma.feed.findFirstOrThrow({ where: { userId } });
     expect(feed.title).toBe("Original title");
@@ -207,6 +235,7 @@ describe("opmlRepository.importOpml", () => {
       skipped: 0,
       categoriesCreated: 0,
       unusable: ["Broken", "Gopher"],
+      refused: [],
     });
   });
 

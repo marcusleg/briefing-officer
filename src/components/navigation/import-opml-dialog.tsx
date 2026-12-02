@@ -33,6 +33,28 @@ const summarize = (result: Extract<OpmlImportResult, { ok: true }>) =>
   `${count(result.categoriesCreated, "category", "categories")} created.`;
 
 /**
+ * Titles of entries the import left out, under a heading. Renders nothing when
+ * there are none.
+ */
+const SkippedFeeds = ({
+  heading,
+  titles,
+}: {
+  heading: string;
+  titles: string[];
+}) =>
+  titles.length > 0 && (
+    <div className="flex flex-col gap-1 text-sm">
+      <p>{heading}</p>
+      <ul className="text-muted-foreground list-disc pl-5">
+        {titles.map((title, index) => (
+          <li key={`${index}-${title}`}>{title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+
+/**
  * Controlled so it can live next to the menu that opens it rather than inside
  * it: a Radix dropdown unmounts its items when it closes, which would take a
  * dialog nested in a menu item down with it.
@@ -100,16 +122,14 @@ const ImportOpmlDialog = ({ open, onOpenChange }: ImportOpmlDialogProps) => {
         {result?.ok ? (
           <div className="flex flex-col gap-4">
             <p className="text-sm">{summarize(result)}</p>
-            {result.unusable.length > 0 && (
-              <div className="flex flex-col gap-1 text-sm">
-                <p>Could not import:</p>
-                <ul className="text-muted-foreground list-disc pl-5">
-                  {result.unusable.map((title, index) => (
-                    <li key={`${index}-${title}`}>{title}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <SkippedFeeds
+              heading="This server doesn't allow fetching from:"
+              titles={result.refused}
+            />
+            <SkippedFeeds
+              heading="Could not import:"
+              titles={result.unusable}
+            />
             <div className="flex flex-row justify-end">
               <DialogClose asChild>
                 <Button className="w-24 cursor-pointer">Close</Button>

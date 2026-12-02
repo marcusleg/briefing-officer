@@ -7,6 +7,12 @@ vi.mock("htmlparser2", async (importOriginal) => ({
   parseFeed: vi.fn(),
 }));
 
+// The tests below stub the global fetch; the guard has tests of its own.
+vi.mock("@/lib/network/fetchGuard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/network/fetchGuard")>()),
+  guardedFetch: (url: string) => fetch(url),
+}));
+
 vi.mock("@/lib/prismaClient", () => {
   const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
   return {

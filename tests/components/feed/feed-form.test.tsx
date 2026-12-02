@@ -1,14 +1,15 @@
-import { getCategories, getFeedFilters } from "@/app/feed/actions";
+import { createFeed, getCategories, getFeedFilters } from "@/app/feed/actions";
 import FeedForm from "@/components/feed/feed-form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { Feed } from "@/generated/prisma/client";
 import { DEFAULT_DISINTERESTS } from "@/lib/feedFilters";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/feed/actions", () => ({
-  createFeed: vi.fn().mockResolvedValue(undefined),
-  updateFeed: vi.fn().mockResolvedValue(undefined),
+  createFeed: vi.fn().mockResolvedValue({ ok: true }),
+  updateFeed: vi.fn().mockResolvedValue({ ok: true }),
   getCategories: vi.fn(),
   getFeedFilters: vi.fn(),
 }));
@@ -20,11 +21,11 @@ afterEach(() => {
 // FeedForm relies on DialogClose from Radix, which throws if rendered outside
 // a Dialog — this mirrors how the app always mounts it, inside
 // add-feed-form-dialog-trigger.tsx / edit-feed-dialog.tsx.
-const renderForm = (editFeed?: Feed) =>
+const renderForm = (editFeed?: Feed, onSubmitComplete = vi.fn()) =>
   render(
     <Dialog open>
       <DialogContent>
-        <FeedForm editFeed={editFeed} onSubmitComplete={vi.fn()} />
+        <FeedForm editFeed={editFeed} onSubmitComplete={onSubmitComplete} />
       </DialogContent>
     </Dialog>,
   );
@@ -81,5 +82,29 @@ describe("FeedForm", () => {
         screen.queryByRole("button", { name: `Remove ${keyword}` }),
       ).toBeNull();
     }
+  });
+
+  it("shows a refused link as an error on the link field and stays open", async () => {
+    vi.mocked(getCategories).mockResolvedValue([]);
+    vi.mocked(createFeed).mockResolvedValueOnce({
+      ok: false,
+      linkError: "This server doesn't allow fetching from that address.",
+    });
+    const onSubmitComplete = vi.fn();
+    const user = userEvent.setup();
+
+    renderForm(undefined, onSubmitComplete);
+    await user.type(
+      screen.getByLabelText("Feed URL"),
+      "http://192.168.1.1/feed.xml",
+    );
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(
+      await screen.findByText(
+        "This server doesn't allow fetching from that address.",
+      ),
+    ).toBeInTheDocument();
+    expect(onSubmitComplete).not.toHaveBeenCalled();
   });
 });

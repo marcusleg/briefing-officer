@@ -43,6 +43,10 @@ spec:
               value: file:/data/database.sqlite
             - name: BASE_URL
               value: {{ include "briefing-officer.baseUrl" . | quote }}
+            {{- if not (kindIs "invalid" .Values.fetchDeniedNetworks) }}
+            - name: FETCH_DENIED_NETWORKS
+              value: {{ include "briefing-officer.deniedNetworks" . | fromJsonArray | join "," | default "none" | quote }}
+            {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

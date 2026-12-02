@@ -110,6 +110,7 @@
     "sonner": "^2.0.8",
     "streamdown": "^2.8.0",
     "tailwind-merge": "^3.7.0",
+    "undici": "^7.30.1",
     "unified": "^11.0.5",
     "unpdf": "^1.8.1",
     "use-stick-to-bottom": "^1.1.6",
