@@ -149,16 +149,20 @@ const NotInterestedButton = ({
         {unusedSuggestions.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {unusedSuggestions.map((suggestion) => (
-              <Badge key={suggestion} asChild variant="outline">
-                <button
-                  type="button"
-                  className="cursor-pointer"
-                  onClick={() =>
-                    handleKeywordsChange(sortKeywords([...added, suggestion]))
-                  }
-                >
-                  {suggestion}
-                </button>
+              <Badge
+                key={suggestion}
+                variant="outline"
+                render={
+                  <button
+                    type="button"
+                    className="cursor-pointer"
+                    onClick={() =>
+                      handleKeywordsChange(sortKeywords([...added, suggestion]))
+                    }
+                  />
+                }
+              >
+                {suggestion}
               </Badge>
             ))}
           </div>
