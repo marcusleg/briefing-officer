@@ -31,7 +31,9 @@ export interface ChatArticle extends ArticleReference {
 }
 
 export interface SearchArticlesInput {
-  terms: string[];
+  terms?: string[];
+  feeds?: number[];
+  categories?: number[];
   from?: string;
   to?: string;
   sort: SearchSort;
@@ -41,7 +43,15 @@ export interface SearchArticlesInput {
 }
 
 export type SearchArticlesOutput =
-  { results: (ChatArticle & { snippet: string })[] } | { error: string };
+  | {
+      /** A search for words has a snippet of the text that matched. */
+      results: (ChatArticle & { snippet?: string })[];
+      /** Whether more articles matched than `results` holds. */
+      more: boolean;
+      /** The categories and feeds the search was limited to, by name. */
+      scope?: string[];
+    }
+  | { error: string };
 
 export type GetArticleOutput =
   | (ChatArticle & { link: string; text: string; truncated: boolean })
@@ -67,25 +77,97 @@ const toChatArticle = (article: ChatArticleRow): ChatArticle => ({
   path: articlePath(article),
 });
 
-export const searchArticlesForUser = async (
+/**
+ * The feeds a search is limited to: the given feeds and every feed in the
+ * given categories, as far as they are the user's. Undefined when the search
+ * names none; null when it names only ids the user has no feed or category
+ * for.
+ */
+const resolveScope = async (
   userId: string,
-  input: SearchArticlesInput,
-): Promise<SearchArticlesOutput> => {
-  let hits;
-  try {
-    hits = searchDocuments(userId, input.terms, {
-      from: input.from,
-      to: input.to,
-      sort: input.sort,
-      limit: CANDIDATES,
-    });
-  } catch (error) {
-    logger.error({ err: error, userId }, "Article search failed.");
-    return { error: "Search is unavailable right now." };
+  feedIds: number[] = [],
+  categoryIds: number[] = [],
+) => {
+  if (feedIds.length === 0 && categoryIds.length === 0) {
+    return undefined;
   }
 
+  const [feeds, categories] = await Promise.all([
+    prisma.feed.findMany({
+      where: { userId, id: { in: feedIds } },
+      select: { id: true, title: true },
+      orderBy: { title: "asc" },
+    }),
+    prisma.feedCategory.findMany({
+      where: { userId, id: { in: categoryIds } },
+      select: { name: true, feeds: { select: { id: true } } },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  if (feeds.length === 0 && categories.length === 0) {
+    return null;
+  }
+
+  return {
+    feedIds: [
+      ...new Set([
+        ...feeds.map((feed) => feed.id),
+        ...categories.flatMap((category) =>
+          category.feeds.map((feed) => feed.id),
+        ),
+      ]),
+    ],
+    names: [
+      ...categories.map((category) => category.name),
+      ...feeds.map((feed) => feed.title),
+    ],
+  };
+};
+
+const startOfDay = (date: string) => new Date(`${date}T00:00:00.000Z`);
+const endOfDay = (date: string) => new Date(`${date}T23:59:59.999Z`);
+
+/** The newest (or oldest) articles of the given feeds, without search words. */
+const latestArticles = async (
+  userId: string,
+  feedIds: number[],
+  input: SearchArticlesInput,
+) => {
+  const direction = input.sort === "oldest" ? "asc" : "desc";
+  const articles = await prisma.article.findMany({
+    where: {
+      userId,
+      feedId: { in: feedIds },
+      status: input.status,
+      archived: input.archived,
+      publicationDate: {
+        gte: input.from ? startOfDay(input.from) : undefined,
+        lte: input.to ? endOfDay(input.to) : undefined,
+      },
+    },
+    include: chatArticleInclude,
+    orderBy: [{ publicationDate: direction }, { id: direction }],
+    take: input.limit + 1,
+  });
+  return articles.map(toChatArticle);
+};
+
+/** The articles matching the search words, best first. */
+const matchingArticles = async (
+  userId: string,
+  terms: string[],
+  feedIds: number[] | undefined,
+  input: SearchArticlesInput,
+) => {
+  const hits = searchDocuments(userId, terms, {
+    from: input.from,
+    to: input.to,
+    feedIds,
+    sort: input.sort,
+    limit: CANDIDATES,
+  });
   if (hits.length === 0) {
-    return { results: [] };
+    return [];
   }
 
   // The index already filters by user; checking again here means a stale or
@@ -102,16 +184,44 @@ export const searchArticlesForUser = async (
   });
   const byId = new Map(articles.map((article) => [article.id, article]));
 
-  const results = hits
-    .flatMap((hit) => {
-      const article = byId.get(hit.articleId);
-      return article
-        ? [{ ...toChatArticle(article), snippet: hit.snippet }]
-        : [];
-    })
-    .slice(0, input.limit);
+  return hits.flatMap((hit) => {
+    const article = byId.get(hit.articleId);
+    return article ? [{ ...toChatArticle(article), snippet: hit.snippet }] : [];
+  });
+};
 
-  return { results };
+export const searchArticlesForUser = async (
+  userId: string,
+  input: SearchArticlesInput,
+): Promise<SearchArticlesOutput> => {
+  const terms = (input.terms ?? []).filter((term) => term.trim());
+  const scope = await resolveScope(userId, input.feeds, input.categories);
+  if (scope === null) {
+    return { error: "No feed or category with that id." };
+  }
+  const search =
+    terms.length > 0
+      ? () => matchingArticles(userId, terms, scope?.feedIds, input)
+      : scope
+        ? () => latestArticles(userId, scope.feedIds, input)
+        : undefined;
+  if (!search) {
+    return { error: "Give search terms, a feed or a category." };
+  }
+
+  let found;
+  try {
+    found = await search();
+  } catch (error) {
+    logger.error({ err: error, userId }, "Article search failed.");
+    return { error: "Search is unavailable right now." };
+  }
+
+  return {
+    results: found.slice(0, input.limit),
+    more: found.length > input.limit,
+    ...(scope && { scope: scope.names }),
+  };
 };
 
 export const getArticleForUser = async (
@@ -136,6 +246,49 @@ export const getArticleForUser = async (
     text: truncated ? articleText.slice(0, ARTICLE_TEXT_LIMIT) : articleText,
     truncated,
   };
+};
+
+/** The reader's feeds in one category, or those in none. */
+export interface FeedGroup {
+  category?: { id: number; name: string };
+  feeds: { id: number; title: string }[];
+}
+
+/**
+ * The reader's feeds, grouped by category, for the chat's instructions:
+ * categories by name, then the feeds in none, each group's feeds by title.
+ */
+export const getFeedGroupsForUser = async (
+  userId: string,
+): Promise<FeedGroup[]> => {
+  const feeds = await prisma.feed.findMany({
+    where: { userId },
+    select: {
+      id: true,
+      title: true,
+      FeedCategory: { select: { id: true, name: true } },
+    },
+    orderBy: { title: "asc" },
+  });
+
+  const groups = new Map<number | undefined, FeedGroup>();
+  for (const { FeedCategory: category, ...feed } of feeds) {
+    const key = category?.id;
+    const group = groups.get(key) ?? {
+      ...(category && { category }),
+      feeds: [],
+    };
+    group.feeds.push(feed);
+    groups.set(key, group);
+  }
+
+  return [...groups.values()].sort((a, b) =>
+    !a.category
+      ? 1
+      : !b.category
+        ? -1
+        : a.category.name.localeCompare(b.category.name),
+  );
 };
 
 /** The article a chat was opened on, as its instructions carry it. */

@@ -16,6 +16,7 @@ import { basename, dirname, extname, join } from "path";
 export interface SearchDocument {
   articleId: number;
   userId: string;
+  feedId: number;
   title: string;
   lead: string;
   body: string;
@@ -29,6 +30,8 @@ export interface SearchOptions {
   from?: string;
   /** Inclusive, `YYYY-MM-DD` in UTC. */
   to?: string;
+  /** Only articles from these feeds. */
+  feedIds?: number[];
   sort: SearchSort;
   limit: number;
 }
@@ -42,9 +45,30 @@ export interface SearchHit {
 // as dates. The rowid is the article id.
 const SCHEMA = `
   CREATE VIRTUAL TABLE IF NOT EXISTS article_fts USING fts5(
-    title, lead, body, user_id UNINDEXED, published UNINDEXED,
+    title, lead, body, user_id UNINDEXED, feed_id UNINDEXED,
+    published UNINDEXED,
     tokenize = 'porter unicode61 remove_diacritics 2'
   )`;
+
+const COLUMNS = ["title", "lead", "body", "user_id", "feed_id", "published"];
+
+/**
+ * Creates the index table, replacing one whose columns differ from SCHEMA's.
+ * FTS5 tables cannot gain columns, and everything in them is derived, so the
+ * replacement starts empty and the next sync refills it.
+ */
+const createTable = (database: Database.Database) => {
+  database.exec(SCHEMA);
+  const columns = database
+    .prepare("SELECT name FROM pragma_table_info('article_fts')")
+    .pluck()
+    .all();
+  if (columns.join() !== COLUMNS.join()) {
+    logger.info("Search index columns changed; recreating it.");
+    database.exec("DROP TABLE article_fts");
+    database.exec(SCHEMA);
+  }
+};
 
 // bm25() returns lower-is-better scores; weights follow column order
 // (title, lead, body), so a title hit counts most.
@@ -88,7 +112,7 @@ const open = () => {
   const database = new Database(searchIndexPath());
   try {
     database.pragma("journal_mode = WAL");
-    database.exec(SCHEMA);
+    createTable(database);
     return database;
   } catch (error) {
     database.close();
@@ -143,8 +167,8 @@ export const toMatchQuery = (terms: string[]) =>
 export const upsertDocuments = (documents: SearchDocument[]) =>
   withIndex((database) => {
     const insert = database.prepare(
-      `INSERT OR REPLACE INTO article_fts (rowid, title, lead, body, user_id, published)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO article_fts (rowid, title, lead, body, user_id, feed_id, published)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     database.transaction(() => {
       for (const document of documents) {
@@ -154,6 +178,7 @@ export const upsertDocuments = (documents: SearchDocument[]) =>
           document.lead,
           document.body,
           document.userId,
+          document.feedId,
           document.published.toISOString(),
         );
       }
@@ -168,8 +193,8 @@ export const upsertDocuments = (documents: SearchDocument[]) =>
 export const insertMissingDocuments = (documents: SearchDocument[]) =>
   withIndex((database) => {
     const insert = database.prepare(
-      `INSERT INTO article_fts (rowid, title, lead, body, user_id, published)
-       SELECT @articleId, @title, @lead, @body, @userId, @published
+      `INSERT INTO article_fts (rowid, title, lead, body, user_id, feed_id, published)
+       SELECT @articleId, @title, @lead, @body, @userId, @feedId, @published
        WHERE NOT EXISTS (SELECT 1 FROM article_fts WHERE rowid = @articleId)`,
     );
     database.transaction(() => {
@@ -180,6 +205,7 @@ export const insertMissingDocuments = (documents: SearchDocument[]) =>
           lead: document.lead,
           body: document.body,
           userId: document.userId,
+          feedId: document.feedId,
           published: document.published.toISOString(),
         });
       }
@@ -224,6 +250,8 @@ export const searchDocuments = (
            FROM article_fts
            WHERE article_fts MATCH @match
              AND user_id = @userId
+             AND (@feedIds IS NULL
+                  OR feed_id IN (SELECT value FROM json_each(@feedIds)))
              AND (@from IS NULL OR substr(published, 1, 10) >= @from)
              AND (@to IS NULL OR substr(published, 1, 10) <= @to)
            ORDER BY ${ORDER_BY[options.sort]}
@@ -232,6 +260,7 @@ export const searchDocuments = (
         .all({
           match,
           userId,
+          feedIds: options.feedIds ? JSON.stringify(options.feedIds) : null,
           from: options.from ?? null,
           to: options.to ?? null,
           limit: options.limit,

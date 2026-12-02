@@ -10,6 +10,7 @@ import {
   upsertDocuments,
   type SearchDocument,
 } from "@/lib/search/searchIndex";
+import Database from "better-sqlite3";
 import { rmSync, writeFileSync } from "fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +18,7 @@ const doc = (
   overrides: Partial<SearchDocument> & { articleId: number },
 ): SearchDocument => ({
   userId: "user-1",
+  feedId: 1,
   title: "Untitled",
   lead: "",
   body: "",
@@ -197,6 +199,23 @@ describe("searchDocuments", () => {
     expect(ids("oldest", 2)).toEqual([1, 3]);
   });
 
+  it("limits hits to the given feeds", () => {
+    upsertDocuments([
+      doc({ articleId: 1, feedId: 1, body: "x" }),
+      doc({ articleId: 2, feedId: 2, body: "x" }),
+      doc({ articleId: 3, feedId: 3, body: "x" }),
+    ]);
+
+    const ids = (feedIds?: number[]) =>
+      searchDocuments("user-1", ["x"], { ...relevance, feedIds })
+        .map((hit) => hit.articleId)
+        .sort();
+
+    expect(ids([1, 3])).toEqual([1, 3]);
+    expect(ids([])).toEqual([]);
+    expect(ids()).toEqual([1, 2, 3]);
+  });
+
   it("breaks date ties by article id", () => {
     const published = new Date("2026-02-01T00:00:00Z");
     upsertDocuments([
@@ -246,6 +265,31 @@ describe("recovery", () => {
     upsertDocuments([doc({ articleId: 7, body: "fresh" })]);
 
     expect(indexedArticleIds()).toEqual([7]);
+  });
+
+  it("recreates an index whose table lacks a column, empty for the sync to refill", () => {
+    closeSearchIndex();
+    const path = searchIndexPath();
+    for (const suffix of ["", "-wal", "-shm"]) {
+      rmSync(`${path}${suffix}`, { force: true });
+    }
+    const old = new Database(path);
+    old.exec(
+      `CREATE VIRTUAL TABLE article_fts USING fts5(
+         title, lead, body, user_id UNINDEXED, published UNINDEXED)`,
+    );
+    old
+      .prepare(
+        "INSERT INTO article_fts (rowid, title, lead, body, user_id, published) VALUES (1, 'x', '', '', 'user-1', '2026-01-01')",
+      )
+      .run();
+    old.close();
+
+    expect(indexedArticleIds()).toEqual([]);
+    upsertDocuments([doc({ articleId: 2, feedId: 5, body: "fresh" })]);
+    expect(
+      searchDocuments("user-1", ["fresh"], { ...relevance, feedIds: [5] }),
+    ).toHaveLength(1);
   });
 
   it("shares one connection between module graphs, so a recreated file is used by all", async () => {

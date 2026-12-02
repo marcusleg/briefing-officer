@@ -3,6 +3,7 @@ import {
   ARTICLE_TEXT_LIMIT,
   changeArticleStatusForUser,
   getArticleForUser,
+  getFeedGroupsForUser,
   getOpenedArticleForUser,
   searchArticlesForUser,
   type SearchArticlesInput,
@@ -13,7 +14,12 @@ import { indexArticle } from "@/lib/search/articleIndexing";
 import * as searchIndex from "@/lib/search/searchIndex";
 import { upsertDocuments } from "@/lib/search/searchIndex";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createArticle, createFeed, createUser } from "../helpers/factories";
+import {
+  createArticle,
+  createCategory,
+  createFeed,
+  createUser,
+} from "../helpers/factories";
 
 let userId: string;
 let feedId: number;
@@ -81,6 +87,7 @@ describe("searchArticlesForUser", () => {
           path: `/feed/${feedId}/article/${article.id}/text-summary`,
         },
       ],
+      more: false,
     });
   });
 
@@ -97,6 +104,7 @@ describe("searchArticlesForUser", () => {
       {
         articleId: foreign.id,
         userId,
+        feedId,
         title: "Alphabet",
         lead: "",
         body: "",
@@ -105,6 +113,7 @@ describe("searchArticlesForUser", () => {
       {
         articleId: 987_654,
         userId,
+        feedId,
         title: "Alphabet",
         lead: "",
         body: "",
@@ -182,7 +191,176 @@ describe("searchArticlesForUser", () => {
 
     expect(
       await searchArticlesForUser(userId, input({ terms: ["Zeppelin"] })),
-    ).toEqual({ results: [] });
+    ).toEqual({ results: [], more: false });
+  });
+});
+
+describe("searchArticlesForUser limited to feeds and categories", () => {
+  let categoryId: number;
+  let otherFeedId: number;
+  let categoryFeedId: number;
+
+  beforeEach(async () => {
+    categoryId = (await createCategory({ userId, name: "Linux" })).id;
+    categoryFeedId = (
+      await createFeed({
+        userId,
+        title: "Phoronix",
+        feedCategoryId: categoryId,
+      })
+    ).id;
+    otherFeedId = (await createFeed({ userId, title: "Tech Wire" })).id;
+  });
+
+  it("searches only the given feeds and names them", async () => {
+    const own = await indexed({ userId, feedId: categoryFeedId });
+    await indexed({ userId, feedId: otherFeedId });
+
+    const output = await searchArticlesForUser(
+      userId,
+      input({ feeds: [categoryFeedId] }),
+    );
+
+    expect(ids(output)).toEqual([own.id]);
+    expect(output).toMatchObject({ scope: ["Phoronix"] });
+  });
+
+  it("searches every feed of a category, and the feeds given besides", async () => {
+    const inCategory = await indexed({ userId, feedId: categoryFeedId });
+    const given = await indexed({ userId, feedId });
+    await indexed({ userId, feedId: otherFeedId });
+
+    const output = await searchArticlesForUser(
+      userId,
+      input({ categories: [categoryId], feeds: [feedId] }),
+    );
+
+    expect(ids(output).sort()).toEqual([inCategory.id, given.id].sort());
+    expect(output).toMatchObject({ scope: ["Linux", "Markets Daily"] });
+  });
+
+  it("lists a feed's newest articles without terms, filtered and limited", async () => {
+    const day = (d: string) => new Date(`2026-03-${d}T10:00:00Z`);
+    await createArticle({
+      userId,
+      feedId: categoryFeedId,
+      publicationDate: day("01"),
+    });
+    const second = await createArticle({
+      userId,
+      feedId: categoryFeedId,
+      publicationDate: day("02"),
+    });
+    const third = await createArticle({
+      userId,
+      feedId: categoryFeedId,
+      publicationDate: day("03"),
+    });
+    await createArticle({
+      userId,
+      feedId: categoryFeedId,
+      status: "DISMISSED",
+      publicationDate: day("04"),
+    });
+    await createArticle({
+      userId,
+      feedId: categoryFeedId,
+      publicationDate: day("05"),
+    });
+    await createArticle({
+      userId,
+      feedId: otherFeedId,
+      publicationDate: day("03"),
+    });
+
+    const output = await searchArticlesForUser(
+      userId,
+      input({
+        terms: undefined,
+        feeds: [categoryFeedId],
+        status: "UNREAD",
+        from: "2026-03-01",
+        to: "2026-03-04",
+        sort: "newest",
+        limit: 2,
+      }),
+    );
+
+    expect(ids(output)).toEqual([third.id, second.id]);
+    expect(output).toMatchObject({ more: true, scope: ["Phoronix"] });
+    expect("results" in output && output.results[0].snippet).toBeUndefined();
+  });
+
+  it("reports more when more articles match than the limit", async () => {
+    await indexed({ userId, feedId });
+    await indexed({ userId, feedId });
+
+    expect(
+      await searchArticlesForUser(userId, input({ limit: 1 })),
+    ).toMatchObject({ more: true });
+  });
+
+  it("refuses feeds and categories that are not the reader's", async () => {
+    const otherUserId = (await createUser()).id;
+    const foreignFeed = await createFeed({ userId: otherUserId });
+    const foreignCategory = await createCategory({ userId: otherUserId });
+    await createArticle({ userId: otherUserId, feedId: foreignFeed.id });
+
+    expect(
+      await searchArticlesForUser(
+        userId,
+        input({
+          terms: [],
+          feeds: [foreignFeed.id],
+          categories: [foreignCategory.id],
+        }),
+      ),
+    ).toEqual({ error: "No feed or category with that id." });
+  });
+
+  it("asks for terms, a feed or a category when given none", async () => {
+    expect(
+      await searchArticlesForUser(userId, input({ terms: [" "] })),
+    ).toEqual({ error: "Give search terms, a feed or a category." });
+  });
+});
+
+describe("getFeedGroupsForUser", () => {
+  it("groups the reader's feeds by category, categories first", async () => {
+    const otherUserId = (await createUser()).id;
+    await createFeed({ userId: otherUserId, title: "Not Mine" });
+    const linux = await createCategory({ userId, name: "Linux" });
+    const audio = await createCategory({ userId, name: "Audio" });
+    const phoronix = await createFeed({
+      userId,
+      title: "Phoronix",
+      feedCategoryId: linux.id,
+    });
+    const lwn = await createFeed({
+      userId,
+      title: "LWN",
+      feedCategoryId: linux.id,
+    });
+    const podcast = await createFeed({
+      userId,
+      title: "Podcast",
+      feedCategoryId: audio.id,
+    });
+
+    expect(await getFeedGroupsForUser(userId)).toEqual([
+      {
+        category: { id: audio.id, name: "Audio" },
+        feeds: [{ id: podcast.id, title: "Podcast" }],
+      },
+      {
+        category: { id: linux.id, name: "Linux" },
+        feeds: [
+          { id: lwn.id, title: "LWN" },
+          { id: phoronix.id, title: "Phoronix" },
+        ],
+      },
+      { feeds: [{ id: feedId, title: "Markets Daily" }] },
+    ]);
   });
 });
 
@@ -204,6 +382,7 @@ describe("compacting the tools' outputs", () => {
 
     expect(compactToolOutput("searchArticles", search)).toEqual({
       results: [reference],
+      more: false,
     });
     expect(compactToolOutput("getArticle", opened)).toEqual(reference);
     expect(articleIdFromPath(reference.path)).toBe(article.id);

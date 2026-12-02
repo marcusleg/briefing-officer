@@ -66,6 +66,7 @@ describe("syncSearchIndex", () => {
       {
         articleId: 424_242,
         userId,
+        feedId,
         title: "Deleted",
         lead: "",
         body: "",
