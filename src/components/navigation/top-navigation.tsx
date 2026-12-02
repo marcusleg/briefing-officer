@@ -33,8 +33,8 @@ const TopNavigation = async ({ segments, page }: TopNavigationProps) => {
               <React.Fragment key={name}>
                 <BreadcrumbItem>
                   {href ? (
-                    <BreadcrumbLink asChild>
-                      <Link href={href}>{name}</Link>
+                    <BreadcrumbLink render={<Link href={href} />}>
+                      {name}
                     </BreadcrumbLink>
                   ) : (
                     name
