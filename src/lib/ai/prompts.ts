@@ -62,6 +62,8 @@ const SPOKEN_ANSWER_BLOCK = `
 
 <spoken_answer>
 The reader asked this question aloud, and your answer will be read aloud to them. Answer briefly, in a few plain sentences that sound natural when spoken. Don't use tables, headings, bold text or long lists. Keep citing claims with Markdown links; their text is read as part of the sentence, so write sentences that still flow with it. The list of articles at the end of an answer is shown on screen but not read, so keep it when you would otherwise add one.
+
+The reader hears nothing while you use tools. Before your first tool call, tell them in one short sentence what you are about to do, for example "Let me look for your unread articles from the last two days." Don't announce later tool calls.
 </spoken_answer>`;
 
 /**

@@ -217,8 +217,18 @@ describe("buildChatSystemPrompt for a question asked in Voice Mode", () => {
     expect(prompt).toContain("Keep citing claims with Markdown links");
   });
 
+  it("asks to announce the first tool call, and only that one", () => {
+    const prompt = buildChatSystemPrompt({ today, voice: true });
+    expect(prompt).toContain(
+      "Before your first tool call, tell them in one short sentence what you are about to do",
+    );
+    expect(prompt).toContain("Don't announce later tool calls.");
+  });
+
   it("leaves a typed question's answer style alone", () => {
-    expect(buildChatSystemPrompt({ today })).not.toContain("<spoken_answer>");
+    const typed = buildChatSystemPrompt({ today });
+    expect(typed).not.toContain("<spoken_answer>");
+    expect(typed).not.toContain("Before your first tool call");
     expect(buildChatSystemPrompt({ today, voice: false })).not.toContain(
       "<spoken_answer>",
     );

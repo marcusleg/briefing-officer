@@ -114,6 +114,9 @@ export class StreamSpeechQueue implements SpeechQueue {
   private starved = false;
   // Set once the whole text has been enqueued.
   private finished = false;
+  // The sentence the element waits for after playing every one enqueued while
+  // more text may follow. No sentence counts as heard until it plays.
+  private waitedFor: number | undefined;
   private element: HTMLAudioElement | undefined;
   private snapshot = INITIAL_SERVER_SPEECH_SNAPSHOT;
   private listeners = new Set<() => void>();
@@ -188,6 +191,7 @@ export class StreamSpeechQueue implements SpeechQueue {
 
     this.playback = "playing";
     this.position = index;
+    this.waitedFor = undefined;
     this.update({
       activeIndex: undefined,
       error: false,
@@ -228,6 +232,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     this.playback = "idle";
     this.target = undefined;
     this.starved = false;
+    this.waitedFor = undefined;
 
     for (const clip of this.clips.values()) {
       if (clip.status === "loading") clip.controller.abort();
@@ -339,8 +344,15 @@ export class StreamSpeechQueue implements SpeechQueue {
     this.track();
   };
 
+  // Browsers do not reliably fire waiting at the end of what was appended, so
+  // reaching it while more text may follow is noticed here as well.
   private handleTimeUpdate = () => {
-    if (this.isCurrent()) this.track();
+    if (!this.isCurrent() || this.snapshot.error) return;
+    if (!this.finished && this.allAppended() && this.playedToAppendedEnd()) {
+      this.waitForText();
+    } else {
+      this.track();
+    }
   };
 
   /** Follows the element from sentence to sentence. */
@@ -350,6 +362,12 @@ export class StreamSpeechQueue implements SpeechQueue {
     }
     const index = this.indexAt(this.element!.currentTime);
     if (index === undefined) return;
+    // Within the tolerance of the end, the sentence before the one waited for
+    // may still be playing; it does not count as heard again.
+    if (this.waitedFor !== undefined) {
+      if (index < this.waitedFor) return;
+      this.waitedFor = undefined;
+    }
 
     if (index !== this.snapshot.activeIndex || this.snapshot.buffering) {
       this.update({ activeIndex: index, buffering: false });
@@ -360,20 +378,44 @@ export class StreamSpeechQueue implements SpeechQueue {
     }
   }
 
-  // Only shows the spinner. Browsers do not reliably report running out of
-  // data, so the end of what can be played is signaled by ending the stream.
+  // Shows the spinner, and once every sentence enqueued so far has played
+  // while more may follow, no sentence counts as heard. Browsers do not
+  // reliably report running out of data, so the end of what can be played is
+  // signaled by ending the stream.
   private handleWaiting = () => {
     if (!this.isCurrent() || this.snapshot.error) return;
-    const end = this.stream!.bounds.at(-1)?.end ?? 0;
-    if (
-      this.target === undefined &&
-      this.element!.currentTime < end - END_TOLERANCE_SECONDS
-    ) {
+    if (this.target === undefined && !this.playedToAppendedEnd()) return;
+    if (!this.finished && this.allAppended()) {
+      this.waitForText();
       return;
     }
     this.starved = true;
     this.update({ buffering: true });
   };
+
+  /** Whether the element has played to the end of what was appended. */
+  private playedToAppendedEnd() {
+    const end = this.stream!.bounds.at(-1)?.end ?? 0;
+    return this.element!.currentTime >= end - END_TOLERANCE_SECONDS;
+  }
+
+  /** Whether every sentence enqueued so far is in the stream. */
+  private allAppended() {
+    return this.appendedEnd() >= this.sentences.length;
+  }
+
+  /**
+   * Waits at the end of every sentence enqueued so far for more text, as when
+   * an answer that is still being written pauses for a tool. No sentence is
+   * heard meanwhile; the next one appended is heard once it plays.
+   */
+  private waitForText() {
+    this.starved = true;
+    this.waitedFor = this.appendedEnd();
+    if (this.snapshot.activeIndex !== undefined || !this.snapshot.buffering) {
+      this.update({ activeIndex: undefined, buffering: true });
+    }
+  }
 
   // The stream is ended once it cannot grow: the whole text is in it, or the
   // next sentence failed. Until then the element waits at the end of what it
@@ -392,7 +434,7 @@ export class StreamSpeechQueue implements SpeechQueue {
 
     if (this.clips.get(next)?.status === "failed") {
       this.fail();
-    } else if (next >= this.sentences.length) {
+    } else if (this.allAppended()) {
       this.playback = "ranDry";
       this.update({
         activeIndex: undefined,
@@ -418,7 +460,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     }
     const next = this.appendedEnd();
     if (
-      (this.finished && next >= this.sentences.length) ||
+      (this.finished && this.allAppended()) ||
       this.clips.get(next)?.status === "failed"
     ) {
       try {
@@ -455,6 +497,7 @@ export class StreamSpeechQueue implements SpeechQueue {
       this.position = this.stream!.base;
       this.target = undefined;
       this.starved = false;
+      this.waitedFor = undefined;
       this.update({
         activeIndex: undefined,
         buffering: false,

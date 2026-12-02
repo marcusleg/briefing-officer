@@ -177,6 +177,10 @@ describe("completeSentences", () => {
     },
   );
 
+  it("completes the last sentence of a paragraph that has ended", () => {
+    expect(completeSentences("Let me look.\n\n")).toEqual(["Let me look."]);
+  });
+
   it("completes a sentence once the next one has started", () => {
     expect(completeSentences("Alphabet rose. Analysts")).toEqual([
       "Alphabet rose.",

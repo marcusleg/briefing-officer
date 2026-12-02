@@ -4,6 +4,7 @@ import {
   messageText,
   newlyAppliedChanges,
   showsOnlyTextSummary,
+  spokenTextSoFar,
 } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { describe, expect, it } from "vitest";
@@ -52,6 +53,38 @@ describe("messageText", () => {
         ]),
       ),
     ).toBe("First.\n\nSecond.");
+  });
+});
+
+describe("spokenTextSoFar", () => {
+  const done = (value: string) => ({ ...text(value), state: "done" });
+  const streaming = (value: string) => ({ ...text(value), state: "streaming" });
+
+  it("ends the paragraph of a finished text part that announces a tool call", () => {
+    expect(
+      spokenTextSoFar(
+        answer("a1", [
+          done("Let me look."),
+          statusChange("call-1", "input-available"),
+        ]),
+      ),
+    ).toBe("Let me look.\n\n");
+  });
+
+  it("keeps the text that follows as the next paragraph", () => {
+    expect(
+      spokenTextSoFar(
+        answer("a1", [
+          done("Let me look."),
+          statusChange("call-1", "output-available", { output: counts(1) }),
+          streaming("Done"),
+        ]),
+      ),
+    ).toBe("Let me look.\n\nDone");
+  });
+
+  it("leaves a text part still being written open", () => {
+    expect(spokenTextSoFar(answer("a1", [streaming("Let me")]))).toBe("Let me");
   });
 });
 

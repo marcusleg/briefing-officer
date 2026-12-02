@@ -6,7 +6,7 @@ import { VoiceDisc, type VoiceDiscState } from "@/components/chat/voice-disc";
 import { Button } from "@/components/ui/button";
 import { usePlaybackMeter } from "@/hooks/use-playback-meter";
 import { useScreenWakeLock } from "@/hooks/use-screen-wake-lock";
-import { messageText } from "@/lib/ai/chat/conversation";
+import { spokenTextSoFar } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import { DEFAULT_LANGUAGE } from "@/lib/language";
 import {
@@ -108,8 +108,9 @@ export const VoiceMode = ({
   // undefined while that language is still being determined, and reading
   // waits for it.
   const [language, setLanguage] = useState<QuestionLanguage>(DEFAULT_LANGUAGE);
-  // Whether the answer has started to be heard. Until then the app thinks.
-  const [heard, setHeard] = useState(false);
+  // Whether a sentence of the answer is being heard. Otherwise the app thinks,
+  // including while a tool runs after announcing it.
+  const [hearing, setHearing] = useState(false);
   // Whether the voice reading the answer can be measured. Only the server
   // voice plays through an element, and only if the audio context takes it.
   const [voiceMeasured, setVoiceMeasured] = useState(false);
@@ -134,7 +135,7 @@ export const VoiceMode = ({
     (question: string, questionLanguage: QuestionLanguage) => {
       setAskedAt(messages.length);
       setLanguage(questionLanguage);
-      setHeard(false);
+      setHearing(false);
       setVoiceMeasured(false);
       setPhase("answering");
       ask(question);
@@ -173,13 +174,12 @@ export const VoiceMode = ({
       ? messages[askedAt + 1]
       : undefined;
   const hasAnswer = answer?.role === "assistant";
-  const answerText = hasAnswer ? messageText(answer) : "";
+  const answerText = hasAnswer ? spokenTextSoFar(answer) : "";
   const answerComplete = hasAnswer && status === "ready";
 
-  const answerHeard = useCallback(() => setHeard(true), []);
   const listenAgain = useCallback(() => {
     setPhase("listening");
-    setHeard(false);
+    setHearing(false);
     setVoiceMeasured(false);
     void listener.current?.listen();
   }, []);
@@ -194,7 +194,7 @@ export const VoiceMode = ({
   };
 
   const discState: VoiceDiscState =
-    phase === "listening" ? "listening" : heard ? "speaking" : "thinking";
+    phase === "listening" ? "listening" : hearing ? "speaking" : "thinking";
   // A voice that cannot be measured leaves the disc breathing.
   const loudness =
     discState === "listening"
@@ -231,7 +231,7 @@ export const VoiceMode = ({
           complete={answerComplete}
           onEnd={listenAgain}
           onFailure={failSpeaking}
-          onHeard={answerHeard}
+          onHearingChange={setHearing}
           onAudioElement={measureVoice}
         />
       )}

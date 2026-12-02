@@ -135,6 +135,7 @@ describe("StreamSpeechQueue", () => {
     expect(speech.audio().paused).toBe(false);
     expect(state().speaking).toBe(true);
     expect(state().buffering).toBe(true);
+    expect(state().activeIndex).toBeUndefined();
 
     queue.enqueue("Two.");
     await respond(speech, "Two.");
@@ -142,6 +143,39 @@ describe("StreamSpeechQueue", () => {
     expect(speech.appended()).toEqual(["One.", "Two."]);
     expect(speech.audio().play).toHaveBeenCalledOnce();
     expect(state().buffering).toBe(false);
+    expect(state().activeIndex).toBe(1);
+  });
+
+  it("notices the end of the script from the time played alone", async () => {
+    const { speech, queue, state } = await startPlayback(["One."]);
+    await respond(speech, "One.");
+    expect(state().activeIndex).toBe(0);
+
+    speech.audio().advanceTo(speech.source().end);
+    expect(state().activeIndex).toBeUndefined();
+    expect(state().buffering).toBe(true);
+
+    queue.enqueue("Two.");
+    await respond(speech, "Two.");
+    speech.audio().advanceTo(speech.audio().currentTime + 0.1);
+    expect(state().activeIndex).toBe(1);
+  });
+
+  it("counts no sentence as heard again in the last moment before the end of the script", async () => {
+    const { speech, queue, state } = await startPlayback(["One."]);
+    await respond(speech, "One.");
+    const end = speech.source().end;
+
+    // Within the tolerance of the end, the last sentence still plays.
+    speech.audio().advanceTo(end - 0.05);
+    expect(state().activeIndex).toBeUndefined();
+
+    queue.enqueue("Two.");
+    await respond(speech, "Two.");
+    speech.audio().advanceTo(end - 0.02);
+    expect(state().activeIndex).toBeUndefined();
+
+    speech.audio().advanceTo(end + 0.1);
     expect(state().activeIndex).toBe(1);
   });
 
@@ -169,6 +203,8 @@ describe("StreamSpeechQueue", () => {
 
     speech.audio().playToEnd();
     expect(state().buffering).toBe(true);
+    // The next sentence is being synthesized, not waited for.
+    expect(state().activeIndex).toBe(0);
 
     await respond(speech, "Two.");
     expect(state().buffering).toBe(false);

@@ -11,7 +11,10 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeAudio, installServerSpeech } from "../../helpers/server-speech";
 import { installSpeechEngine } from "../../helpers/speech-synthesis";
-import { installStreamSpeech } from "../../helpers/stream-speech";
+import {
+  type FakeStreamAudio,
+  installStreamSpeech,
+} from "../../helpers/stream-speech";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
@@ -295,7 +298,7 @@ describe("SpeakAnswer while the answer is being written", () => {
   const callbacks = () => ({
     onEnd: vi.fn(),
     onFailure: vi.fn(),
-    onHeard: vi.fn(),
+    onHearingChange: vi.fn(),
     onAudioElement: vi.fn(),
   });
 
@@ -305,7 +308,12 @@ describe("SpeakAnswer while the answer is being written", () => {
    */
   const speak = (
     engine: SpeechEngine,
-    { onEnd, onFailure, onHeard, onAudioElement }: ReturnType<typeof callbacks>,
+    {
+      onEnd,
+      onFailure,
+      onHearingChange,
+      onAudioElement,
+    }: ReturnType<typeof callbacks>,
     {
       language = "en",
       serverLanguages = engine === "server" ? ["en"] : [],
@@ -319,7 +327,7 @@ describe("SpeakAnswer while the answer is being written", () => {
         complete={complete}
         onEnd={onEnd}
         onFailure={onFailure}
-        onHeard={onHeard}
+        onHearingChange={onHearingChange}
         onAudioElement={onAudioElement}
       />
     );
@@ -361,17 +369,17 @@ describe("SpeakAnswer while the answer is being written", () => {
     expect(reading.onFailure).not.toHaveBeenCalled();
   });
 
-  it("tells once when the answer starts to be heard, and hands over the server voice's element", async () => {
+  it("tells when the answer starts to be heard, keeps telling so from sentence to sentence, and hands over the server voice's element", async () => {
     const speech = installServerSpeech();
     const reading = callbacks();
     const write = speak("server", reading);
 
     write("Alphabet rose. Analysts expected less.", true);
-    expect(reading.onHeard).not.toHaveBeenCalled();
+    expect(reading.onHearingChange).not.toHaveBeenCalledWith(true);
 
     speech.requests[0].respond();
     await settle();
-    expect(reading.onHeard).toHaveBeenCalledTimes(1);
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
     expect(reading.onAudioElement).toHaveBeenCalledExactlyOnceWith(
       speech.audio(),
     );
@@ -379,7 +387,89 @@ describe("SpeakAnswer while the answer is being written", () => {
     speech.requests[1].respond();
     act(() => speech.audio().finish());
     await settle();
-    expect(reading.onHeard).toHaveBeenCalledTimes(1);
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("tells when the voice falls silent to wait for more of the answer", async () => {
+    const speech = installServerSpeech();
+    const reading = callbacks();
+    const write = speak("server", reading);
+
+    // A finished announcement of a tool call ends its paragraph.
+    write("Let me look.\n\n");
+    expect(speech.requested()).toEqual(["Let me look."]);
+    speech.requests[0].respond();
+    await settle();
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
+
+    act(() => speech.audio().finish());
+    await settle();
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(false);
+    expect(reading.onEnd).not.toHaveBeenCalled();
+
+    write("Let me look.\n\nA comet was seen.", true);
+    speech.requests[1].respond();
+    await settle();
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it.each([
+    {
+      name: "says it is waiting",
+      reachEnd: (audio: FakeStreamAudio) => audio.playToEnd(),
+    },
+    {
+      name: "only reports reaching the end",
+      reachEnd: (audio: FakeStreamAudio) => audio.advanceTo(audio.source!.end),
+    },
+  ])(
+    "tells when the streamed voice falls silent to wait for more of the answer, when the browser $name",
+    async ({ reachEnd }) => {
+      const speech = installStreamSpeech();
+      const reading = callbacks();
+      const write = speak("server", reading);
+      const flush = () =>
+        act(async () => {
+          for (const request of speech.requests) request.respond();
+          for (let i = 0; i < 5; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+        });
+
+      write("Let me look.\n\n");
+      await flush();
+      expect(speech.appended()).toEqual(["Let me look."]);
+      expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
+
+      act(() => reachEnd(speech.audio()));
+      expect(reading.onHearingChange).toHaveBeenLastCalledWith(false);
+      expect(reading.onEnd).not.toHaveBeenCalled();
+
+      write("Let me look.\n\nA comet was seen.", true);
+      await flush();
+      expect(speech.appended()).toEqual(["Let me look.", "A comet was seen."]);
+      // Playing on into the sentence that arrived.
+      const audio = speech.audio();
+      act(() => audio.advanceTo(audio.currentTime + 0.1));
+      expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
+    },
+  );
+
+  it("tells when the browser's voice falls silent to wait for more of the answer", () => {
+    const engine = installSpeechEngine();
+    const reading = callbacks();
+    const write = speak("browser", reading);
+
+    write("Let me look.\n\n");
+    act(() => engine.spoken()[0].onstart!());
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
+
+    act(() => engine.spoken()[0].onend!());
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(false);
+
+    write("Let me look.\n\nA comet was seen.", true);
+    act(() => engine.spoken().at(-1)!.onstart!());
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
   });
 
   it("tells when the browser's voice starts to read the answer", () => {
@@ -388,10 +478,10 @@ describe("SpeakAnswer while the answer is being written", () => {
     const write = speak("browser", reading);
 
     write("Alphabet rose.", true);
-    expect(reading.onHeard).not.toHaveBeenCalled();
+    expect(reading.onHearingChange).not.toHaveBeenCalledWith(true);
 
     act(() => engine.spoken()[0].onstart!());
-    expect(reading.onHeard).toHaveBeenCalledTimes(1);
+    expect(reading.onHearingChange).toHaveBeenLastCalledWith(true);
     expect(reading.onAudioElement).not.toHaveBeenCalled();
   });
 

@@ -32,7 +32,7 @@ vi.mock("@/components/chat/read-aloud", () => ({
     complete,
     onEnd,
     onFailure,
-    onHeard,
+    onHearingChange,
     onAudioElement,
   }: {
     text: string;
@@ -40,16 +40,18 @@ vi.mock("@/components/chat/read-aloud", () => ({
     complete: boolean;
     onEnd: () => void;
     onFailure: () => void;
-    onHeard: () => void;
+    onHearingChange: (hearing: boolean) => void;
     onAudioElement: (element: HTMLAudioElement) => void;
   }) => (
     <div
       data-testid="speaking"
       data-complete={complete}
       data-language={language}
+      data-text={text}
     >
       {text}
-      <button onClick={onHeard}>start reading</button>
+      <button onClick={() => onHearingChange(true)}>start reading</button>
+      <button onClick={() => onHearingChange(false)}>wait for more</button>
       <button onClick={() => onAudioElement({} as HTMLAudioElement)}>
         play through an element
       </button>
@@ -281,6 +283,53 @@ describe("VoiceMode", () => {
       "data-language",
       "en",
     );
+  });
+
+  it("reads an announcement the model has finished while its tool runs", () => {
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?", "en"));
+    rerender(
+      <VoiceMode
+        {...props}
+        status="streaming"
+        messages={[
+          message("u1", "user", "What's new?"),
+          {
+            id: "a1",
+            role: "assistant",
+            parts: [{ type: "text", text: "Let me look.", state: "done" }],
+          },
+        ]}
+      />,
+    );
+
+    // The paragraph break completes its last sentence.
+    expect(screen.getByTestId("speaking")).toHaveAttribute(
+      "data-text",
+      "Let me look.\n\n",
+    );
+  });
+
+  it("thinks again while it waits for more of the answer after reading an announcement", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<VoiceMode {...props} />);
+    act(() => events().onQuestion("What's new?", "en"));
+    rerender(
+      <VoiceMode
+        {...props}
+        status="streaming"
+        messages={[
+          message("u1", "user", "What's new?"),
+          message("a1", "assistant", "Let me look."),
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "start reading" }));
+    expect(status()).toHaveTextContent("Speaking…");
+
+    await user.click(screen.getByRole("button", { name: "wait for more" }));
+    expect(status()).toHaveTextContent("Thinking…");
   });
 
   it("asks at once but waits to read until a missing language is determined", () => {

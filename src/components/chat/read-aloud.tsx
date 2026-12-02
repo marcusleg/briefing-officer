@@ -45,10 +45,11 @@ const ignoreVoices = () => () => {};
 /**
  * Reads the sentences from the first, and those added to them later as they
  * arrive. `complete` says no more will be added: `onEnd` runs once all of them
- * have been heard, `onFailure` instead when they cannot be read. `onHeard`
- * runs once, when the first of them starts to be heard. Playback stops when
- * the calling component unmounts, because both engines' hooks stop when they
- * unmount.
+ * have been heard, `onFailure` instead when they cannot be read.
+ * `onHearingChange` learns whether the answer is being heard: not before its
+ * first sentence starts, nor after the voice has read every sentence that has
+ * arrived so far. Playback stops when the calling component unmounts, because
+ * both engines' hooks stop when they unmount.
  */
 const useReading = (
   speech: SpeechControls,
@@ -56,7 +57,7 @@ const useReading = (
   complete: boolean,
   onEnd: () => void,
   onFailure: () => void,
-  onHeard?: () => void,
+  onHearingChange?: (hearing: boolean) => void,
 ) => {
   const { activeIndex, enqueue, error, finish, paused, playFrom, speaking } =
     speech;
@@ -90,12 +91,14 @@ const useReading = (
     playFrom(0);
   }, [playFrom]);
 
+  const hearing = activeIndex !== undefined;
+  useEffect(() => {
+    onHearingChange?.(hearing);
+  }, [hearing, onHearingChange]);
+
   useEffect(() => {
     if (ended.current) return;
-    if (activeIndex !== undefined && !heard.current) {
-      heard.current = true;
-      onHeard?.();
-    }
+    if (hearing) heard.current = true;
 
     // Reading never pauses playback. A pause before anything was heard means
     // the browser blocked it, such as autoplay without a user gesture. Nothing
@@ -113,16 +116,7 @@ const useReading = (
       ended.current = true;
       onEnd();
     }
-  }, [
-    activeIndex,
-    error,
-    paused,
-    speaking,
-    complete,
-    onEnd,
-    onFailure,
-    onHeard,
-  ]);
+  }, [hearing, error, paused, speaking, complete, onEnd, onFailure]);
 };
 
 interface ChatSpeechProps {
@@ -176,8 +170,11 @@ interface SpeakAnswerProps {
   complete: boolean;
   onEnd: () => void;
   onFailure: () => void;
-  /** The answer starts to be heard. */
-  onHeard?: () => void;
+  /**
+   * Learns whether a sentence of the answer is being heard: not while the
+   * voice waits for more of it, such as while a tool runs after announcing it.
+   */
+  onHearingChange?: (hearing: boolean) => void;
   /**
    * Learns of the <audio> element the server voice plays through. The
    * browser's voices play through none.
@@ -195,7 +192,7 @@ const ServerAnswerSpeech = ({
   complete,
   onEnd,
   onFailure,
-  onHeard,
+  onHearingChange,
   onAudioElement,
 }: AnswerSpeechProps) => {
   useReading(
@@ -204,7 +201,7 @@ const ServerAnswerSpeech = ({
     complete,
     onEnd,
     onFailure,
-    onHeard,
+    onHearingChange,
   );
   return null;
 };
@@ -215,7 +212,7 @@ const BrowserAnswerSpeech = ({
   complete,
   onEnd,
   onFailure,
-  onHeard,
+  onHearingChange,
 }: AnswerSpeechProps) => {
   useReading(
     useSpeechSynthesis(language),
@@ -223,7 +220,7 @@ const BrowserAnswerSpeech = ({
     complete,
     onEnd,
     onFailure,
-    onHeard,
+    onHearingChange,
   );
   return null;
 };
@@ -295,7 +292,7 @@ export const SpeakAnswer = ({
   complete,
   onEnd,
   onFailure,
-  onHeard,
+  onHearingChange,
   onAudioElement,
 }: SpeakAnswerProps & {
   /** The languages the server voice reads. */
@@ -318,7 +315,7 @@ export const SpeakAnswer = ({
     complete,
     onEnd,
     onFailure,
-    onHeard,
+    onHearingChange,
     onAudioElement,
   };
   return serverLanguages.includes(language) ? (
