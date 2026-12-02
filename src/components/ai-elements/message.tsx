@@ -2,6 +2,7 @@
 // Local changes:
 // - `size="icon"` instead of `"icon-sm"` on MessageAction and the branch
 //   buttons: our customized `ui/button` has no `icon-sm` size.
+// - Tooltip triggers take their button through Base UI's `render` prop.
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -103,7 +104,7 @@ export const MessageAction = ({
     return (
       <TooltipProvider>
         <Tooltip>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipTrigger render={button} />
           <TooltipContent>
             <p>{tooltip}</p>
           </TooltipContent>

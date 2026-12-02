@@ -44,19 +44,21 @@ const ToggleArchivedButton = ({
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant={variant}
-            size="icon"
-            onClick={
-              article.archived ? handleUnarchiveClick : handleArchiveClick
-            }
-            className="cursor-pointer"
-          >
-            <ArchiveIcon
-              className={`size-4 ${article.archived ? "fill-current" : "fill-transparent"}`}
+        <TooltipTrigger
+          render={
+            <Button
+              variant={variant}
+              size="icon"
+              onClick={
+                article.archived ? handleUnarchiveClick : handleArchiveClick
+              }
+              className="cursor-pointer"
             />
-          </Button>
+          }
+        >
+          <ArchiveIcon
+            className={`size-4 ${article.archived ? "fill-current" : "fill-transparent"}`}
+          />
         </TooltipTrigger>
         <TooltipContent>
           {article.archived ? "Unarchive" : "Archive"}
