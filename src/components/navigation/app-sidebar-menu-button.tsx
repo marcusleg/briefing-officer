@@ -15,8 +15,8 @@ const AppSidebarMenuButton = ({
   const pathname = usePathname();
 
   return (
-    <SidebarMenuButton asChild isActive={pathname === href}>
-      <a href={href}>{children}</a>
+    <SidebarMenuButton isActive={pathname === href} render={<a href={href} />}>
+      {children}
     </SidebarMenuButton>
   );
 };
