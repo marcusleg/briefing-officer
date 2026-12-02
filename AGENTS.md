@@ -21,21 +21,17 @@ follow-up fixes into the commits they belong to: amending and force-pushing the
 branch (`--force-with-lease`) is fine.
 
 The user judges a change by how the application behaves, not by its code. When
-reporting, lead with what changed for the user. Show a change the user can see
-in the app in exactly one of two ways:
-
-- **Demo**, when the change is best explored interactively: leave an instance
-  of the branch running and give its URL with sign-in credentials you have
-  verified work. See `docs/agents/demo.md`.
-- **Before and after screenshots**, when the change is purely cosmetic: the
-  same screens on `main` and on the branch.
-
-When in doubt, ask the user whether they want a demo, screenshots or neither.
+reporting, lead with what changed for the user. Show every change the user can
+see in the app, cosmetic ones included, with a **demo**: leave an instance of
+the branch running and give its URL, the screens where the change shows, and
+sign-in credentials you have verified work. See `docs/agents/demo.md`. The demo
+is the only visual evidence: `gh` cannot attach images to a PR, so PRs carry
+no screenshots.
 
 A **dispatched issue** is the exception: a `ready-for-agent` issue you were
 started on unattended, with a review agent judging your pull request. Merge it
 once the review agent's verdict is `APPROVE` and CI is green, without waiting
-for the user. Its PR shows no demo or screenshots.
+for the user. It needs no demo.
 
 This repository is public: keep personal details, private links and unrelated
 projects out of code, comments, commits and PRs.
