@@ -63,7 +63,7 @@ const MyFeeds = async () => {
       {articles.length > 0 && (
         <ArticleList
           articles={articles}
-          readLaterHeading={<ReadLaterHeading articles={articles} />}
+          readLaterHeading={<ReadLaterHeading />}
         />
       )}
     </div>

@@ -62,7 +62,7 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
       {articles.length > 0 ? (
         <ArticleList
           articles={articles}
-          readLaterHeading={<ReadLaterHeading articles={articles} />}
+          readLaterHeading={<ReadLaterHeading />}
         />
       ) : (
         <NoUnreadArticles />

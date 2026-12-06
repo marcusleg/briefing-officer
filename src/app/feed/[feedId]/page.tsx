@@ -81,9 +81,7 @@ const FeedById = async (props: FeedByIdProps) => {
             <ArticleList
               key={`${view} ${JSON.stringify(page)}`}
               articles={articles}
-              readLaterHeading={
-                view === "inbox" && <ReadLaterHeading articles={articles} />
-              }
+              readLaterHeading={view === "inbox" && <ReadLaterHeading />}
             />
             <ArticlePager older={older} newer={newer} />
           </>
