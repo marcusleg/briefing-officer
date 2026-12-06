@@ -56,7 +56,7 @@ export const createArticle = (overrides: {
   description?: string;
   link?: string;
   publicationDate?: Date;
-  archived?: boolean;
+  starred?: boolean;
   status?: ArticleStatus;
   statusChangedAt?: Date;
   filterReason?: string | null;
@@ -69,7 +69,7 @@ export const createArticle = (overrides: {
       description: overrides.description,
       link: overrides.link ?? `https://example.com/article/${randomUUID()}`,
       publicationDate: overrides.publicationDate ?? new Date(),
-      archived: overrides.archived ?? false,
+      starred: overrides.starred ?? false,
       status: overrides.status ?? "UNREAD",
       statusChangedAt: overrides.statusChangedAt ?? new Date(),
       filterReason: overrides.filterReason ?? null,

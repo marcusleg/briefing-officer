@@ -25,8 +25,8 @@ vi.mock("@/app/feed/article-actions", () => ({
   markArticleAsNotInteresting: vi.fn().mockResolvedValue("UNREAD"),
   markArticleAsUnread: vi.fn().mockResolvedValue("UNREAD"),
   undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
-  archiveArticle: vi.fn().mockResolvedValue(undefined),
-  unarchiveArticle: vi.fn().mockResolvedValue(undefined),
+  starArticle: vi.fn().mockResolvedValue(undefined),
+  unstarArticle: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/app/feed/actions", () => ({
@@ -73,7 +73,7 @@ const article = (id: number, title: string) =>
     commentsLink: null,
     publicationDate: new Date("2026-09-01T00:00:00Z"),
     status: "UNREAD",
-    archived: false,
+    starred: false,
     filterReason: null,
     feedId: 1,
     feed: { id: 1, title: "Feed" },

@@ -8,12 +8,12 @@ import {
 import { getNumberOfUnreadArticles } from "@/lib/repository/statsRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import {
-  ArchiveIcon,
   BookmarkIcon,
   FilterIcon,
   HistoryIcon,
   MessageSquareTextIcon,
   NewspaperIcon,
+  StarIcon,
 } from "lucide-react";
 
 const MainNavigation = async () => {
@@ -32,9 +32,9 @@ const MainNavigation = async () => {
     { href: "/feed/read-later", icon: BookmarkIcon, label: "Read Later" },
     { href: "/feed/history", icon: HistoryIcon, label: "History" },
     {
-      href: "/feed/archive",
-      icon: ArchiveIcon,
-      label: "Archive",
+      href: "/feed/starred",
+      icon: StarIcon,
+      label: "Starred",
     },
     { href: "/feed/filtered", icon: FilterIcon, label: "Filtered" },
     { href: "/chat", icon: MessageSquareTextIcon, label: "Chat" },

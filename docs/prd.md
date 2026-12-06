@@ -44,7 +44,7 @@ Job stories:
   keep up with news while doing something else.
 - When a feed keeps producing articles I do not care about, I want to tell
   Briefing Officer once, so it stops showing me similar articles.
-- When I find something worth keeping, I want to set it aside or archive
+- When I find something worth keeping, I want to set it aside or star
   it, so I can find it again later.
 
 ## 3. Goals and non-goals
@@ -98,12 +98,12 @@ Ordered by importance to the core job of triaging news.
 7. **Not interested.** One click files an article as filtered and suggests three
    keywords at different breadths to add to the feed filter, so the filter
    learns from the rejection. Every action can be undone from a toast.
-8. **Triage actions.** Dismiss, restore, read later, archive, open the original,
+8. **Triage actions.** Dismiss, restore, read later, star, open the original,
    open the comments link when the feed provides one, and bulk dismiss for
    all articles or those older than a chosen number of days or weeks.
 9. **Views.** Home inbox across all feeds, listing unread articles and then
    those saved for later; per-feed and per-category views with an All / Unread /
-   Filtered switch, Read Later, Archived, History of the last 50 dismissed
+   Filtered switch, Read Later, Starred, History of the last 50 dismissed
    articles, and full-text search over titles, leads and article text.
 10. **Keyboard navigation.** Move between articles, open the text summary, visit
     the original, and dismiss from the keyboard.
@@ -144,10 +144,10 @@ Screenshots of the main screens live in `docs/screenshots/`.
 ## 6. Key logic and constraints
 
 - Article state is a single status (unread, read later, dismissed, filtered)
-  plus an independent archived mark. The state machine is documented in
+  plus an independent starred mark. The state machine is documented in
   `docs/reference/article-status.md`.
 - Articles older than 365 days are purged hourly by the background worker,
-  except archived and read-later articles.
+  except starred and read-later articles.
 - The lead and the filter decision come from one AI call per article at ingest.
   Text summaries are generated on demand and streamed.
 - The AI provider is chosen by environment variables; the first configured

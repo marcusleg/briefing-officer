@@ -9,7 +9,7 @@ import {
   listArticles,
   type PageRequest,
   searchArticles,
-  setArticleArchived,
+  setArticleStarred,
 } from "@/lib/repository/articleRepository";
 import { indexArticle } from "@/lib/search/articleIndexing";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -27,7 +27,7 @@ interface Fixture {
   status: ArticleStatus;
   published: number;
   statusChanged: number;
-  archived?: boolean;
+  starred?: boolean;
 }
 
 /**
@@ -38,11 +38,11 @@ const fixtures: Fixture[] = [
   { title: "unread old", status: "UNREAD", published: 1, statusChanged: 18 },
   { title: "unread new", status: "UNREAD", published: 10, statusChanged: 11 },
   {
-    title: "unread archived",
+    title: "unread starred",
     status: "UNREAD",
     published: 5,
     statusChanged: 14,
-    archived: true,
+    starred: true,
   },
   { title: "later old", status: "READ_LATER", published: 2, statusChanged: 17 },
   {
@@ -64,11 +64,11 @@ const fixtures: Fixture[] = [
     statusChanged: 25,
   },
   {
-    title: "dismissed archived",
+    title: "dismissed starred",
     status: "DISMISSED",
     published: 4,
     statusChanged: 22,
-    archived: true,
+    starred: true,
   },
   {
     title: "filtered first",
@@ -98,7 +98,7 @@ const createFixtures = async (
       status: fixture.status,
       publicationDate: day(fixture.published),
       statusChangedAt: day(fixture.statusChanged),
-      archived: fixture.archived ?? false,
+      starred: fixture.starred ?? false,
     });
   }
   return feed;
@@ -108,16 +108,16 @@ const createFixtures = async (
 const expected: Record<Exclude<ArticleView, "all">, string[]> = {
   inbox: [
     "unread new",
-    "unread archived",
+    "unread starred",
     "unread old",
     "later old",
     "later new",
   ],
-  unread: ["unread new", "unread archived", "unread old"],
+  unread: ["unread new", "unread starred", "unread old"],
   readLater: ["later old", "later new"],
-  archived: ["unread archived", "dismissed archived"],
+  starred: ["unread starred", "dismissed starred"],
   filtered: ["filtered last", "filtered first"],
-  history: ["dismissed last", "dismissed archived", "dismissed first"],
+  history: ["dismissed last", "dismissed starred", "dismissed first"],
 };
 
 let userId: string;
@@ -159,11 +159,11 @@ const pagedFixtures: Record<
   Exclude<ArticleView, "inbox" | "unread" | "readLater">,
   PagedFixture
 > = {
-  archived: {
+  starred: {
     create: (feedId, at) =>
-      createArticle({ userId, feedId, archived: true, publicationDate: at }),
+      createArticle({ userId, feedId, starred: true, publicationDate: at }),
     remove: (id) =>
-      prisma.article.update({ where: { id }, data: { archived: false } }),
+      prisma.article.update({ where: { id }, data: { starred: false } }),
   },
   filtered: {
     create: (feedId, at) =>
@@ -332,8 +332,8 @@ describe("narrowed to a feed or category", () => {
         "filtered first",
         "unread new",
         "filtered last",
-        "unread archived",
-        "dismissed archived",
+        "unread starred",
+        "dismissed starred",
         "dismissed last",
         "later old",
         "unread old",
@@ -487,8 +487,8 @@ it("enforces the unique (userId, feedId, link) constraint", async () => {
   ).rejects.toThrow();
 });
 
-describe("setArticleArchived", () => {
-  it("archives and unarchives without moving statusChangedAt", async () => {
+describe("setArticleStarred", () => {
+  it("stars and unstars without moving statusChangedAt", async () => {
     const feed = await createFeed({ userId });
     const dismissedAt = new Date("2026-01-01T00:00:00.000Z");
     const article = await createArticle({
@@ -500,15 +500,15 @@ describe("setArticleArchived", () => {
     const reload = () =>
       prisma.article.findUniqueOrThrow({ where: { id: article.id } });
 
-    await setArticleArchived(userId, article.id, true);
+    await setArticleStarred(userId, article.id, true);
     expect(await reload()).toMatchObject({
-      archived: true,
+      starred: true,
       status: "DISMISSED",
       statusChangedAt: dismissedAt,
     });
 
-    await setArticleArchived(userId, article.id, false);
-    expect((await reload()).archived).toBe(false);
+    await setArticleStarred(userId, article.id, false);
+    expect((await reload()).starred).toBe(false);
   });
 
   it("refuses another reader's article", async () => {
@@ -519,10 +519,10 @@ describe("setArticleArchived", () => {
       feedId: otherFeed.id,
     });
 
-    await expect(setArticleArchived(userId, theirs.id, true)).rejects.toThrow();
+    await expect(setArticleStarred(userId, theirs.id, true)).rejects.toThrow();
     expect(
       (await prisma.article.findUniqueOrThrow({ where: { id: theirs.id } }))
-        .archived,
+        .starred,
     ).toBe(false);
   });
 });

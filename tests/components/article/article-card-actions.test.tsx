@@ -7,8 +7,8 @@ vi.mock("@/app/feed/article-actions", () => ({
   markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
   undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
   markArticleAsReadLater: vi.fn().mockResolvedValue(undefined),
-  archiveArticle: vi.fn().mockResolvedValue(undefined),
-  unarchiveArticle: vi.fn().mockResolvedValue(undefined),
+  starArticle: vi.fn().mockResolvedValue(undefined),
+  unstarArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsNotInteresting: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -32,7 +32,7 @@ const article = {
   link: "https://example.com/article",
   commentsLink: null,
   status: "UNREAD",
-  archived: false,
+  starred: false,
 } as any;
 
 describe("ArticleCardActions", () => {

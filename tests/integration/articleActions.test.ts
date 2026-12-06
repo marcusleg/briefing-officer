@@ -1,12 +1,12 @@
 import {
-  archiveArticle,
   dismissArticle,
   dismissArticlesOlderThanXDays,
   markArticleAsNotInteresting,
   markArticleAsReadLater,
   markArticleAsUnread,
-  unarchiveArticle,
+  starArticle,
   undoArticleStatusChange,
+  unstarArticle,
 } from "@/app/feed/article-actions";
 import prisma from "@/lib/prismaClient";
 import { getUserId } from "@/lib/repository/userRepository";
@@ -57,14 +57,14 @@ describe("article actions", () => {
     expect(updated.filterReason).toBe("You marked this as not interested.");
   });
 
-  it("archives and unarchives an article", async () => {
+  it("stars and unstars an article", async () => {
     const article = await createArticle({ userId, feedId });
 
-    await archiveArticle(article.id);
-    expect((await reload(article.id)).archived).toBe(true);
+    await starArticle(article.id);
+    expect((await reload(article.id)).starred).toBe(true);
 
-    await unarchiveArticle(article.id);
-    expect((await reload(article.id)).archived).toBe(false);
+    await unstarArticle(article.id);
+    expect((await reload(article.id)).starred).toBe(false);
   });
 });
 
@@ -77,8 +77,8 @@ describe("article actions ownership", () => {
     ["markArticleAsReadLater", markArticleAsReadLater],
     ["markArticleAsNotInteresting", markArticleAsNotInteresting],
     ["markArticleAsUnread", markArticleAsUnread],
-    ["archiveArticle", archiveArticle],
-    ["unarchiveArticle", unarchiveArticle],
+    ["starArticle", starArticle],
+    ["unstarArticle", unstarArticle],
     [
       "undoArticleStatusChange",
       (id: number) => undoArticleStatusChange(id, "DISMISSED"),
@@ -90,7 +90,7 @@ describe("article actions ownership", () => {
       userId: other.id,
       feedId: otherFeed.id,
       status: "READ_LATER",
-      archived: true,
+      starred: true,
     });
 
     await expect(act(theirs.id)).rejects.toThrow();
@@ -99,7 +99,7 @@ describe("article actions ownership", () => {
       where: { id: theirs.id },
     });
     expect(untouched.status).toBe("READ_LATER");
-    expect(untouched.archived).toBe(true);
+    expect(untouched.starred).toBe(true);
     expect(untouched.statusChangedAt.getTime()).toBe(
       theirs.statusChangedAt.getTime(),
     );

@@ -9,17 +9,17 @@ import {
 import { getUserId } from "@/lib/repository/userRepository";
 import FeedTitle from "../feed-title";
 
-interface ArchivePageProps {
+interface StarredPageProps {
   searchParams: Promise<PageRequest>;
 }
 
-const ArchivePage = async (props: ArchivePageProps) => {
+const StarredPage = async (props: StarredPageProps) => {
   const page = await props.searchParams;
   const userId = await getUserId();
 
   const { articles, total, older, newer } = await listArticles(
     userId,
-    "archived",
+    "starred",
     { page },
   );
 
@@ -27,10 +27,10 @@ const ArchivePage = async (props: ArchivePageProps) => {
     <div className="flex flex-col gap-4">
       <TopNavigation
         segments={[{ name: "Feeds", href: "/feed" }]}
-        page="Archive"
+        page="Starred"
       />
 
-      <FeedTitle title="Archive" articleCount={total} />
+      <FeedTitle title="Starred" articleCount={total} />
 
       <div className="flex flex-col gap-4">
         {articles.length > 0 ? (
@@ -43,7 +43,7 @@ const ArchivePage = async (props: ArchivePageProps) => {
             variant="p"
             className="text-muted-foreground my-8 text-center text-lg"
           >
-            You haven&apos;t archived any articles yet.
+            You haven&apos;t starred any articles yet.
           </Typography>
         )}
       </div>
@@ -51,4 +51,4 @@ const ArchivePage = async (props: ArchivePageProps) => {
   );
 };
 
-export default ArchivePage;
+export default StarredPage;

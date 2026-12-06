@@ -82,7 +82,7 @@ const wholeViews = {
  * All is every article whatever its status.
  */
 const pagedViews = {
-  archived: { where: { archived: true }, sortBy: "publicationDate" },
+  starred: { where: { starred: true }, sortBy: "publicationDate" },
   filtered: { where: { status: "FILTERED" }, sortBy: "statusChangedAt" },
   history: { where: { status: "DISMISSED" }, sortBy: "statusChangedAt" },
   all: { where: {}, sortBy: "publicationDate" },
@@ -373,16 +373,16 @@ export const searchArticles = async (
 };
 
 /**
- * Marks or unmarks one of the reader's articles as archived, leaving its
+ * Marks or unmarks one of the reader's articles as starred, leaving its
  * status and `statusChangedAt` be. Another reader's article fails like a
  * missing one.
  */
-export const setArticleArchived = async (
+export const setArticleStarred = async (
   userId: string,
   articleId: number,
-  archived: boolean,
+  starred: boolean,
 ) =>
   prisma.article.update({
     where: { id: articleId, userId },
-    data: { archived },
+    data: { starred },
   });

@@ -2,7 +2,7 @@
 
 import { ArticleStatus } from "@/generated/prisma/client";
 import { READER_FILTER_REASON } from "@/lib/article";
-import { setArticleArchived } from "@/lib/repository/articleRepository";
+import { setArticleStarred } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import {
   changeOneArticleStatus,
@@ -106,26 +106,26 @@ export const dismissCategoryArticlesOlderThanXDays = async (
   return count;
 };
 
-export const archiveArticle = async (articleId: number) => {
-  const updatedArticle = await setArticleArchived(
+export const starArticle = async (articleId: number) => {
+  const updatedArticle = await setArticleStarred(
     await getUserId(),
     articleId,
     true,
   );
 
   revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/archive");
+  revalidatePath("/feed/starred");
   revalidatePath("/feed");
 };
 
-export const unarchiveArticle = async (articleId: number) => {
-  const updatedArticle = await setArticleArchived(
+export const unstarArticle = async (articleId: number) => {
+  const updatedArticle = await setArticleStarred(
     await getUserId(),
     articleId,
     false,
   );
 
   revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/archive");
+  revalidatePath("/feed/starred");
   revalidatePath("/feed");
 };

@@ -121,10 +121,10 @@ sees one unread article and swipes it away to be dismissed, read later or
 filtered as not interesting, or swipes up to open its source and keep it.
 _Avoid_: Card Stack, Swipe mode, Tinder mode, deck
 
-**Archived**:
-A mark that keeps an article forever, independent of its status. Archiving an
+**Starred**:
+A mark that keeps an article forever, independent of its status. Starring an
 article does not take it out of the inbox.
-_Avoid_: Starred, favorite, pinned
+_Avoid_: Archived, favorite, pinned
 
 ### Filtering
 
