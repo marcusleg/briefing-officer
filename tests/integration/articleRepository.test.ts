@@ -113,6 +113,7 @@ const expected: Record<Exclude<ArticleView, "all">, string[]> = {
     "later old",
     "later new",
   ],
+  unread: ["unread new", "unread archived", "unread old"],
   readLater: ["later old", "later new"],
   archived: ["unread archived", "dismissed archived"],
   filtered: ["filtered last", "filtered first"],
@@ -155,7 +156,7 @@ interface PagedFixture {
 const minute = (n: number) => new Date(Date.UTC(2027, 0, 1, 0, n));
 
 const pagedFixtures: Record<
-  Exclude<ArticleView, "inbox" | "readLater">,
+  Exclude<ArticleView, "inbox" | "unread" | "readLater">,
   PagedFixture
 > = {
   archived: {
@@ -347,6 +348,8 @@ describe("narrowed to a feed or category", () => {
     ["a feed's Dismissed", "history", () => ({ feedId }), expected.history],
     ["a feed's Filtered", "filtered", () => ({ feedId }), expected.filtered],
     ["a category's inbox", "inbox", () => ({ categoryId }), expected.inbox],
+    ["a feed's unread", "unread", () => ({ feedId }), expected.unread],
+    ["a category's unread", "unread", () => ({ categoryId }), expected.unread],
   ];
 
   it.each(scoped)(

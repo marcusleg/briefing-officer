@@ -54,4 +54,35 @@ describe("ToggleReadLaterButton", () => {
     expect(markArticleAsUnread).toHaveBeenCalledWith(1);
     expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "READ_LATER");
   });
+
+  it("calls onAfterReadLater once the article is saved for later", async () => {
+    const onAfterReadLater = vi.fn();
+    render(
+      <ToggleReadLaterButton
+        article={article}
+        onAfterReadLater={onAfterReadLater}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Read Later" }));
+
+    expect(markArticleAsReadLater).toHaveBeenCalledWith(1);
+    expect(onAfterReadLater).toHaveBeenCalledOnce();
+  });
+
+  it("does not call onAfterReadLater when taking an article out", async () => {
+    const onAfterReadLater = vi.fn();
+    render(
+      <ToggleReadLaterButton
+        article={{ ...article, status: "READ_LATER" }}
+        onAfterReadLater={onAfterReadLater}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove from Read Later" }),
+    );
+
+    expect(onAfterReadLater).not.toHaveBeenCalled();
+  });
 });

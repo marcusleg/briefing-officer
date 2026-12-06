@@ -29,9 +29,15 @@ type SuggestionState =
 const NotInterestedButton = ({
   article,
   variant = "secondary",
+  onAfterNotInterested,
 }: {
   article: Article;
   variant?: "secondary" | "ghost";
+  /**
+   * Called when the popover closes with the article still marked as not
+   * interesting: not after Undo.
+   */
+  onAfterNotInterested?: () => void;
 }) => {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -59,6 +65,7 @@ const NotInterestedButton = ({
 
     if (!nextOpen) {
       router.refresh();
+      onAfterNotInterested?.();
       return;
     }
 

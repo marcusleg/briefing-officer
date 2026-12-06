@@ -41,6 +41,46 @@ const openPopover = async () => {
 };
 
 describe("NotInterestedButton", () => {
+  it("calls onAfterNotInterested when the popover closes", async () => {
+    vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+    const onAfterNotInterested = vi.fn();
+    render(
+      <NotInterestedButton
+        article={article}
+        onAfterNotInterested={onAfterNotInterested}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Not interested" }),
+    );
+    await screen.findByLabelText("Add a keyword");
+    expect(onAfterNotInterested).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onAfterNotInterested).toHaveBeenCalledOnce();
+  });
+
+  it("does not call onAfterNotInterested after Undo", async () => {
+    vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+    const onAfterNotInterested = vi.fn();
+    render(
+      <NotInterestedButton
+        article={article}
+        onAfterNotInterested={onAfterNotInterested}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Not interested" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    expect(undoArticleStatusChange).toHaveBeenCalled();
+    expect(onAfterNotInterested).not.toHaveBeenCalled();
+  });
+
   it("undoes back to the status the server reports the article held", async () => {
     vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
     vi.mocked(markArticleAsNotInteresting).mockResolvedValueOnce("DISMISSED");

@@ -11,6 +11,19 @@ import { CheckIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+/** Dismisses the article and offers an Undo, as the button and a swipe do. */
+export const dismiss = async (article: Article) => {
+  const previous = await dismissArticle(article.id);
+
+  toast("Article dismissed", {
+    description: <span className="italic">{article.title}</span>,
+    action: {
+      label: "Undo",
+      onClick: () => undoArticleStatusChange(article.id, previous),
+    },
+  });
+};
+
 const DismissButton = ({
   article,
   className,
@@ -25,17 +38,9 @@ const DismissButton = ({
 
   const handleDismiss = async () => {
     setIsSubmitting(true);
-    const previous = await dismissArticle(article.id);
+    await dismiss(article);
     setIsSubmitting(false);
     onAfterDismiss?.();
-
-    toast("Article dismissed", {
-      description: <span className="italic">{article.title}</span>,
-      action: {
-        label: "Undo",
-        onClick: () => undoArticleStatusChange(article.id, previous),
-      },
-    });
   };
 
   const handleRestore = async () => {

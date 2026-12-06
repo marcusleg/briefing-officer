@@ -27,6 +27,10 @@ interface ArticleCardProps {
   className?: string;
   onClick?: () => void;
   selected?: boolean;
+  /** Called after the card's own buttons triage the article. */
+  onAfterDismiss?: () => void;
+  onAfterReadLater?: () => void;
+  onAfterNotInterested?: () => void;
 }
 
 const ArticleCard = (props: ArticleCardProps) => {
@@ -175,7 +179,12 @@ const ArticleCard = (props: ArticleCardProps) => {
       </CardContent>
 
       <CardFooter className="flex-col gap-3 border-t px-4 md:flex md:flex-row md:items-center md:gap-2 md:px-6">
-        <ArticleCardActions article={props.article} />
+        <ArticleCardActions
+          article={props.article}
+          onAfterDismiss={props.onAfterDismiss}
+          onAfterReadLater={props.onAfterReadLater}
+          onAfterNotInterested={props.onAfterNotInterested}
+        />
       </CardFooter>
     </Card>
   );
