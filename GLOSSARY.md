@@ -109,11 +109,11 @@ The status of an article the reader set aside to come back to. It stays in the
 inbox and is kept at least until the reader dismisses it.
 _Avoid_: Bookmarked, parked
 
-**Card Stack**:
+**Triage Mode**:
 A way of triaging the inbox one article at a time on a phone: the reader
 sees one unread article and swipes it away to be dismissed, read later or
 filtered as not interesting.
-_Avoid_: Swipe mode, Tinder mode, deck
+_Avoid_: Card Stack, Swipe mode, Tinder mode, deck
 
 **Archived**:
 A mark that keeps an article forever, independent of its status. Archiving an
