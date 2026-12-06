@@ -17,7 +17,7 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 ## Model labels
 
 A `ready-for-agent` issue may carry one model label, which the
-`dispatch-issues` skill uses for its implementer. Without one, it runs Opus.
+`foreman` skill uses for its implementer. Without one, it runs Opus.
 
 | Label          | Model  | For                                                                                                       |
 | -------------- | ------ | --------------------------------------------------------------------------------------------------------- |

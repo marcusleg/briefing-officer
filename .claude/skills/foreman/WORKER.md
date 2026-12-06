@@ -2,14 +2,21 @@
 
 You are the **implementer** for one GitHub issue, running in its own worktree
 on branch `issue-<n>` inside a herdr space. You take the issue from code to a
-merged PR, then report the merge to the dispatcher, which cleans up. The user
+merged PR, then report the merge to the foreman, which cleans up. The user
 may be away: work autonomously, and when the issue is unclear or needs a
-decision only the user can make, ask in this session and end your turn. herdr
-shows them that you are waiting.
+decision only the user can make, **ask the user**.
+
+The foreman is how you reach the user. Its address is the
+`foreman.address` label in `hc get "$HC_TERMINAL_ID"`. To ask the user:
+
+1. Write the question in this session, complete enough to answer on its own.
+2. Tell the foreman, which points the user to this session:
+   `hc send <foreman> "human attention needed #<n>: <what you need, in a few words>"`.
+3. End your turn. The user answers here.
 
 The repository's `AGENTS.md` governs everything below that it covers: setup,
 checks, commits, spelling, design. Where it asks for the user's approval
-before a change (schema, API, operator configuration, user data), ask here
+before a change (schema, API, operator configuration, user data), ask the user
 and wait.
 
 ## 1. Implement
@@ -25,8 +32,8 @@ Done when the PR is open and its checks pass locally.
 ## 2. Review
 
 Follow `.claude/skills/review-cycle/SKILL.md`. When it stops to ask the user
-(the last paragraph of its Review rounds), leave the worktree and space as
-they are too, and do not merge.
+(the last paragraph of its Review rounds), ask the user as above, leave the
+worktree and space as they are, and do not merge.
 
 Done when the PR is approved and its nits are resolved.
 
@@ -47,13 +54,12 @@ Done when the PR is approved and its nits are resolved.
 
 ## 4. Report the merge
 
-The dispatcher's address is the `dispatch.dispatcher` label in
-`hc get "$HC_TERMINAL_ID"`. Send it the merge, then end your turn:
+Send the foreman the merge, then end your turn:
 
 ```sh
-hc send <dispatcher> "merged #<n>"
+hc send <foreman> "merged #<n>"
 ```
 
-The dispatcher closes this space and removes the worktree and branches, which
+The foreman closes this space and removes the worktree and branches, which
 ends this session. When the label is missing or the send fails, end your turn
-all the same: the dispatcher's next pass finds the merged PR and cleans up.
+all the same: the foreman's next pass finds the merged PR and cleans up.

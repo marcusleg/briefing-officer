@@ -1,6 +1,6 @@
 # Errands
 
-An **errand** is any task the user asks the dispatcher to hand to another
+An **errand** is any task the user asks the foreman to hand to another
 agent: triage an issue, investigate a bug, try out an idea. Like an
 implementer, it runs in its own worktree and herdr space. Unlike one, it takes
 no slot and gets no `WORKER.md`: its instructions are the user's request.
@@ -30,12 +30,15 @@ whatever it created in place.
    - `<model>`: the one the user names, otherwise `opus`.
    - `<task>`: the user's request, complete on its own: a slash command such
      as `/mattpocock-skills:triage #941`, or a sentence carrying every issue,
-     PR and link the request mentions.
+     PR and link the request mentions. Then, so the errand reaches the user
+     through the attention list ([`ATTENTION.md`](ATTENTION.md)), append:
+     `When you need the user, write your question here, run hc send $HC_TERMINAL_ID "human attention needed <slug>: <what you need, in a few words>" and end your turn.`,
+     with this session's `$HC_TERMINAL_ID` filled in.
 
    It prints the new terminal's ID, or `{ "error": ... }`.
 
 4. **Label**:
-   `hc label <terminal> dispatch.role=errand dispatch.repo=$repo_id dispatch.errand=<slug> dispatch.dispatcher=$HC_TERMINAL_ID`.
+   `hc label <terminal> foreman.role=errand foreman.repo=$repo_id foreman.errand=<slug> foreman.address=$HC_TERMINAL_ID`.
 
 Done when `hc get <terminal>` shows it `live` with those labels. Report its
 space name, model and terminal ID.
@@ -49,7 +52,7 @@ up an errand. In the second case, first close its space:
 
 An errand is **finished** when a worktree `~/.herdr/worktrees/<repo>/errand-<slug>`
 exists and no live terminal carries its label:
-`hc ls --json --label dispatch.errand=<slug>` lists none.
+`hc ls --json --label foreman.errand=<slug>` lists none.
 
 Remove a finished errand's worktree only when nothing in it would be lost:
 
