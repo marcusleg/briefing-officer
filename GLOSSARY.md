@@ -19,6 +19,12 @@ _Avoid_: Admin, superuser
 Whoever deploys and configures an instance, including its AI provider.
 _Avoid_: Sysadmin, host
 
+**Session**:
+A reader's signed-in presence in one browser. It ends when the reader signs out
+there or from another browser, when it expires, or when their account is
+disabled.
+_Avoid_: Login
+
 ### Feeds and articles
 
 **Feed**:
