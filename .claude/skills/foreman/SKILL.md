@@ -60,7 +60,7 @@ if [ "$(git branch --show-current)" = "$default" ]; then
 else
   git fetch origin "$default:$default"
 fi
-git diff --name-only "$before" HEAD -- package-lock.json prisma/
+git diff --name-only "$before" HEAD -- pnpm-lock.yaml prisma/
 ```
 
 Pruning drops references to branches GitHub has deleted, such as a merged
@@ -72,7 +72,8 @@ checked out, it moves `$default` without touching the working tree. When git
 refuses (local commits on `$default`, or uncommitted changes the update would
 overwrite), the checkout stays as it is: record the error for the report and
 go on. When the last command lists files, record for the report that the main
-checkout needs `npm ci` or `npx prisma generate` before it runs the app.
+checkout needs `pnpm install` or `pnpm exec prisma generate` before it runs
+the app.
 
 ## 0. Keep a watcher running
 

@@ -40,9 +40,9 @@ Run the scripts from the repository root with `bash`.
    `bash .claude/skills/cutting-a-release/scripts/update-version-files.sh <version>`.
 4. Write the new section at the top of `CHANGELOG.md`, below `# Changelog`, in
    the format below.
-5. Commit `CHANGELOG.md`, `package.json`, `package-lock.json` and
-   `helm-chart/Chart.yaml` with the message `chore: release <version>`. The
-   `tag-and-publish-release.sh` finds the release commit by this exact message.
+5. Commit `CHANGELOG.md`, `package.json` and `helm-chart/Chart.yaml` with the
+   message `chore: release <version>`. The `tag-and-publish-release.sh` finds
+   the release commit by this exact message.
 6. Push and open a PR titled `chore: release <version>`, with the new changelog
    section as its body:
    `bash .claude/skills/cutting-a-release/scripts/print-changelog-section.sh <version> > <scratch file>`,

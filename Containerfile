@@ -10,9 +10,12 @@ ENV OPENAI_API_KEY="any-value-will-do-at-build-time"
 ENV OPENAI_API_URL="http://localhost"
 
 # Install dependencies before copying the sources so a source-only change
-# reuses the cached install.
-COPY package.json package-lock.json /app/
-RUN npm ci
+# reuses the cached install. The packageManager field names the pnpm version.
+# The flat, npm-style layout keeps every package a real directory, which the
+# Prisma CLI copy below relies on.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml /app/
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')" \
+    && pnpm install --frozen-lockfile --config.node-linker=hoisted
 
 # The Prisma CLI applies migrations when the container starts, but the
 # standalone server does not include it. Copy the CLI and everything it
@@ -23,9 +26,9 @@ RUN mkdir /prisma-cli \
     | xargs cp -a --parents -t /prisma-cli
 
 COPY . /app
-RUN npx prisma generate
-RUN npx prisma db push
-RUN npm run build
+RUN pnpm exec prisma generate
+RUN pnpm exec prisma db push
+RUN pnpm run build
 
 
 FROM docker.io/library/node:26.13.1-slim

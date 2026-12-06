@@ -9,8 +9,8 @@ How to leave a running instance of a branch for the user to try.
 
    ```bash
    export DATABASE_URL=file:./.tmp/demo.sqlite BASE_URL=http://localhost:3100
-   npx prisma migrate deploy
-   npm run dev -- -p 3100 > .tmp/dev.log 2>&1   # run in the background
+   pnpm exec prisma migrate deploy
+   pnpm dev -p 3100 > .tmp/dev.log 2>&1   # run in the background
    ```
 
    `BASE_URL` must match the port, or sign-in redirects break.

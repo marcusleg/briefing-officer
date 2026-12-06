@@ -17,7 +17,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
+    command: "pnpm dev",
     env: {
       DATABASE_URL: "file:./data/database.sqlite",
       BACKGROUND_WORKER_DISABLED: "true",

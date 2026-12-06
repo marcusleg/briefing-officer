@@ -73,7 +73,7 @@ export default defineConfig({
     process.env.CI &&
     process.env.GITHUB_WORKFLOW !== "Build and Push Container Image"
       ? {
-          command: "npm run start",
+          command: "pnpm start",
           env: {
             DATABASE_URL: "file:/tmp/briefing-officer-test.sqlite",
             NODE_ENV: "test",
