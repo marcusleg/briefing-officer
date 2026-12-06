@@ -54,7 +54,7 @@ const CardStackPrototypePage = async ({
   }));
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex min-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-clip">
       <TopNavigation
         segments={[{ name: "Feeds", href: "/feed" }]}
         page="Card Stack (prototype)"

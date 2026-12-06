@@ -15,8 +15,16 @@ import {
   type Direction,
 } from "@/app/feed/card-stack-prototype/shared";
 import ArticleCard from "@/components/article/article-card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
+import { CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -229,16 +237,23 @@ const VariantRealCard = ({ listed }: { listed: ListedArticle[] }) => {
 
   if (!current) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-2xl font-semibold">All caught up</p>
-        <p className="text-muted-foreground">Nothing unread is left.</p>
-      </div>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <CheckCircle />
+          </EmptyMedia>
+          <EmptyTitle>All caught up!</EmptyTitle>
+          <EmptyDescription>
+            You&apos;ve gone through all your unread articles.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto px-4 pt-3 pb-16">
-      <div className="relative h-fit w-full max-w-4xl">
+    <div className="mx-auto w-full max-w-4xl">
+      <div className="relative">
         {upcoming && (
           <div
             key={upcoming.id}
