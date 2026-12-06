@@ -2,8 +2,8 @@
   "mcpServers": {
     "firefox-devtools": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["@mozilla/firefox-devtools-mcp@latest"],
+      "command": "pnpm",
+      "args": ["dlx", "@mozilla/firefox-devtools-mcp@latest"],
       "env": {}
     }
   }

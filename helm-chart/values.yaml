@@ -1,5 +1,5 @@
 # Parameter descriptions are rendered into README.md by Bitnami's
-# readme-generator-for-helm. After changing a value, run `npm run helm:readme`.
+# readme-generator-for-helm. After changing a value, run `pnpm helm:readme`.
 
 ## @section Image
 

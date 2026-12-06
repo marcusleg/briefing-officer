@@ -38,10 +38,10 @@ projects out of code, comments, commits and PRs.
 
 ## Checks
 
-In a fresh checkout or worktree, run `npm ci` and `npx prisma generate`, and
-copy `.env` from the main checkout. The app needs a configured AI provider to
-write anything; tests write with a mock language model through
-`substituteLanguageModel` in `src/lib/ai/writer.ts`.
+In a fresh checkout or worktree, run `pnpm install` and
+`pnpm exec prisma generate`, and copy `.env` from the main checkout. The app
+needs a configured AI provider to write anything; tests write with a mock
+language model through `substituteLanguageModel` in `src/lib/ai/writer.ts`.
 
 A Husky pre-commit hook runs `eslint --fix` and Prettier on staged files. Never
 bypass it or CI (`--no-verify`, `gh pr merge --admin`, disabling a job); fix the
@@ -50,11 +50,11 @@ underlying issue.
 Before pushing, run the checks CI requires:
 
 ```bash
-npm run format:check
-npm run lint
-npm run typecheck     # covers tests; the build does not
-npm run test
-npm run build
+pnpm format:check
+pnpm lint
+pnpm typecheck     # covers tests; the build does not
+pnpm test
+pnpm build
 ```
 
 CI skips these when the branch changes only `docs/`, `.claude/`, `helm-chart/`
@@ -64,7 +64,7 @@ CI also requires these when you touch the files they cover:
 
 - `helm-chart/`: it must render with
   `helm template briefing-officer helm-chart`. After changing `values.yaml`,
-  regenerate the README with `npm run helm:readme`.
+  regenerate the README with `pnpm helm:readme`.
 - a `uses:` in `.github/workflows/`: rerun `gh actions-lock` to update the
   lockfile.
 

@@ -11,11 +11,11 @@ fi
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
-npm version "$version" --no-git-tag-version >/dev/null
+pnpm version "$version" --no-git-tag-version >/dev/null
 
 chart=helm-chart/Chart.yaml
 tmp=$(mktemp)
 sed -E "s/^(version|appVersion): .*/\1: $version/" "$chart" >"$tmp"
 mv "$tmp" "$chart"
 
-git diff --stat -- package.json package-lock.json "$chart"
+git diff --stat -- package.json "$chart"

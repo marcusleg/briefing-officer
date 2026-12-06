@@ -45,7 +45,7 @@ vi.mock("@/lib/logger", () => ({
 //    error is a clear "schema push failed", not a downstream "no such table".
 beforeAll(() => {
   try {
-    execSync("npx prisma db push --accept-data-loss", {
+    execSync("pnpm exec prisma db push --accept-data-loss", {
       env: process.env,
       stdio: "pipe",
     });
