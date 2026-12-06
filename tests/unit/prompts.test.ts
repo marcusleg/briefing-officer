@@ -207,20 +207,26 @@ describe("buildChatSystemPrompt with the reader's feeds", () => {
 describe("buildChatSystemPrompt for a question asked in Voice Mode", () => {
   const today = new Date("2026-11-22T12:00:00Z");
 
-  it("asks for a brief, spoken answer that still cites its articles", () => {
+  it("asks for a brief, spoken answer that cites its articles only in a closing list", () => {
     const prompt = buildChatSystemPrompt({ today, voice: true });
     expect(prompt).toContain("<spoken_answer>");
     expect(prompt).toMatch(/answer briefly/i);
     expect(prompt).toContain(
-      "Don't use tables, headings, bold text or long lists.",
+      "Don't use tables, headings, bold text or any other list.",
     );
-    expect(prompt).toContain("Keep citing claims with Markdown links");
+    expect(prompt).toContain(
+      "End every answer that draws on articles with a list of the articles it draws on, straight after your last sentence",
+    );
+    expect(prompt).not.toContain("Cite every claim with a Markdown link");
   });
 
   it("leaves a typed question's answer style alone", () => {
     expect(buildChatSystemPrompt({ today })).not.toContain("<spoken_answer>");
     expect(buildChatSystemPrompt({ today, voice: false })).not.toContain(
       "<spoken_answer>",
+    );
+    expect(buildChatSystemPrompt({ today })).toContain(
+      "Cite every claim with a Markdown link",
     );
   });
 });
