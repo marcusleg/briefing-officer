@@ -1,11 +1,12 @@
 /**
  * The swipe gesture of Triage Mode, as pure functions of the drag so far.
- * A swipe left dismisses the top card, a swipe right saves it for later, and a
- * swipe up opens its source and keeps the card.
+ * A swipe left dismisses the top card, a swipe right saves it for later, a
+ * swipe down marks it Not Interested, and a swipe up opens its source and
+ * keeps the card.
  */
 
 /** The swipes that send the top card away. */
-export type SwipeDirection = "left" | "right";
+export type SwipeDirection = "left" | "right" | "down";
 
 /** Every swipe, including the one that keeps the card. */
 export type AimDirection = SwipeDirection | "up";
@@ -26,6 +27,7 @@ export interface Drag {
   /** Likewise downward, so negative while the card moves up. */
   vy: number;
   width: number;
+  height: number;
 }
 
 /** What a release right now would do. */
@@ -46,6 +48,13 @@ export const VELOCITY_WINDOW_MS = 80;
  */
 const MAX_DISTANCE = 160;
 const DISTANCE_SHARE = 0.3;
+
+/**
+ * A swipe down commits past 20% of the card's height, and never short of
+ * 120 px: a reader scrolling a tall card should not mark it by accident.
+ */
+const MIN_DOWN_DISTANCE = 120;
+const DOWN_DISTANCE_SHARE = 0.2;
 
 /** A flick commits a shorter swipe: this fast, and at least this far. */
 const FLICK_SPEED = 0.6;
@@ -78,19 +87,18 @@ export const verticalVelocityOf = (samples: Sample[]) =>
 
 /**
  * The swipe follows the larger axis of the drag. Sideways swipes dismiss or
- * save, an upward one opens the source; a downward drag aims at nothing and
- * springs back. Both axes commit at the same distance, so up feels like
- * left and right.
+ * save, an upward one opens the source at the sideways distance, so up feels
+ * like left and right, and a downward one marks the article Not Interested.
  */
-export const aimOf = ({ dx, dy, vx, vy, width }: Drag): Aim => {
+export const aimOf = ({ dx, dy, vx, vy, width, height }: Drag): Aim => {
   const sideways = Math.abs(dx) >= Math.abs(dy);
-  if (!sideways && dy > 0) {
-    return { direction: null, progress: 0, armed: false };
-  }
+  const down = !sideways && dy > 0;
 
   const [offset, speed] = sideways ? [dx, vx] : [dy, vy];
   const distance = Math.abs(offset);
-  const limit = Math.min(width * DISTANCE_SHARE, MAX_DISTANCE);
+  const limit = down
+    ? Math.max(height * DOWN_DISTANCE_SHARE, MIN_DOWN_DISTANCE)
+    : Math.min(width * DISTANCE_SHARE, MAX_DISTANCE);
   const flicked =
     Math.abs(speed) > FLICK_SPEED &&
     distance > FLICK_MIN_DISTANCE &&
@@ -98,7 +106,8 @@ export const aimOf = ({ dx, dy, vx, vy, width }: Drag): Aim => {
 
   let direction: AimDirection | null = null;
   if (distance > AIM_MIN_DISTANCE) {
-    direction = sideways ? (dx < 0 ? "left" : "right") : "up";
+    if (sideways) direction = dx < 0 ? "left" : "right";
+    else direction = down ? "down" : "up";
   }
 
   return {

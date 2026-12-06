@@ -1,3 +1,4 @@
+import { addFeedFilter } from "@/app/feed/actions";
 import {
   dismissArticle,
   markArticleAsNotInteresting,
@@ -225,6 +226,123 @@ describe("TriageCards", () => {
     await userEvent.keyboard("{Escape}");
 
     await showsOnTop("Second article");
+  });
+
+  it("drops the card on a swipe down and opens the suggestions over the next", async () => {
+    vi.mocked(suggestFilterKeywords).mockResolvedValue(["device drivers"]);
+    const { rerender } = render(<TriageCards articles={[first, second]} />);
+
+    drag(screen.getByText("Lead of First article"), 0, 200);
+
+    expect(markArticleAsNotInteresting).toHaveBeenCalledWith(1);
+    const sheet = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(
+        '[data-slot="sheet-content"]',
+      );
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    await userEvent.click(
+      await within(sheet).findByRole("button", { name: "device drivers" }),
+    );
+    expect(addFeedFilter).toHaveBeenCalledWith(
+      1,
+      "DISINTEREST",
+      "device drivers",
+    );
+
+    // The card stays on the stack, out of sight, until the sheet closes.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(topCard()).toHaveTextContent("First article");
+    expect(topCard().style.transform).toMatch(/^translate3d\(0px, [\d.]+px/);
+    rerender(<TriageCards articles={[second]} />);
+
+    await userEvent.keyboard("{Escape}");
+
+    await showsOnTop("Second article");
+    await undoFromToast("Marked as not interested");
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "UNREAD");
+    rerender(<TriageCards articles={[first, second]} />);
+    expect(topCard()).toHaveTextContent("First article");
+  });
+
+  it("brings the card back on top with the sheet's Undo", async () => {
+    vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+    vi.mocked(markArticleAsNotInteresting).mockResolvedValueOnce("READ_LATER");
+    render(<TriageCards articles={[first, second]} />);
+
+    drag(screen.getByText("Lead of First article"), 0, 200);
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "READ_LATER");
+    expect(topCard()).toHaveTextContent("First article");
+    expect(topCard().style.transform).toBe("");
+    expect(toast).not.toHaveBeenCalled();
+
+    // The card is back in play.
+    drag(screen.getByText("Lead of First article"), -200);
+    await showsOnTop("Second article");
+  });
+
+  it("brings the card back on top when marking it Not Interested fails", async () => {
+    vi.mocked(markArticleAsNotInteresting).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    render(<TriageCards articles={[first, second]} />);
+
+    drag(screen.getByText("Lead of First article"), 0, 200);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(topCard()).toHaveTextContent("First article");
+    expect(topCard().style.transform).toBe("");
+  });
+
+  it("keeps a late answer for one card out of the next card's sheet", async () => {
+    let answerFirst: (keywords: string[]) => void = () => {};
+    vi.mocked(suggestFilterKeywords)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(["second keyword"]);
+    const third = article(3, "Third article");
+    render(<TriageCards articles={[first, second, third]} />);
+
+    drag(screen.getByText("Lead of First article"), 0, 200);
+    await screen.findByLabelText("Add a keyword");
+    await userEvent.keyboard("{Escape}");
+    await showsOnTop("Second article");
+
+    drag(screen.getByText("Lead of Second article"), 0, 200);
+    await screen.findByRole("button", { name: "second keyword" });
+    answerFirst(["first keyword"]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.queryByRole("button", { name: "first keyword" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "second keyword" }),
+    ).toBeInTheDocument();
+  });
+
+  it("brings the card back on top when marking it fails after its sheet closed", async () => {
+    vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+    let fail: (error: Error) => void = () => {};
+    vi.mocked(markArticleAsNotInteresting).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    render(<TriageCards articles={[first, second]} />);
+
+    drag(screen.getByText("Lead of First article"), 0, 200);
+    await screen.findByLabelText("Add a keyword");
+    await userEvent.keyboard("{Escape}");
+    await showsOnTop("Second article");
+    fail(new Error("offline"));
+
+    await showsOnTop("First article");
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it("brings a swiped card back on top when an Undo puts it back", async () => {

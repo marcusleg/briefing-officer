@@ -5,10 +5,10 @@ import {
 } from "@/app/feed/article-actions";
 import NotInterestedButton from "@/components/article/not-interested-button";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/feed/article-actions", () => ({
   markArticleAsNotInteresting: vi.fn().mockResolvedValue("UNREAD"),
@@ -237,5 +237,66 @@ describe("NotInterestedButton", () => {
     ).toBeTruthy();
     expect(screen.getByLabelText("Add a keyword")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  describe("on a phone", () => {
+    const desktopWidth = window.innerWidth;
+    beforeEach(() => {
+      window.innerWidth = 375;
+    });
+    afterEach(() => {
+      window.innerWidth = desktopWidth;
+    });
+
+    const sheet = () =>
+      document.querySelector<HTMLElement>('[data-slot="sheet-content"]');
+
+    it("opens the suggestions in a bottom sheet", async () => {
+      vi.mocked(suggestFilterKeywords).mockResolvedValue(["device drivers"]);
+
+      await openPopover();
+
+      expect(sheet()).not.toBeNull();
+      const content = within(sheet()!);
+      expect(
+        await content.findByRole("button", { name: "device drivers" }),
+      ).toBeTruthy();
+      expect(content.getByLabelText("Add a keyword")).toBeTruthy();
+      expect(content.getByRole("button", { name: "Undo" })).toBeTruthy();
+      expect(markArticleAsNotInteresting).toHaveBeenCalledWith(1);
+    });
+
+    it("keeps Undo clear of the sheet's close button", async () => {
+      vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+
+      await openPopover();
+
+      const undoRow = within(sheet()!).getByRole("button", {
+        name: "Undo",
+      }).parentElement;
+      expect(undoRow).toHaveClass("pr-8");
+    });
+
+    it("calls onAfterNotInterested when the sheet closes", async () => {
+      vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+      vi.mocked(markArticleAsNotInteresting).mockResolvedValueOnce(
+        "READ_LATER",
+      );
+      const onAfterNotInterested = vi.fn();
+      render(
+        <NotInterestedButton
+          article={article}
+          onAfterNotInterested={onAfterNotInterested}
+        />,
+      );
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Not interested" }),
+      );
+      await screen.findByLabelText("Add a keyword");
+      await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+      expect(onAfterNotInterested).toHaveBeenCalledWith("READ_LATER");
+    });
   });
 });
