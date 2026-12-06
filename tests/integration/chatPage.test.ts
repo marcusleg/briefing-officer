@@ -14,6 +14,6 @@ describe("/chat", () => {
   it("sends a reader without a session to sign in", async () => {
     await ChatPage();
 
-    expect(redirect).toHaveBeenCalledWith("/sign-in");
+    expect(redirect).toHaveBeenCalledWith("/sign-in?callbackURL=/chat");
   });
 });
