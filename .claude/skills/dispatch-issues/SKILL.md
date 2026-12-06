@@ -157,10 +157,9 @@ issue's remaining steps and move on to the next issue.
    It prints the new terminal's ID, or `{ "error": ... }`.
 
 3. **Label**:
-   `hc label <terminal> dispatch.role=implementer dispatch.repo=$repo_id dispatch.issue=<n> dispatch.model=<model> dispatch.dispatcher=$HC_TERMINAL_ID`,
+   `hc label <terminal> dispatch.role=implementer dispatch.repo=$repo_id dispatch.issue=<n> dispatch.dispatcher=$HC_TERMINAL_ID`,
    then `hc get <terminal>` shows it `live` with those labels. The implementer
-   sends its `merged #<n>` report to `dispatch.dispatcher` and picks its
-   reviewer's model from `dispatch.model`.
+   sends its `merged #<n>` report to `dispatch.dispatcher`.
 4. **Claim**: `gh issue edit <n> --add-assignee @me`.
 
 Done when every issue in the batch is claimed with a live, labeled
