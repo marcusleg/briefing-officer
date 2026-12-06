@@ -28,17 +28,15 @@ Follow `.claude/skills/review-cycle/SKILL.md`. When it stops to ask the user
 (the last paragraph of its Review rounds), leave the worktree and space as
 they are too, and do not merge.
 
-Skip its step 3, Close the reviewer: Merge may still need a round from it.
-
 Done when the PR is approved and its nits are resolved.
 
 ## 3. Merge
 
 1. `git fetch` and rebase onto `origin/<default-branch>` again. If the rebase
    or the checks needed code changes, push and run another review round: a
-   later round of the review cycle's Review rounds, sent to the same reviewer
-   with `hc send` and counted toward its 3 rounds. Once it approves, come back
-   to this step. A clean rebase pushes without a new review.
+   later round of the review cycle's Review rounds, counted toward the PR's 3
+   rounds. Once the reviewer approves, come back to this step. A clean rebase
+   pushes without a new review.
 2. Wait for CI: `gh pr checks <pr> --watch`. A failure needs a code fix,
    which goes back to a review round the same way.
 3. Merge with the repository's method:
@@ -46,7 +44,6 @@ Done when the PR is approved and its nits are resolved.
    `REBASE`; run `gh pr merge <pr> --merge|--squash|--rebase`.
 4. Confirm `gh pr view <pr> --json state` is `MERGED` and issue `#<n>` is
    closed.
-5. Close the reviewer as the review cycle's step 3 does.
 
 ## 4. Report the merge
 

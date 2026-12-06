@@ -2,22 +2,21 @@
 name: review-cycle
 description:
   Put the current branch's open PR through up to 3 review rounds by a
-  reviewer in its own herdr tab until it approves, then resolve its nits.
+  reviewer subagent until it approves, then resolve its nits.
 disable-model-invocation: true
 ---
 
 # Review cycle
 
-You are the **author** of the current branch's open PR. A **reviewer** in a
-tab of your herdr space judges it, following [`REVIEWER.md`](REVIEWER.md); you
-change the code. One reviewer serves every round, so it checks its earlier
-findings.
+You are the **author** of the current branch's open PR. A **reviewer**
+subagent judges it, following [`REVIEWER.md`](REVIEWER.md); you change the
+code. Later rounds go to the same reviewer while this session holds its ID,
+so it checks its earlier findings.
 
 Once per cycle, find the PR with `gh pr view --json number,url,state` and the
 default branch with
-`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. Without
-`$HC_TERMINAL_ID` you are not in herdr, and with no open PR for the branch
-there is nothing to review: tell the user and stop.
+`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. With no
+open PR for the branch there is nothing to review: tell the user and stop.
 
 Fold each fix, for findings and nits alike, into the commit it belongs to
 (`git commit --fixup=<commit>`, then
@@ -25,32 +24,26 @@ Fold each fix, for findings and nits alike, into the commit it belongs to
 
 ## 1. Review rounds
 
-Up to **3 review rounds**, counting every round this reviewer runs. Each
+A **verdict comment** is a PR comment whose last line is exactly
+`Verdict: APPROVE` or `Verdict: CHANGES REQUESTED`; other comments may mention
+`Verdict:`. Up to **3 review rounds** per PR, one per verdict comment. Each
 round:
 
 1. **Sync**: `git fetch`, rebase onto `origin/<default-branch>`, rerun the
    checks `AGENTS.md` requires and `git push --force-with-lease`.
 2. **Request a review**:
-   - Round 1: start the reviewer in a new tab of your space. Your space ID is
-     the `herdr.space` label in `hc get "$HC_TERMINAL_ID"`. The reviewer's
-     model is `fable` when you run on Fable, otherwise `opus`: never weaker
-     than Opus, since its approval can lead to an unattended merge.
-
-     ```sh
-     herdr-app do tab.new --space <space-id> --name review --folder "$PWD" \
-       --argv '["claude","--model","<reviewer-model>","--effort","high","--permission-mode","auto"]' \
-       --task "Review PR #<pr>. Follow .claude/skills/review-cycle/REVIEWER.md." \
-       --focus false
-     ```
-
-     Note the reviewer's terminal and tab IDs it prints.
-
+   - Round 1: start the reviewer with the Agent tool: `subagent_type`
+     `general-purpose`, `effort` `high`, and `model` `fable` when you run on
+     Fable, otherwise `opus`: never weaker than Opus, since its approval can
+     lead to an unattended merge. Its whole prompt is
+     `Review PR #<pr>. Follow .claude/skills/review-cycle/REVIEWER.md.`, so
+     it judges the PR on its own reading. Note the agent ID it returns.
    - Later rounds, including one a caller starts after approval:
-     `hc send <reviewer> "Re-review PR #<pr>: <what changed>"`.
-
-3. **Wait**: `hc wait <reviewer>` until it stops working; a `timeout` reason
-   is a check-in, so wait again.
-4. **Read the verdict**: the newest PR comment containing `Verdict:`.
+     `SendMessage` to the reviewer's ID: `Re-review PR #<pr>: <what changed>`.
+     When this session no longer holds the ID, start a fresh reviewer as in
+     round 1; it reads the earlier verdicts from the PR.
+3. **Wait** for the reviewer's completion notification.
+4. **Read the verdict**: the newest verdict comment's last line.
    - `Verdict: APPROVE`: go to step 2, Nits.
    - `Verdict: CHANGES REQUESTED`: address each finding, or answer why not
      in a PR comment. Fold in the fixes, then start the next round.
@@ -58,7 +51,7 @@ round:
 After the third round without an approval, or when a change needs a review
 round and 3 rounds have already run, comment on the PR that it needs the user,
 listing the open findings or the unreviewed change. Ask the user in this
-session and end your turn. Leave the PR and the reviewer as they are.
+session and end your turn. Leave the PR as it is.
 
 ## 2. Nits
 
@@ -75,16 +68,3 @@ back to step 1 for another round.
 
 Done when the PR is approved and every nit is fixed or answered, with the
 fixes pushed.
-
-## 3. Close the reviewer
-
-After the final review, end the reviewer:
-
-```sh
-herdr-app do tab.close --id <reviewer-tab> --confirmed true
-```
-
-A caller that may still need rounds from this reviewer skips this step and
-closes it once its last round is done.
-
-Done when `hc get <reviewer>` shows it `finished`.
