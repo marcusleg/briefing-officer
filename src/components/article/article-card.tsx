@@ -6,6 +6,7 @@ import {
 } from "@/app/feed/article-actions";
 import ArticleCardActions from "@/components/article/article-card-actions";
 import ArticleMeta from "@/components/article/article-meta";
+import { saveForLater } from "@/components/article/toggle-read-later-button";
 import IntlRelativeTime from "@/components/intl-relative-time";
 import {
   Card,
@@ -60,11 +61,37 @@ const ArticleCard = (props: ArticleCardProps) => {
 
   useHotkeys(
     "v",
-    createHotkeyHandler(async () => {
+    createHotkeyHandler(() => {
       window.open(props.article.link, "_blank");
-      await dismissArticle(props.article.id);
     }),
   );
+
+  useHotkeys(
+    "l",
+    createHotkeyHandler(async () => {
+      if (props.article.status !== "READ_LATER") {
+        await saveForLater(props.article);
+      }
+    }),
+  );
+
+  // Presses the Not Interested button, so the key and the button share one
+  // path. The card renders the button for both the mobile and the desktop
+  // layout and CSS hides one, so pick the one that is laid out.
+  useHotkeys("x", () => {
+    if (!props.selected) {
+      return;
+    }
+
+    const triggers = Array.from(
+      cardRef.current?.querySelectorAll<HTMLButtonElement>(
+        'button[aria-label="Not interested"]',
+      ) ?? [],
+    );
+    const shown = triggers.find((el) => el.getClientRects().length > 0);
+
+    (shown ?? triggers[0])?.click();
+  });
 
   useHotkeys(
     "m",

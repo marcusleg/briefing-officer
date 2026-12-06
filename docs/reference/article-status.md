@@ -48,14 +48,14 @@ Every arrow also writes `statusChangedAt = now()`.
 
 ## The actions
 
-| Action             | Trigger                                                     | Writes                                                        |
-| ------------------ | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| **Dismiss**        | `DismissButton` while in inbox, `m` or `v` hotkey           | `status = DISMISSED`                                          |
-| **Restore**        | Same button while _not_ in inbox, `m` hotkey                | `status = UNREAD`                                             |
-| **Read later**     | `ToggleReadLaterButton` (bookmark), from any status         | `status = READ_LATER`; toggling off writes `UNREAD`           |
-| **Not interested** | `NotInterestedButton` (thumbs down), hidden when `FILTERED` | `status = FILTERED`, `filterReason = READER_FILTER_REASON`    |
-| **AI filter**      | Lead generation at ingest, only if the article is `UNREAD`  | `status = FILTERED`, `filterReason` = model's reason          |
-| **Undo**           | Toast / popover after any of the above                      | `status` = whatever it was before, via `undoArticleStatusChange` |
+| Action             | Trigger                                                            | Writes                                                                            |
+| ------------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| **Dismiss**        | `DismissButton` while in inbox, `m` hotkey                         | `status = DISMISSED`                                                              |
+| **Restore**        | Same button while _not_ in inbox, `m` hotkey                       | `status = UNREAD`                                                                 |
+| **Read later**     | `ToggleReadLaterButton` (bookmark) or `l`, from any status         | `status = READ_LATER`; the button toggling off writes `UNREAD`, `l` never removes |
+| **Not interested** | `NotInterestedButton` (thumbs down) or `x`, hidden when `FILTERED` | `status = FILTERED`, `filterReason = READER_FILTER_REASON`                        |
+| **AI filter**      | Lead generation at ingest, only if the article is `UNREAD`         | `status = FILTERED`, `filterReason` = model's reason                              |
+| **Undo**           | Toast / popover after any of the above                             | `status` = whatever it was before, via `undoArticleStatusChange`                  |
 
 Dismiss and Restore are one button: it renders as _Dismiss_ for an inbox article
 and as _Restore_ otherwise.
