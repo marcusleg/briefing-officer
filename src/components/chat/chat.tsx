@@ -31,6 +31,7 @@ import {
   showsOnlyTextSummary,
 } from "@/lib/ai/chat/conversation";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
+import { signInPathReturningTo } from "@/lib/safe-callback-url";
 import { cn } from "@/lib/utils";
 import { useChat } from "@ai-sdk/react";
 import { APICallError, DefaultChatTransport } from "ai";
@@ -456,7 +457,7 @@ const Chat = ({
                 <span>
                   Your session has expired.{" "}
                   <Link
-                    href="/sign-in"
+                    href={signInPathReturningTo("/chat")}
                     className="font-medium underline underline-offset-4"
                   >
                     Sign in again

@@ -6,13 +6,14 @@ import {
 } from "@/lib/ai/speechRegistry";
 import { getTranscriptionModel } from "@/lib/ai/transcription";
 import { auth } from "@/lib/auth";
+import { signInPathReturningTo } from "@/lib/safe-callback-url";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 export default async function ChatPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    redirect("/sign-in");
+    redirect(signInPathReturningTo("/chat"));
   }
 
   return (

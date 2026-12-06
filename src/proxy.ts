@@ -1,3 +1,4 @@
+import { signInPathReturningTo } from "@/lib/safe-callback-url";
 import { getSessionCookie } from "better-auth/cookies";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -5,7 +6,10 @@ export async function proxy(request: NextRequest) {
   const sessionCookie = getSessionCookie(request);
 
   if (!sessionCookie) {
-    return NextResponse.redirect(new URL("/sign-in", request.url));
+    const { pathname, search } = request.nextUrl;
+    return NextResponse.redirect(
+      new URL(signInPathReturningTo(pathname + search), request.url),
+    );
   }
 
   return NextResponse.next();

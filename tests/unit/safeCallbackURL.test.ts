@@ -1,4 +1,7 @@
-import { safeCallbackURL } from "@/lib/safe-callback-url";
+import {
+  safeCallbackURL,
+  signInPathReturningTo,
+} from "@/lib/safe-callback-url";
 import { describe, expect, it } from "vitest";
 
 describe("safeCallbackURL", () => {
@@ -26,4 +29,18 @@ describe("safeCallbackURL", () => {
   ])("maps %j to %j", (input, expected) => {
     expect(safeCallbackURL(input)).toBe(expected);
   });
+});
+
+describe("signInPathReturningTo", () => {
+  it.each(["/settings", "/feed/7?unread=1&page=2", "/feed#top"])(
+    "round-trips %j through the sign-in page's callbackURL",
+    (path) => {
+      const url = new URL(signInPathReturningTo(path), "http://localhost");
+
+      expect(url.pathname).toBe("/sign-in");
+      expect(
+        safeCallbackURL(url.searchParams.get("callbackURL") ?? undefined),
+      ).toBe(path);
+    },
+  );
 });

@@ -353,7 +353,7 @@ describe("Chat", () => {
     );
     expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
       "href",
-      "/sign-in",
+      "/sign-in?callbackURL=/chat",
     );
     expect(
       screen.queryByRole("button", { name: "Retry" }),

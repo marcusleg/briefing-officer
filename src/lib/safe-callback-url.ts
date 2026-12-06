@@ -39,3 +39,11 @@ export const safeCallbackURL = (
 
   return isProtocolRelative(result) ? DEFAULT_CALLBACK_URL : result;
 };
+
+/**
+ * The sign-in page's path, set to return to `path` (a same-origin path with
+ * any query string) once the reader has signed in. Slashes stay unencoded,
+ * which a query allows, so the address bar shows a readable path.
+ */
+export const signInPathReturningTo = (path: string): string =>
+  `/sign-in?callbackURL=${encodeURIComponent(path).replaceAll("%2F", "/")}`;

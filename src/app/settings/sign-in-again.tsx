@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { signInPathReturningTo } from "@/lib/safe-callback-url";
 import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -15,7 +16,7 @@ const SignInAgain = () => {
     setSubmitting(true);
     try {
       await authClient.signOut();
-      router.push("/sign-in?callbackURL=/settings");
+      router.push(signInPathReturningTo("/settings"));
     } catch {
       toast.error("Could not sign out");
     } finally {
