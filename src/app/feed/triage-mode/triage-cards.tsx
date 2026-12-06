@@ -14,16 +14,23 @@ import {
 } from "@/app/feed/triage-mode/swipe";
 import ArticleCard from "@/components/article/article-card";
 import { dismiss } from "@/components/article/dismiss-button";
-import { offerNotInterestedUndo } from "@/components/article/not-interested-button";
+import {
+  NotInterestedSheet,
+  offerNotInterestedUndo,
+  useNotInterested,
+} from "@/components/article/not-interested-button";
 import { saveForLater } from "@/components/article/toggle-read-later-button";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
-import { BookmarkIcon, CheckIcon, ExternalLinkIcon } from "lucide-react";
+import {
+  BookmarkIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  ThumbsDownIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-
-/** Which way the top card leaves: Not Interested drops it. */
-type Exit = SwipeDirection | "down";
 
 type Stamp = Pick<Aim, "direction" | "armed">;
 
@@ -41,7 +48,10 @@ interface Gesture extends Drag {
  */
 type Departure = "listed" | "unlisted";
 
-/** What each swipe that sends the card away does. */
+/**
+ * What each sideways swipe does. The swipe down opens Not Interested's
+ * suggestions instead, and moves on once they close.
+ */
 const SWIPES = {
   left: { action: dismiss, failureVerb: "dismissing" },
   right: { action: saveForLater, failureVerb: "saving for later" },
@@ -51,6 +61,7 @@ const SWIPES = {
 const STAMPS = {
   left: { label: "Dismiss", Icon: CheckIcon },
   right: { label: "Read Later", Icon: BookmarkIcon },
+  down: { label: "Not Interested", Icon: ThumbsDownIcon },
   up: { label: "Open Source", Icon: ExternalLinkIcon },
 } as const;
 
@@ -84,7 +95,7 @@ const INTERACTIVE = "button, a, input, textarea, select, [role='button']";
 const upcomingTransform = (progress = 0) =>
   `translate3d(0, ${(1 - progress) * UPCOMING_OFFSET}px, 0) scale(${UPCOMING_SCALE + progress * (1 - UPCOMING_SCALE)})`;
 
-const exitTransform = (exit: Exit, dx: number, dy: number) => {
+const exitTransform = (exit: SwipeDirection, dx: number, dy: number) => {
   switch (exit) {
     case "left":
       return `translate3d(${-window.innerWidth * EXIT_DISTANCE}px, ${dy}px, 0) rotate(${-EXIT_TILT}deg)`;
@@ -107,10 +118,15 @@ const StampContent = ({ direction }: { direction: AimDirection }) => {
 
 /**
  * Triage Mode: the unread articles one card at a time, newest first. Swipe
- * left to dismiss, right to save for later, up to open the source in a new
- * tab and keep the card; the card's own buttons move on to the next card the
- * same way. Every triage offers an Undo, and an article the server lists
- * again after its card left, which is what an Undo does, comes back on top.
+ * left to dismiss, right to save for later, down for Not Interested, up to
+ * open the source in a new tab and keep the card; the card's own buttons move
+ * on to the next card the same way. Every triage offers an Undo, and an
+ * article the server lists again after its card left, which is what an Undo
+ * does, comes back on top.
+ *
+ * The swipe down drops the card and opens Not Interested's suggestions in a
+ * bottom sheet over the next card. The card stays on top, out of sight, until
+ * the sheet closes; the sheet's Undo brings it back into view.
  *
  * The drag writes the card's transform straight to the element once per
  * animation frame and re-renders only when the stamp changes, so the card
@@ -123,9 +139,14 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   );
   // The top card is held even once the server stops listing it: a card
   // button changes the article first and moves on after, and Not Interested
-  // keeps its popover open on the card in between.
+  // keeps its suggestions open in between.
   const [top, setTop] = useState<ListedArticle | undefined>(articles[0]);
   const [stamp, setStamp] = useState<Stamp>(AT_REST);
+  const router = useRouter();
+  const notInterested = useNotInterested();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // The article swiped down, while its suggestions are open.
+  const swipedDown = useRef<ListedArticle>(undefined);
 
   const topCard = useRef<HTMLDivElement>(null);
   const upcomingCard = useRef<HTMLDivElement>(null);
@@ -227,20 +248,9 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     showStamp(AT_REST);
   };
 
-  /**
-   * Flies the top card off and brings the next one forward. `action`, when
-   * given, triages the article meanwhile; if it fails, the card comes back
-   * on top.
-   */
-  const leave = async (
-    exit: Exit,
-    action?: { run: () => Promise<void>; failureVerb: string },
-  ) => {
-    const article = current;
-    if (!article || leaving.current) return;
-    leaving.current = true;
+  /** Flies the top card off and brings the next one forward. */
+  const flyOff = (exit: SwipeDirection) => {
     cancelFrame();
-
     const drag = gesture.current;
     gesture.current = null;
     if (topCard.current) {
@@ -255,6 +265,20 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
       upcomingCard.current.style.transition = `transform ${EXIT_MS}ms ease-out`;
       upcomingCard.current.style.transform = upcomingTransform(1);
     }
+  };
+
+  /**
+   * Flies the top card off and takes it off the stack. `action`, when given,
+   * triages the article meanwhile; if it fails, the card comes back on top.
+   */
+  const leave = async (
+    exit: SwipeDirection,
+    action?: { run: () => Promise<void>; failureVerb: string },
+  ) => {
+    const article = current;
+    if (!article || leaving.current) return;
+    leaving.current = true;
+    flyOff(exit);
 
     const succeeded = action
       ? action.run().then(
@@ -282,11 +306,75 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     }
   };
 
-  const swipe = (direction: SwipeDirection) => {
+  const swipe = (direction: Exclude<SwipeDirection, "down">) => {
     const article = current;
     if (!article) return;
     const { action, failureVerb } = SWIPES[direction];
     leave(direction, { run: () => action(article), failureVerb });
+  };
+
+  /**
+   * Drops the top card and opens the suggestions over the next one. The card
+   * stays on top until they close, so their Undo can bring it back.
+   */
+  const swipeDown = () => {
+    const article = current;
+    if (!article || leaving.current) return;
+    leaving.current = true;
+    swipedDown.current = article;
+    flyOff("down");
+    setSheetOpen(true);
+
+    notInterested.mark(article).catch(() => {
+      toast.error("An error occurred marking the article as not interested.");
+      if (swipedDown.current === article) {
+        setSheetOpen(false);
+        bringBack();
+        return;
+      }
+      // The sheet has closed and the card has left: put it back on top.
+      setGone((previous) => {
+        const without = new Map(previous);
+        without.delete(article.id);
+        return without;
+      });
+      setTop(article);
+    });
+  };
+
+  /** Ends the swipe down, so the stack takes drags again. */
+  const endSwipeDown = () => {
+    swipedDown.current = undefined;
+    leaving.current = false;
+  };
+
+  /** Brings the card swiped down back into view, on top. */
+  const bringBack = () => {
+    endSwipeDown();
+    springBack();
+  };
+
+  const undoNotInterested = async () => {
+    await notInterested.undo();
+    setSheetOpen(false);
+    bringBack();
+  };
+
+  // Undo closes the sheet directly, so this runs only when the reader moves
+  // on: the article stays Not Interested and its card leaves the stack.
+  const onSheetOpenChange = (open: boolean) => {
+    setSheetOpen(open);
+    const article = swipedDown.current;
+    if (open || !article) return;
+
+    endSwipeDown();
+    showStamp(AT_REST);
+    router.refresh();
+    offerNotInterestedUndo(
+      article,
+      notInterested.previousStatus ?? article.status,
+    );
+    setGone((previous) => new Map(previous).set(article.id, "listed"));
   };
 
   const openSource = () => {
@@ -301,7 +389,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
       leaving.current ||
       !topCard.current ||
       // React bubbles events from portals, such as the Not Interested
-      // popover, through the card although they are not on it.
+      // popover or sheet, through the card although they are not on it.
       !event.currentTarget.contains(target) ||
       target.closest(INTERACTIVE)
     ) {
@@ -309,11 +397,13 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     }
 
     event.currentTarget.setPointerCapture(event.pointerId);
+    const rect = topCard.current.getBoundingClientRect();
     const start = { t: event.timeStamp, x: event.clientX, y: event.clientY };
     gesture.current = {
       start,
       samples: [start],
-      width: topCard.current.getBoundingClientRect().width,
+      width: rect.width,
+      height: rect.height,
       dx: 0,
       dy: 0,
       vx: 0,
@@ -347,6 +437,8 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     } else if (aim.direction === "up") {
       openSource();
       springBack();
+    } else if (aim.direction === "down") {
+      swipeDown();
     } else {
       swipe(aim.direction);
     }
@@ -358,59 +450,70 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     springBack();
   };
 
-  if (!current) {
-    return <AllCaughtUp />;
-  }
-
   return (
-    <div className="relative mx-auto w-full max-w-4xl">
-      {upcoming && (
-        <div
-          key={upcoming.id}
-          ref={upcomingCard}
-          inert
-          className="absolute inset-0 overflow-hidden rounded-xl will-change-transform"
-          style={{ transform: upcomingTransform() }}
-        >
-          <ArticleCard article={upcoming} className="h-full" />
+    <>
+      {current ? (
+        <div className="relative mx-auto w-full max-w-4xl">
+          {upcoming && (
+            <div
+              key={upcoming.id}
+              ref={upcomingCard}
+              inert
+              className="absolute inset-0 overflow-hidden rounded-xl will-change-transform"
+              style={{ transform: upcomingTransform() }}
+            >
+              <ArticleCard article={upcoming} className="h-full" />
+            </div>
+          )}
+
+          <div
+            key={current.id}
+            ref={topCard}
+            data-testid="triage-card"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            className="relative touch-none will-change-transform select-none"
+          >
+            <ArticleCard
+              article={current}
+              onAfterDismiss={() => leave("left")}
+              onAfterReadLater={() => leave("right")}
+              onAfterNotInterested={(previousStatus) => {
+                offerNotInterestedUndo(current, previousStatus);
+                leave("down");
+              }}
+            />
+
+            <div
+              ref={stampElement}
+              aria-hidden
+              className={cn(
+                "bg-card pointer-events-none absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-md border-2 px-3 py-1 text-lg font-bold tracking-wide uppercase",
+                stamp.armed
+                  ? "border-primary text-primary"
+                  : "border-muted-foreground text-muted-foreground",
+              )}
+              style={{ opacity: 0 }}
+            >
+              {stamp.direction && <StampContent direction={stamp.direction} />}
+            </div>
+          </div>
         </div>
+      ) : (
+        <AllCaughtUp />
       )}
 
-      <div
-        key={current.id}
-        ref={topCard}
-        data-testid="triage-card"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        className="relative touch-none will-change-transform select-none"
-      >
-        <ArticleCard
-          article={current}
-          onAfterDismiss={() => leave("left")}
-          onAfterReadLater={() => leave("right")}
-          onAfterNotInterested={(previousStatus) => {
-            offerNotInterestedUndo(current, previousStatus);
-            leave("down");
-          }}
-        />
-
-        <div
-          ref={stampElement}
-          aria-hidden
-          className={cn(
-            "bg-card pointer-events-none absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-md border-2 px-3 py-1 text-lg font-bold tracking-wide uppercase",
-            stamp.armed
-              ? "border-primary text-primary"
-              : "border-muted-foreground text-muted-foreground",
-          )}
-          style={{ opacity: 0 }}
-        >
-          {stamp.direction && <StampContent direction={stamp.direction} />}
-        </div>
-      </div>
-    </div>
+      {/* Beside the cards, so it can finish closing once the last card has
+          left. */}
+      <NotInterestedSheet
+        notInterested={notInterested}
+        open={sheetOpen}
+        onOpenChange={onSheetOpenChange}
+        onUndo={undoNotInterested}
+      />
+    </>
   );
 };
 

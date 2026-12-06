@@ -6,7 +6,7 @@ import {
 } from "@/app/feed/triage-mode/swipe";
 import { describe, expect, it } from "vitest";
 
-const drag = { dx: 0, dy: 0, vx: 0, vy: 0, width: 400 };
+const drag = { dx: 0, dy: 0, vx: 0, vy: 0, width: 400, height: 500 };
 
 describe("aimOf", () => {
   it("commits a swipe past 30% of the card's width", () => {
@@ -42,12 +42,26 @@ describe("aimOf", () => {
     expect(aimOf({ ...drag, dx: 60 }).progress).toBeCloseTo(0.5);
   });
 
-  it("does nothing for a mostly downward drag", () => {
-    expect(aimOf({ ...drag, dx: 150, dy: 200, vx: 2, vy: 2 })).toEqual({
-      direction: null,
-      progress: 0,
-      armed: false,
+  it("aims down on a mostly downward drag, past 20% of the card's height", () => {
+    const tall = { ...drag, height: 1000 };
+    expect(aimOf({ ...tall, dy: 199 }).armed).toBe(false);
+    expect(aimOf({ ...tall, dx: 150, dy: 200 })).toEqual({
+      direction: "down",
+      progress: 1,
+      armed: true,
     });
+    expect(aimOf({ ...tall, dy: 100 }).progress).toBeCloseTo(0.5);
+  });
+
+  it("never commits a swipe down short of 120 px", () => {
+    expect(aimOf({ ...drag, dy: 119 }).armed).toBe(false);
+    expect(aimOf({ ...drag, dy: 120 }).armed).toBe(true);
+  });
+
+  it("commits a short downward flick", () => {
+    expect(aimOf({ ...drag, dy: 31, vy: 0.7 }).armed).toBe(true);
+    expect(aimOf({ ...drag, dy: 31, vy: -0.7 }).armed).toBe(false);
+    expect(aimOf({ ...drag, dy: 10 }).direction).toBeNull();
   });
 
   it("aims up on a mostly upward drag, committing like a sideways one", () => {
