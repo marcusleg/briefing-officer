@@ -9,7 +9,7 @@ What the database holds for an article, and which action moves it where.
 | `status`          | `UNREAD` (default) · `READ_LATER` · `DISMISSED` · `FILTERED`                        |
 | `statusChangedAt` | When `status` last changed. For a `DISMISSED` article this _is_ the dismissal time. |
 | `filterReason`    | Why it was filtered. Only written alongside `FILTERED`, never cleared.              |
-| `archived`        | Independent of `status`. Archiving never touches `status` or `statusChangedAt`.     |
+| `starred`         | Independent of `status`. Starring never touches `status` or `statusChangedAt`.      |
 
 `UNREAD` and `READ_LATER` are the **inbox** (`isInInbox()` in
 `src/lib/article.ts`). `DISMISSED` and `FILTERED` are what an article leaves the
@@ -75,7 +75,7 @@ Later, Filtered, History and the navigation counts.
 - **Dismiss older than N days** (per feed or per category) — `UNREAD` →
   `DISMISSED` only. Never touches `READ_LATER`.
 - **Delete older than N days** — removes any article that is not `READ_LATER`
-  and not `archived`, regardless of status.
+  and not `starred`, regardless of status.
 
 ## The rule the code depends on
 

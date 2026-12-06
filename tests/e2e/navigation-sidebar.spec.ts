@@ -9,8 +9,8 @@ import { expect, test } from "./fixtures";
     expectedUrl: "/feed/history",
   },
   {
-    linkText: "Archive",
-    expectedUrl: "/feed/archive",
+    linkText: "Starred",
+    expectedUrl: "/feed/starred",
   },
   {
     linkText: "Filtered",

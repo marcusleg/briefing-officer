@@ -45,7 +45,7 @@ interface StatusTarget {
   };
 }
 
-/** The statuses the chat may set. Archiving and Not Interested stay manual. */
+/** The statuses the chat may set. Starring and Not Interested stay manual. */
 const statusTargets = {
   DISMISSED: {
     meaning: "DISMISSED dismisses",
@@ -159,10 +159,10 @@ const searchArticlesInput = z.object({
     .describe(
       "Only articles with this reading status, e.g. DISMISSED for articles the reader is done with.",
     ),
-  archived: z
+  starred: z
     .boolean()
     .optional()
-    .describe("Only archived (true) or only unarchived (false) articles."),
+    .describe("Only starred (true) or only unstarred (false) articles."),
   limit: z.number().int().min(1).max(25).default(10),
 });
 

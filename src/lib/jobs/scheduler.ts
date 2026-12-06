@@ -89,7 +89,7 @@ export const purgeOldArticles = async (days = ARTICLE_RETENTION_DAYS) => {
     where: {
       publicationDate: { lte: cutoff },
       status: { not: "READ_LATER" },
-      archived: false,
+      starred: false,
     },
   });
 

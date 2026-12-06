@@ -26,7 +26,7 @@ AI briefings on your favorite news feeds.
   only from your own feeds, with links to the articles' sources. Answers can be
   read aloud.
 - Leads and text summaries are written in the language of the article itself.
-- Save articles for later with "Read Later", or keep them for good with "Archive".
+- Save articles for later with "Read Later", or keep them for good with "Star".
 - Support for multiple AI providers (OpenAI, Azure OpenAI, Anthropic, and any
   OpenAI-compatible API).
 - Separate accounts for every reader on one instance.

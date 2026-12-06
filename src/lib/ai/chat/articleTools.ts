@@ -18,7 +18,7 @@ import { changeArticleStatus } from "@/lib/triage";
 /** Guards against outliers such as long PDFs; real articles are far shorter. */
 export const ARTICLE_TEXT_LIMIT = 60_000;
 
-// Status and archived filters run after the index lookup, so ask for plenty.
+// Status and starred filters run after the index lookup, so ask for plenty.
 const CANDIDATES = 200;
 
 export interface ChatArticle extends ArticleReference {
@@ -26,7 +26,7 @@ export interface ChatArticle extends ArticleReference {
   /** `YYYY-MM-DD` */
   published: string;
   status: ArticleStatus;
-  archived: boolean;
+  starred: boolean;
   lead: string | null;
 }
 
@@ -38,7 +38,7 @@ export interface SearchArticlesInput {
   to?: string;
   sort: SearchSort;
   status?: ArticleStatus;
-  archived?: boolean;
+  starred?: boolean;
   limit: number;
 }
 
@@ -72,7 +72,7 @@ const toChatArticle = (article: ChatArticleRow): ChatArticle => ({
   feed: article.feed.title,
   published: article.publicationDate.toISOString().slice(0, 10),
   status: article.status,
-  archived: article.archived,
+  starred: article.starred,
   lead: article.lead?.text ?? null,
   path: articlePath(article),
 });
@@ -139,7 +139,7 @@ const latestArticles = async (
       userId,
       feedId: { in: feedIds },
       status: input.status,
-      archived: input.archived,
+      starred: input.starred,
       publicationDate: {
         gte: input.from ? startOfDay(input.from) : undefined,
         lte: input.to ? endOfDay(input.to) : undefined,
@@ -178,7 +178,7 @@ const matchingArticles = async (
       id: { in: hits.map((hit) => hit.articleId) },
       userId,
       status: input.status,
-      archived: input.archived,
+      starred: input.starred,
     },
     include: chatArticleInclude,
   });

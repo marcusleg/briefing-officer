@@ -1,4 +1,4 @@
-import { archiveArticle, unarchiveArticle } from "@/app/feed/article-actions";
+import { starArticle, unstarArticle } from "@/app/feed/article-actions";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -7,36 +7,36 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Article } from "@/generated/prisma/client";
-import { ArchiveIcon } from "lucide-react";
+import { StarIcon } from "lucide-react";
 import { toast } from "sonner";
 
-const ToggleArchivedButton = ({
+const ToggleStarredButton = ({
   article,
   variant = "secondary",
 }: {
   article: Article;
   variant?: "secondary" | "ghost";
 }) => {
-  const handleArchiveClick = async () => {
-    await archiveArticle(article.id);
+  const handleStarClick = async () => {
+    await starArticle(article.id);
 
-    toast("Article Archived", {
+    toast("Article Starred", {
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: async () => await unarchiveArticle(article.id),
+        onClick: async () => await unstarArticle(article.id),
       },
     });
   };
 
-  const handleUnarchiveClick = async () => {
-    await unarchiveArticle(article.id);
+  const handleUnstarClick = async () => {
+    await unstarArticle(article.id);
 
-    toast("Article Unarchived", {
+    toast("Article Unstarred", {
       description: <span className="italic">{article.title}</span>,
       action: {
         label: "Undo",
-        onClick: async () => await archiveArticle(article.id),
+        onClick: async () => await starArticle(article.id),
       },
     });
   };
@@ -49,23 +49,19 @@ const ToggleArchivedButton = ({
             <Button
               variant={variant}
               size="icon"
-              onClick={
-                article.archived ? handleUnarchiveClick : handleArchiveClick
-              }
+              onClick={article.starred ? handleUnstarClick : handleStarClick}
               className="cursor-pointer"
             />
           }
         >
-          <ArchiveIcon
-            className={`size-4 ${article.archived ? "fill-current" : "fill-transparent"}`}
+          <StarIcon
+            className={`size-4 ${article.starred ? "fill-current" : "fill-transparent"}`}
           />
         </TooltipTrigger>
-        <TooltipContent>
-          {article.archived ? "Unarchive" : "Archive"}
-        </TooltipContent>
+        <TooltipContent>{article.starred ? "Unstar" : "Star"}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
 };
 
-export default ToggleArchivedButton;
+export default ToggleStarredButton;

@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/app/feed/article-actions", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsReadLater: vi.fn().mockResolvedValue(undefined),
-  archiveArticle: vi.fn().mockResolvedValue(undefined),
+  starArticle: vi.fn().mockResolvedValue(undefined),
   markArticleAsNotInteresting: vi.fn().mockResolvedValue(undefined),
   undoArticleStatusChange: vi.fn().mockResolvedValue(undefined),
   markArticleAsUnread: vi.fn().mockResolvedValue(undefined),
-  unarchiveArticle: vi.fn().mockResolvedValue(undefined),
+  unstarArticle: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("sonner", () => ({
@@ -32,7 +32,7 @@ const article = {
   commentsLink: null,
   publicationDate: new Date("2026-09-01T00:00:00Z"),
   status: "UNREAD",
-  archived: false,
+  starred: false,
   filterReason: null,
   feedId: 1,
   feed: { id: 1, title: "Feed" },
