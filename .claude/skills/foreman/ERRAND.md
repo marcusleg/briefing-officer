@@ -15,7 +15,8 @@ whatever it created in place.
 
 1. **Slug**: a short kebab-case name for the task, such as `triage-941`. The
    worktree is `~/.herdr/worktrees/<repo>/errand-<slug>`; when it exists,
-   pick another slug.
+   pick another slug. A triage the panel asks for keeps its fixed slug
+   instead (see [From the panel](#from-the-panel)).
 2. **Worktree**: `git worktree add --detach <worktree> "origin/$default"`.
    The errand creates a branch itself when it commits.
 3. **Space**: with `<worktree>` as an absolute path:
@@ -42,6 +43,16 @@ whatever it created in place.
 
 Done when `hc get <terminal>` shows it `live` with those labels. Report its
 space name, model and terminal ID.
+
+## From the panel
+
+The panel sends two requests:
+
+- `triage #<n>`: start an errand with slug `triage-<n>`, title
+  `#<n> triage` and task `/mattpocock-skills:triage #<n>`. The panel matches
+  the slug to the issue, so use exactly that one; when its worktree exists, a
+  triage of `#<n>` is already running: start nothing.
+- `clean up <slug>`: clean up that errand as below.
 
 ## Clean up errands
 

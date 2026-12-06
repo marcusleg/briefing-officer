@@ -6,8 +6,9 @@ description:
   each unblocked ready-for-agent issue, at most 4 at a time; each one
   implements, gets reviewed, merges and reports back, and the foreman cleans
   up after it and fills its slot. Keeps an attention list of its agents that
-  need the user. A watcher wakes it when issues become ready or agents start waiting;
-  run it with `/loop 20m /foreman` for reminders and as a safety net.
+  need the user, shown in a herdr panel beside it. A watcher wakes it when
+  issues become ready or agents start waiting;
+  run it with `/loop 20m /foreman` as a safety net.
   Also runs errands: any task the user asks it to hand to another agent, in
   its own space and worktree.
 ---
@@ -32,7 +33,7 @@ that follows [`WORKER.md`](WORKER.md), and an assignee so later passes skip
 it. herdr-app and herdr-core (`hc`) are running whenever this skill is
 invoked.
 
-Four messages arrive in this session with `hc send`. Act on each right away:
+These messages arrive in this session with `hc send`. Act on each right away:
 
 - `merged #<n>` from an implementer whose PR has merged: run a pass. Step 1
   cleans the issue up and step 4 fills its slot.
@@ -43,9 +44,12 @@ Four messages arrive in this session with `hc send`. Act on each right away:
   `human attention needed <slug>: ...` from an errand, that asks for the user;
   `waiting <terminal> ...` from the watcher, when agents start waiting: update
   the attention list ([`ATTENTION.md`](ATTENTION.md)).
+- `triage #<n>` and `clean up <slug>` from the panel (step 0), when the user
+  clicks an issue awaiting triage or cleans up an errand: errands, as
+  [`ERRAND.md`](ERRAND.md) describes.
 
 The 20-minute loop catches reports that never arrived, restarts a watcher that
-died and reminds the user of agents still waiting.
+died and reopens a panel the user closed.
 
 Once per pass, with `<repo>` as the main checkout's directory name, run the
 **setup**:
@@ -75,7 +79,7 @@ go on. When the last command lists files, record for the report that the main
 checkout needs `pnpm install` or `pnpm exec prisma generate` before it runs
 the app.
 
-## 0. Keep a watcher running
+## 0. Keep a watcher and the panel running
 
 The watcher, [`watch.sh`](watch.sh), checks every minute and sends this
 session `ready #<n> ...` when an issue joins the ready, unassigned and
@@ -100,6 +104,19 @@ hc run --bg --no-notify \
 
 It ends with this session. A watcher that fails to start does not stop the
 pass: record the error for the report.
+
+The **panel**, [`herdr/foreman-panel`](herdr/foreman-panel/main.js), sits to
+the right of this session's pane and shows the user the attention list, the
+agents working, the issues queued for a slot and the issues awaiting triage.
+[`herdr/panel.sh`](herdr/panel.sh) installs the checkout's current version
+into herdr and opens it when it is not open:
+
+```sh
+.claude/skills/foreman/herdr/panel.sh "$HC_TERMINAL_ID" "$repo_id" <ready-label>
+```
+
+A panel that fails to open does not stop the pass: record the error for the
+report.
 
 ## 1. Clean up merged issues
 
@@ -215,8 +232,8 @@ When nothing was dispatched, no errand was removed, the setup recorded
 nothing, and nothing failed or was left for the user, report one line:
 `0 dispatched, <closed> closed, <running> running, <waiting> waiting for a slot, <skipped> skipped`.
 
-Otherwise list what the setup recorded, a watcher that failed to start, each
-closed issue, each dispatched issue with its space name, model and terminal
-ID, each failed issue with the step that failed and its error, each removed
-errand, the issues and errands left for the user, the candidates waiting for a
-slot, and the skipped issues with their reasons.
+Otherwise list what the setup recorded, a watcher that failed to start, a
+panel that failed to open, each closed issue, each dispatched issue with its
+space name, model and terminal ID, each failed issue with the step that failed
+and its error, each removed errand, the issues and errands left for the user,
+the candidates waiting for a slot, and the skipped issues with their reasons.
