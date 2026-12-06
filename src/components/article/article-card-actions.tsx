@@ -22,6 +22,8 @@ interface ArticleCardActionsProps {
   /** The page rendering this row, so it can suppress its own entry. */
   currentPage?: "text-summary";
   onAfterDismiss?: () => void;
+  onAfterReadLater?: () => void;
+  onAfterNotInterested?: () => void;
 }
 
 const ReadingTimeLabel = ({ readingTime }: { readingTime: ReadingTime }) => (
@@ -34,15 +36,27 @@ const ReadingTimeLabel = ({ readingTime }: { readingTime: ReadingTime }) => (
 const IconActions = ({
   article,
   variant,
+  onAfterReadLater,
+  onAfterNotInterested,
 }: {
   article: Article;
   variant?: "ghost";
+  onAfterReadLater?: () => void;
+  onAfterNotInterested?: () => void;
 }) => (
   <>
-    <ToggleReadLaterButton article={article} variant={variant} />
+    <ToggleReadLaterButton
+      article={article}
+      variant={variant}
+      onAfterReadLater={onAfterReadLater}
+    />
     <ToggleArchivedButton article={article} variant={variant} />
     {article.status !== "FILTERED" && (
-      <NotInterestedButton article={article} variant={variant} />
+      <NotInterestedButton
+        article={article}
+        variant={variant}
+        onAfterNotInterested={onAfterNotInterested}
+      />
     )}
     <CommentsButton article={article} variant={variant} />
   </>
@@ -89,7 +103,12 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
           <ReadingTimeLabel readingTime={articleReadingTime} />
         )}
         <div className="grow" />
-        <IconActions article={props.article} variant="ghost" />
+        <IconActions
+          article={props.article}
+          variant="ghost"
+          onAfterReadLater={props.onAfterReadLater}
+          onAfterNotInterested={props.onAfterNotInterested}
+        />
       </div>
 
       {/* Mobile: row 2 — full-width labeled buttons */}
@@ -108,7 +127,11 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
           <ReadingTimeLabel readingTime={articleReadingTime} />
         )}
         <div className="grow" />
-        <IconActions article={props.article} />
+        <IconActions
+          article={props.article}
+          onAfterReadLater={props.onAfterReadLater}
+          onAfterNotInterested={props.onAfterNotInterested}
+        />
         <LabelledActions
           article={props.article}
           className="cursor-pointer justify-start text-sm"

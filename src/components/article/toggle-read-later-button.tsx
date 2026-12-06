@@ -30,9 +30,12 @@ export const saveForLater = async (article: Article) => {
 const ToggleReadLaterButton = ({
   article,
   variant = "secondary",
+  onAfterReadLater,
 }: {
   article: Article;
   variant?: "secondary" | "ghost";
+  /** Called once the article has been saved for later. */
+  onAfterReadLater?: () => void;
 }) => {
   const isReadLater = article.status === "READ_LATER";
 
@@ -59,9 +62,13 @@ const ToggleReadLaterButton = ({
               onClick={
                 isReadLater
                   ? handleRemoveFromReadLaterClick
-                  : () => saveForLater(article)
+                  : async () => {
+                      await saveForLater(article);
+                      onAfterReadLater?.();
+                    }
               }
               className="cursor-pointer"
+              aria-label={isReadLater ? "Remove from Read Later" : "Read Later"}
             />
           }
         >

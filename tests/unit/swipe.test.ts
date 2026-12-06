@@ -1,0 +1,70 @@
+import {
+  aimOf,
+  horizontalVelocityOf,
+  tiltOf,
+} from "@/app/feed/triage-mode/swipe";
+import { describe, expect, it } from "vitest";
+
+const drag = { dx: 0, dy: 0, vx: 0, width: 400 };
+
+describe("aimOf", () => {
+  it("commits a swipe past 30% of the card's width", () => {
+    expect(aimOf({ ...drag, dx: -119 }).armed).toBe(false);
+    expect(aimOf({ ...drag, dx: -120 })).toEqual({
+      direction: "left",
+      progress: 1,
+      armed: true,
+    });
+  });
+
+  it("never needs more than 160 px on a wide card", () => {
+    expect(aimOf({ ...drag, width: 900, dx: 160 })).toEqual({
+      direction: "right",
+      progress: 1,
+      armed: true,
+    });
+  });
+
+  it("commits a short flick that went at least 30 px its own way", () => {
+    expect(aimOf({ ...drag, dx: 31, vx: 0.7 }).armed).toBe(true);
+    expect(aimOf({ ...drag, dx: 29, vx: 0.7 }).armed).toBe(false);
+    expect(aimOf({ ...drag, dx: 31, vx: 0.5 }).armed).toBe(false);
+    expect(aimOf({ ...drag, dx: 31, vx: -0.7 }).armed).toBe(false);
+  });
+
+  it("aims at nothing for a drag of 10 px or less", () => {
+    expect(aimOf({ ...drag, dx: 10 }).direction).toBeNull();
+    expect(aimOf({ ...drag, dx: 11 }).direction).toBe("right");
+  });
+
+  it("reports progress toward the distance that commits", () => {
+    expect(aimOf({ ...drag, dx: 60 }).progress).toBeCloseTo(0.5);
+  });
+
+  it("does nothing for a mostly vertical drag", () => {
+    expect(aimOf({ ...drag, dx: 150, dy: -200, vx: 2 })).toEqual({
+      direction: null,
+      progress: 0,
+      armed: false,
+    });
+  });
+});
+
+describe("tiltOf", () => {
+  it("leans 20° per card width dragged, at most 15°", () => {
+    expect(tiltOf({ dx: 100, width: 400 })).toBe(5);
+    expect(tiltOf({ dx: -400, width: 400 })).toBe(-15);
+  });
+});
+
+describe("horizontalVelocityOf", () => {
+  it("measures over the last 80 ms only", () => {
+    const samples = [
+      { t: 0, x: 0, y: 0 },
+      { t: 100, x: 10, y: 0 },
+      { t: 180, x: 90, y: 40 },
+    ];
+
+    expect(horizontalVelocityOf(samples)).toBe(1);
+  });
+});

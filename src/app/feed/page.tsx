@@ -4,6 +4,7 @@ import NoFeedsMessage from "@/app/feed/no-feeds-message";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
+import TriageModeButton from "@/app/feed/triage-mode/triage-mode-button";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
@@ -48,8 +49,9 @@ const MyFeeds = async () => {
 
         <div className="grow" />
 
-        <div>
+        <div className="flex flex-row flex-wrap items-center gap-2">
           <RefreshAllFeedsButton />
+          <TriageModeButton />
         </div>
       </div>
 
