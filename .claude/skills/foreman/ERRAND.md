@@ -15,8 +15,8 @@ whatever it created in place.
 
 1. **Slug**: a short kebab-case name for the task, such as `triage-941`. The
    worktree is `~/.herdr/worktrees/<repo>/errand-<slug>`; when it exists,
-   pick another slug. A triage the panel asks for keeps its fixed slug
-   instead (see [From the panel](#from-the-panel)).
+   pick another slug. A triage of issue `<n>` takes the slug `triage-<n>`,
+   which the panel matches to the issue (see [From the panel](#from-the-panel)).
 2. **Worktree**: `git worktree add --detach <worktree> "origin/$default"`.
    The errand creates a branch itself when it commits.
 3. **Space**: with `<worktree>` as an absolute path:
@@ -41,18 +41,21 @@ whatever it created in place.
 4. **Label**:
    `hc label <terminal> foreman.role=errand foreman.repo=$repo_id foreman.errand=<slug> foreman.address=$HC_TERMINAL_ID`.
 
+5. **Issue**: when the task is about one issue `<n>`, open it beside the
+   errand: `.claude/skills/foreman/herdr/issue.sh <terminal> $repo_id <n>`.
+   A pane that fails to open does not stop the errand: report the error.
+
 Done when `hc get <terminal>` shows it `live` with those labels. Report its
 space name, model and terminal ID.
 
 ## From the panel
 
-The panel sends two requests:
+Clicking an issue awaiting triage runs [`herdr/triage.sh`](herdr/triage.sh),
+which starts its triage errand as above, with slug `triage-<n>`, title
+`#<n> triage`, task `/mattpocock-skills:triage #<n>` and the issue beside
+it. The foreman is not involved.
 
-- `triage #<n>`: start an errand with slug `triage-<n>`, title
-  `#<n> triage` and task `/mattpocock-skills:triage #<n>`. The panel matches
-  the slug to the issue, so use exactly that one; when its worktree exists, a
-  triage of `#<n>` is already running: start nothing.
-- `clean up <slug>`: clean up that errand as below.
+Cleaning up an errand sends `clean up <slug>`: clean up that errand as below.
 
 ## Clean up errands
 

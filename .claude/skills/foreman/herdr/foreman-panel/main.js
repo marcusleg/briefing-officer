@@ -3,6 +3,8 @@
 //
 // props(): { foreman: "<terminal address>", repo: "<owner>/<name>", ready: "<ready label>" }
 //
+// Clicking an issue awaiting triage starts a triage errand for it.
+//
 // Agents come live from herdr's terminals() and their foreman.* labels. The
 // foreman writes its attention list onto the waiting agents as labels:
 // foreman.listed=<turn>, foreman.rank=<position>, foreman.need="<emoji> <words>".
@@ -26,8 +28,8 @@ import {
 
 const SLOTS = 4;
 const POLL_MS = 60000;
-// A triage request the foreman hasn't acted on by then can be clicked again.
-const STARTING_MS = 3 * 60000;
+// Starts a triage errand, relative to the main checkout: the foreman's folder.
+const TRIAGE = ".claude/skills/foreman/herdr/triage.sh";
 // The triage labels besides needs-triage and the ready label, which props()
 // names.
 const OTHER_TRIAGE_LABELS = ["needs-info", "ready-for-human", "wontfix"];
@@ -82,7 +84,8 @@ export default class ForemanPanel extends View {
     this.hovered = null;
     this.issues = null;
     this.finished = [];
-    this.starting = {};
+    this.starting = new Set();
+    this.failed = {};
     this.folded = new Set(parse(localStorage.getItem("folded")) ?? ["triage"]);
     this.polledAt = 0;
     this.poll(cx);
@@ -253,6 +256,31 @@ export default class ForemanPanel extends View {
     return { queued, triage: triage.sort(byNumber) };
   }
 
+  // Starts a triage errand for issue n in its own space and worktree. On
+  // success its agent appears under Working and the issue leaves the list.
+  triage(n, cx) {
+    const { foreman, repo } = props() ?? {};
+    const cwd = terminals().find((x) => x.address === foreman)?.cwd;
+    this.starting.add(n);
+    delete this.failed[n];
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const r = await exec(TRIAGE, [foreman, repo, String(n)], {
+        cwd,
+        timeout: 120000,
+      }).catch((e) => ({ code: 1, stderr: String(e) }));
+      this.starting.delete(n);
+      if (r.code !== 0) {
+        this.failed[n] = (r.stderr || r.stdout || "triage failed")
+          .trim()
+          .split("\n")
+          .pop()
+          .replace(/^triage\.sh: /, "");
+      }
+      cx.notify();
+    });
+  }
+
   toggle(id, cx) {
     this.folded.has(id) ? this.folded.delete(id) : this.folded.add(id);
     localStorage.setItem("folded", JSON.stringify([...this.folded]));
@@ -420,10 +448,6 @@ export default class ForemanPanel extends View {
         x.labels?.["foreman.role"] === "watcher" &&
         x.labels?.["foreman.address"] === p.foreman,
     );
-    for (const [n, at] of Object.entries(this.starting)) {
-      if (now - at > STARTING_MS || all.some((a) => a.slug === `triage-${n}`))
-        delete this.starting[n];
-    }
     const focus = (a) =>
       a.live ? () => run("agent.focus", { terminal: a.address }) : null;
 
@@ -479,21 +503,17 @@ export default class ForemanPanel extends View {
       ),
     ];
     const triageRows = triage.map((i) => {
-      const starting = Boolean(this.starting[i.number]);
+      const starting = this.starting.has(i.number);
+      const failed = this.failed[i.number];
       return this.row(t, `t-${i.number}`, {
         mark: starting
           ? svg(ICON("spinner")).size(12).text_color(t.dim).spin(900)
           : div(),
         name: `#${i.number} ${i.title}`,
-        note: starting ? "starting…" : i.note,
+        note: starting ? "starting…" : (failed ?? i.note),
+        noteColor: failed && !starting ? t.blocked : null,
         dim: true,
-        onClick: starting
-          ? null
-          : (_e, cx) => {
-              this.starting[i.number] = Date.now();
-              hc(["send", p.foreman, `triage #${i.number}`]);
-              cx.notify();
-            },
+        onClick: starting ? null : (_e, cx) => this.triage(i.number, cx),
       });
     });
 
