@@ -5,7 +5,9 @@ description:
   herdr space and worktree for each unblocked ready-for-agent issue, at most 4 at a time; each one implements,
   gets reviewed, merges and reports back, and the dispatcher cleans up after
   it and fills its slot. A watcher wakes it when issues become ready; run it
-  with `/loop 1h /dispatch-issues` as a safety net.
+  with `/loop 1h /dispatch-issues` as a safety net. Also runs errands: any
+  task the user asks it to hand to another agent, in its own space and
+  worktree.
 ---
 
 # Dispatch issues
@@ -13,6 +15,9 @@ description:
 Run from the repository's main checkout. One run is one pass. Passes are
 event-driven; `/loop 1h /dispatch-issues` repeats them as a safety net. The
 ready label is the user's approval: dispatch without asking.
+
+A request from the user to hand any other task to an agent is an **errand**:
+follow [`ERRAND.md`](ERRAND.md) instead of running a pass.
 
 Each dispatched issue gets a git worktree, a herdr space with an implementer
 that follows [`WORKER.md`](WORKER.md), and an assignee so later passes skip
@@ -92,6 +97,8 @@ An issue with a live implementer or worktree whose PR was closed without
 merging, or which was closed without a merged PR, stays as it is for the user:
 list it in the report.
 
+Then clean up finished errands as [`ERRAND.md`](ERRAND.md) describes.
+
 Done when every merged issue has its space, worktree and branches gone, or its
 error recorded.
 
@@ -167,11 +174,12 @@ implementer, or has its error recorded.
 
 ## 5. Report
 
-When nothing was dispatched and nothing failed or was left for the user, report
-one line:
+When nothing was dispatched, no errand was removed, and nothing failed or was
+left for the user, report one line:
 `0 dispatched, <closed> closed, <running> running, <waiting> waiting for a slot, <skipped> skipped`.
 
 Otherwise list a watcher that failed to start, each closed issue, each
 dispatched issue with its space name, model and terminal ID, each failed issue with
-the step that failed and its error, the issues left for the user, the
-candidates waiting for a slot, and the skipped issues with their reasons.
+the step that failed and its error, each removed errand, the issues and
+errands left for the user, the candidates waiting for a slot, and the skipped
+issues with their reasons.
