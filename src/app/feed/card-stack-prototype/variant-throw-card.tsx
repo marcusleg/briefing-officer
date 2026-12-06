@@ -6,9 +6,10 @@
 // frame; React re-renders only when the aimed action changes.
 
 import {
+  type Act,
   Controls,
   type ControlsKind,
-  DirectionalLayout,
+  ListFooterActions,
 } from "@/app/feed/card-stack-prototype/controls";
 import {
   ACTIONS,
@@ -72,7 +73,14 @@ const classify = (
 };
 
 /** The list's article card without its action footer. */
-const ListCard = ({ article }: { article: StackArticle }) => (
+const ListCard = ({
+  article,
+  footer,
+}: {
+  article: StackArticle;
+  /** Replaces the reading-time footer; false drops the footer. */
+  footer?: React.ReactNode | false;
+}) => (
   <Card className="h-full min-h-0 gap-4 py-4 md:gap-6 md:py-6">
     <CardHeader className="px-4 md:px-6">
       <div className="mb-4 flex items-center gap-2 text-base">
@@ -101,11 +109,18 @@ const ListCard = ({ article }: { article: StackArticle }) => (
         {article.lead ?? "No lead yet."}
       </p>
     </CardContent>
-    {article.readingTime && (
-      <CardFooter className="text-muted-foreground gap-1 border-t px-4 text-sm md:px-6">
-        <ClockIcon className="size-4" />
-        {article.readingTime}
+    {footer ? (
+      <CardFooter className="flex-col gap-3 border-t px-4 md:flex md:flex-row md:items-center md:gap-2 md:px-6">
+        {footer}
       </CardFooter>
+    ) : (
+      footer !== false &&
+      article.readingTime && (
+        <CardFooter className="text-muted-foreground gap-1 border-t px-4 text-sm md:px-6">
+          <ClockIcon className="size-4" />
+          {article.readingTime}
+        </CardFooter>
+      )
     )}
   </Card>
 );
@@ -125,7 +140,7 @@ interface Gesture {
 
 const VariantThrowCard = ({
   articles,
-  controls = "round",
+  controls = "footer",
 }: {
   articles: StackArticle[];
   controls?: ControlsKind;
@@ -293,7 +308,16 @@ const VariantThrowCard = ({
 
   const current = stack.current;
   const upcoming = stack.upcoming[0];
-  const act = (direction: Direction) => fling(direction, "button");
+  const act: Act = {
+    triage: (direction) => fling(direction, "button"),
+    summary: () => stack.note("Summarize → would open the text summary"),
+  };
+  const footerFor = (article: StackArticle) =>
+    controls === "footer" ? (
+      <ListFooterActions act={act} readingTime={article.readingTime} />
+    ) : controls === "below" ? (
+      false
+    ) : undefined;
 
   const cardBlock = current && (
     <div className="relative h-fit max-h-full w-full max-w-4xl">
@@ -301,10 +325,11 @@ const VariantThrowCard = ({
         <div
           key={upcoming.id}
           ref={next}
+          inert
           className="absolute inset-0 overflow-hidden rounded-xl will-change-transform"
           style={{ transform: "translate3d(0, 10px, 0) scale(0.96)" }}
         >
-          <ListCard article={upcoming} />
+          <ListCard article={upcoming} footer={footerFor(upcoming)} />
         </div>
       )}
 
@@ -315,9 +340,14 @@ const VariantThrowCard = ({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        className="relative flex max-h-[calc(100dvh-18rem)] cursor-grab touch-none flex-col will-change-transform select-none active:cursor-grabbing"
+        className={cn(
+          "relative flex cursor-grab touch-none flex-col will-change-transform select-none active:cursor-grabbing",
+          controls === "footer"
+            ? "max-h-[calc(100dvh-11rem)]"
+            : "max-h-[calc(100dvh-18rem)]",
+        )}
       >
-        <ListCard article={current} />
+        <ListCard article={current} footer={footerFor(current)} />
 
         <div
           ref={stamp}
@@ -365,14 +395,12 @@ const VariantThrowCard = ({
 
       {current ? (
         <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-4 pb-16">
-          {controls === "directional" ? (
-            <DirectionalLayout card={cardBlock} act={act} />
-          ) : (
-            <>
-              {cardBlock}
-              <Controls kind={controls} act={act} />
-            </>
-          )}
+          {cardBlock}
+          <Controls
+            kind={controls}
+            act={act}
+            readingTime={current.readingTime}
+          />
         </div>
       ) : (
         <AllCaughtUp onReset={stack.reset} />

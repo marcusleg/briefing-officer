@@ -12,31 +12,24 @@ import PrototypeSwitcher from "@/components/prototype-switcher";
 
 const VARIANTS = [
   {
-    key: "round",
-    name: "Buttons: Round",
+    key: "footer",
+    name: "Buttons: In the card's footer",
     Component: (props: { articles: StackArticle[] }) => (
-      <VariantThrowCard {...props} controls="round" />
+      <VariantThrowCard {...props} controls="footer" />
     ),
   },
   {
-    key: "toolbar",
-    name: "Buttons: Toolbar",
+    key: "below",
+    name: "Buttons: Footer under the card",
     Component: (props: { articles: StackArticle[] }) => (
-      <VariantThrowCard {...props} controls="toolbar" />
+      <VariantThrowCard {...props} controls="below" />
     ),
   },
   {
-    key: "directional",
-    name: "Buttons: Directional",
+    key: "split",
+    name: "Buttons: Split like the swipes",
     Component: (props: { articles: StackArticle[] }) => (
-      <VariantThrowCard {...props} controls="directional" />
-    ),
-  },
-  {
-    key: "strip",
-    name: "Buttons: Strip",
-    Component: (props: { articles: StackArticle[] }) => (
-      <VariantThrowCard {...props} controls="strip" />
+      <VariantThrowCard {...props} controls="split" />
     ),
   },
   { key: "A2", name: "Throw, list card", Component: VariantThrowCard },

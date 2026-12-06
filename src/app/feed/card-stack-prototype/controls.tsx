@@ -1,200 +1,259 @@
 "use client";
 
-// PROTOTYPE (#928): four designs for the Card Stack's buttons, each right
-// under the card, each with a desktop (md and up) and a mobile form.
+// PROTOTYPE (#928): three placements of the article list's own action
+// buttons for the Card Stack. Same Button variants, icons and labels as the
+// list card's footer (Dismiss ✓, Summarize ✨, Read ↗ as labeled secondary
+// buttons; Read Later and Not Interested as icon buttons), with key hints
+// on desktop.
 
 import {
-  ACTIONS,
   type Direction,
   KeyHint,
 } from "@/app/feed/card-stack-prototype/shared";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { cn } from "@/lib/utils";
+import {
+  BookmarkIcon,
+  CheckIcon,
+  ClockIcon,
+  ExternalLink,
+  Sparkles,
+  ThumbsDownIcon,
+} from "lucide-react";
 
-export type ControlsKind = "round" | "toolbar" | "directional" | "strip";
+export type ControlsKind = "footer" | "below" | "split";
 
-type Act = (direction: Direction) => void;
+export interface Act {
+  triage: (direction: Direction) => void;
+  summary: () => void;
+}
 
-const ARROWS: Record<Direction, string> = {
-  left: "←",
-  right: "→",
-  up: "↑",
-  down: "↓",
+/** Keeps a press on a button from starting a drag of the card under it. */
+const noDrag = {
+  onPointerDown: (event: React.PointerEvent) => event.stopPropagation(),
 };
 
-/**
- * Round: Tinder-style circles. The two everyday actions (Dismiss, Read
- * Later) are bigger than the occasional ones at the ends. Desktop adds a
- * label and key under each circle.
- */
-const RoundControls = ({ act }: { act: Act }) => (
-  <div className="flex items-start justify-center gap-4 md:gap-8">
-    {(["down", "left", "right", "up"] as Direction[]).map((direction) => {
-      const { Icon, label, key } = ACTIONS[direction];
-      const main = direction === "left" || direction === "right";
-      return (
-        <div key={direction} className="flex flex-col items-center gap-1.5">
-          <button
-            aria-label={label}
-            onClick={() => act(direction)}
-            className={cn(
-              "bg-card hover:border-primary hover:text-primary flex items-center justify-center rounded-full border transition-colors",
-              main ? "size-16 md:size-14" : "size-12 md:size-11",
-            )}
-          >
-            <Icon className={main ? "size-6" : "size-5"} />
-          </button>
-          <span className="text-muted-foreground hidden items-center gap-1 text-xs md:flex">
-            {label} <KeyHint>{key}</KeyHint>
-          </span>
-        </div>
-      );
-    })}
-  </div>
-);
-
-/**
- * Toolbar: one row of equal buttons as wide as the card. Desktop: icon,
- * label and key in a line. Mobile: icon over a short label.
- */
-const ToolbarControls = ({ act }: { act: Act }) => (
-  <ButtonGroup className="w-full max-w-4xl">
-    {(["left", "right", "up", "down"] as Direction[]).map((direction) => {
-      const { Icon, label, key } = ACTIONS[direction];
-      return (
-        <Button
-          key={direction}
-          variant="outline"
-          onClick={() => act(direction)}
-          className="bg-card h-14 min-w-0 flex-1 flex-col gap-1 px-1 text-xs leading-tight whitespace-normal md:h-10 md:flex-row md:gap-2 md:px-3 md:text-sm"
-        >
-          <Icon className="size-5 md:size-4" />
-          {label}
-          <KeyHint>{key}</KeyHint>
-        </Button>
-      );
-    })}
-  </ButtonGroup>
-);
-
-/**
- * Strip: swipe first. Desktop: a quiet row of text buttons with keys.
- * Mobile: no buttons, only a reminder of where each swipe goes.
- */
-const StripControls = ({ act }: { act: Act }) => (
+const IconButtons = ({
+  act,
+  variant,
+}: {
+  act: Act;
+  variant: "secondary" | "ghost";
+}) => (
   <>
-    <div className="hidden items-center justify-center gap-1 md:flex">
-      {(["left", "right", "up", "down"] as Direction[]).map((direction) => {
-        const { Icon, label, key } = ACTIONS[direction];
-        return (
-          <Button
-            key={direction}
-            variant="ghost"
-            size="sm"
-            onClick={() => act(direction)}
-            className="text-muted-foreground"
-          >
-            <Icon />
-            {label}
-            <KeyHint>{key}</KeyHint>
-          </Button>
-        );
-      })}
-    </div>
-    <p className="text-muted-foreground flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm md:hidden">
-      {(["left", "right", "up", "down"] as Direction[]).map((direction) => (
-        <span key={direction}>
-          {ARROWS[direction]} {ACTIONS[direction].label}
-        </span>
-      ))}
-    </p>
+    <Button
+      {...noDrag}
+      variant={variant}
+      size="icon"
+      aria-label="Read Later"
+      title="Read Later (l)"
+      onClick={() => act.triage("right")}
+      className="cursor-pointer"
+    >
+      <BookmarkIcon className="size-4" />
+    </Button>
+    <Button
+      {...noDrag}
+      variant={variant}
+      size="icon"
+      aria-label="Not interested"
+      title="Not interested (x)"
+      onClick={() => act.triage("down")}
+      className="cursor-pointer"
+    >
+      <ThumbsDownIcon className="size-4" />
+    </Button>
   </>
 );
 
-/** Mobile half of Directional: a small cross that mirrors the swipes. */
-const DPad = ({ act }: { act: Act }) => {
-  const cell: Record<Direction, string> = {
-    up: "col-start-2 row-start-1",
-    left: "col-start-1 row-start-2",
-    right: "col-start-3 row-start-2",
-    down: "col-start-2 row-start-3",
-  };
-  return (
-    <div className="mx-auto grid w-fit grid-cols-3 grid-rows-3 gap-1 md:hidden">
-      {(Object.keys(cell) as Direction[]).map((direction) => {
-        const { Icon, label } = ACTIONS[direction];
-        return (
-          <button
-            key={direction}
-            aria-label={label}
-            onClick={() => act(direction)}
-            className={cn(
-              "bg-card hover:border-primary hover:text-primary flex size-12 items-center justify-center rounded-md border transition-colors",
-              cell[direction],
-            )}
-          >
-            <Icon className="size-5" />
-          </button>
-        );
-      })}
-    </div>
-  );
-};
-
-const SideButton = ({
-  direction,
+const LabeledButtons = ({
   act,
   className,
 }: {
-  direction: Direction;
   act: Act;
-  className?: string;
-}) => {
-  const { Icon, label, key } = ACTIONS[direction];
-  const vertical = direction === "left" || direction === "right";
-  return (
-    <button
-      onClick={() => act(direction)}
-      className={cn(
-        "text-muted-foreground hover:border-primary hover:text-primary hidden items-center justify-center gap-2 rounded-md border text-sm transition-colors md:flex",
-        vertical ? "w-24 flex-col self-stretch" : "h-9 px-4",
-        className,
-      )}
+  className: string;
+}) => (
+  <>
+    <Button
+      {...noDrag}
+      variant="secondary"
+      onClick={() => act.triage("left")}
+      className={className}
     >
-      <Icon className="size-4" />
-      {label}
-      <KeyHint>{key}</KeyHint>
-    </button>
-  );
-};
+      <CheckIcon className="size-4" />
+      Dismiss
+      <KeyHint>m</KeyHint>
+    </Button>
+    <Button
+      {...noDrag}
+      variant="secondary"
+      onClick={act.summary}
+      className={className}
+    >
+      <Sparkles className="mr-1 size-4" />
+      Summarize
+      <KeyHint>s</KeyHint>
+    </Button>
+    <Button
+      {...noDrag}
+      variant="secondary"
+      onClick={() => act.triage("up")}
+      className={className}
+    >
+      <ExternalLink className="mr-1 size-4" />
+      Read
+      <KeyHint>v</KeyHint>
+    </Button>
+  </>
+);
+
+const ReadingTime = ({ text }: { text: string | null }) =>
+  text ? (
+    <span className="text-muted-foreground flex items-center gap-1 text-xs">
+      <ClockIcon className="size-3" />
+      {text}
+    </span>
+  ) : null;
 
 /**
- * Directional: each button sits where its swipe goes. Desktop: Dismiss on
- * the left of the card, Read Later on the right, Open above, Not
- * Interested below. Mobile: the card, then a d-pad.
+ * The list card's footer, unchanged in layout. Desktop: one row. Mobile:
+ * reading time with ghost icon buttons, then full-width labeled buttons.
+ * Used inside the card ("footer") and right under it ("below").
  */
-export const DirectionalLayout = ({
-  card,
+export const ListFooterActions = ({
   act,
+  readingTime,
 }: {
-  card: React.ReactNode;
   act: Act;
+  readingTime: string | null;
 }) => (
-  <div className="flex w-full max-w-[64rem] flex-col gap-3">
-    <SideButton direction="up" act={act} className="self-center" />
-    <div className="flex items-stretch gap-3">
-      <SideButton direction="left" act={act} />
-      <div className="min-w-0 flex-1">{card}</div>
-      <SideButton direction="right" act={act} />
+  <>
+    <div className="flex w-full items-center gap-2 md:hidden">
+      <ReadingTime text={readingTime} />
+      <div className="grow" />
+      <IconButtons act={act} variant="ghost" />
     </div>
-    <SideButton direction="down" act={act} className="self-center" />
-    <DPad act={act} />
+    <div className="flex w-full gap-2 md:hidden">
+      <LabeledButtons
+        act={act}
+        className="min-w-0 flex-1 shrink cursor-pointer justify-center px-2 text-sm"
+      />
+    </div>
+    <div className="hidden md:flex md:w-full md:items-center md:gap-2">
+      <ReadingTime text={readingTime} />
+      <div className="grow" />
+      <IconButtons act={act} variant="secondary" />
+      <LabeledButtons
+        act={act}
+        className="cursor-pointer justify-start text-sm"
+      />
+    </div>
+  </>
+);
+
+/**
+ * Split: the same buttons, arranged like the swipes. Dismiss sits under the
+ * card's left edge and Read Later (labeled here) under its right edge; Read
+ * and Not Interested stay in between. Mobile: Dismiss and Read Later share
+ * the full-width row, the rest are ghost icons above it.
+ */
+const SplitActions = ({ act }: { act: Act }) => (
+  <div className="flex w-full max-w-4xl flex-col gap-2">
+    <div className="flex w-full items-center justify-end gap-2 md:hidden">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Summarize"
+        onClick={act.summary}
+      >
+        <Sparkles className="size-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Read"
+        onClick={() => act.triage("up")}
+      >
+        <ExternalLink className="size-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Not interested"
+        onClick={() => act.triage("down")}
+      >
+        <ThumbsDownIcon className="size-4" />
+      </Button>
+    </div>
+    <div className="flex w-full items-center gap-2">
+      <Button
+        variant="secondary"
+        onClick={() => act.triage("left")}
+        className="flex-1 cursor-pointer justify-center text-sm md:flex-none"
+      >
+        <CheckIcon className="size-4" />
+        Dismiss
+        <KeyHint>m</KeyHint>
+      </Button>
+      <div className="hidden grow items-center justify-center gap-2 md:flex">
+        <Button
+          variant="ghost"
+          onClick={act.summary}
+          className="cursor-pointer text-sm"
+        >
+          <Sparkles className="mr-1 size-4" />
+          Summarize
+          <KeyHint>s</KeyHint>
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => act.triage("up")}
+          className="cursor-pointer text-sm"
+        >
+          <ExternalLink className="mr-1 size-4" />
+          Read
+          <KeyHint>v</KeyHint>
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => act.triage("down")}
+          className="cursor-pointer text-sm"
+        >
+          <ThumbsDownIcon className="size-4" />
+          Not interested
+          <KeyHint>x</KeyHint>
+        </Button>
+      </div>
+      <Button
+        variant="secondary"
+        onClick={() => act.triage("right")}
+        className="flex-1 cursor-pointer justify-center text-sm md:flex-none"
+      >
+        <BookmarkIcon className="size-4" />
+        Read Later
+        <KeyHint>l</KeyHint>
+      </Button>
+    </div>
   </div>
 );
 
-export const Controls = ({ kind, act }: { kind: ControlsKind; act: Act }) => {
-  if (kind === "round") return <RoundControls act={act} />;
-  if (kind === "toolbar") return <ToolbarControls act={act} />;
-  return <StripControls act={act} />;
+/** Buttons that go under the card; "footer" lives inside the card instead. */
+export const Controls = ({
+  kind,
+  act,
+  readingTime,
+}: {
+  kind: ControlsKind;
+  act: Act;
+  readingTime: string | null;
+}) => {
+  if (kind === "split") return <SplitActions act={act} />;
+  if (kind === "below") {
+    return (
+      <div className={cn("flex w-full max-w-4xl flex-col gap-3 px-4 md:px-6")}>
+        <ListFooterActions act={act} readingTime={readingTime} />
+      </div>
+    );
+  }
+  return null;
 };
