@@ -5,8 +5,8 @@ agent: triage an issue, investigate a bug, try out an idea. Like an
 implementer, it runs in its own worktree and herdr space. Unlike one, it takes
 no slot and gets no `WORKER.md`: its instructions are the user's request.
 
-Run from the main checkout, with `default`, `repo_id` and `<repo>` set as at
-the start of a pass in [`SKILL.md`](SKILL.md).
+Run from the main checkout, after the setup at the start of a pass in
+[`SKILL.md`](SKILL.md), and report what it records.
 
 ## Start an errand
 
