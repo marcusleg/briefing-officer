@@ -13,16 +13,19 @@ import {
 import ArticleCard from "@/components/article/article-card";
 import { dismiss } from "@/components/article/dismiss-button";
 import { saveForLater } from "@/components/article/toggle-read-later-button";
+import PrototypeSwitcher from "@/components/prototype-switcher";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
-import { BookmarkIcon, CheckIcon } from "lucide-react";
+import { BookmarkIcon, CheckIcon, ThumbsDownIcon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 /** Which way the top card leaves: Not Interested drops it. */
 type Exit = SwipeDirection | "down";
 
-type Stamp = Pick<Aim, "direction" | "armed">;
+// PROTOTYPE (#935): the stamp also aims down, at Not Interested.
+type Stamp = { direction: SwipeDirection | "down" | null; armed: boolean };
 
 const AT_REST: Stamp = { direction: null, armed: false };
 
@@ -30,7 +33,35 @@ const AT_REST: Stamp = { direction: null, armed: false };
 interface Gesture extends Drag {
   start: Sample;
   samples: Sample[];
+  // PROTOTYPE (#935): vertical speed and card height, for the swipe down.
+  vy: number;
+  height: number;
 }
+
+/**
+ * PROTOTYPE (#935): the swipe down, with the prototype's vertical values:
+ * past max(20% of the card's height, 120 px), or a flick faster than
+ * 0.6 px/ms that went at least 30 px.
+ */
+const aimWithDown = (
+  drag: Gesture,
+): Omit<Aim, "direction"> & { direction: Stamp["direction"] } => {
+  if (Math.abs(drag.dy) <= Math.abs(drag.dx) || drag.dy <= 0) {
+    return aimOf(drag);
+  }
+  const limit = Math.max(120, drag.height * 0.2);
+  return {
+    direction: drag.dy > 10 ? "down" : null,
+    progress: Math.min(1, drag.dy / limit),
+    armed: drag.dy >= limit || (drag.vy > 0.6 && drag.dy > 30),
+  };
+};
+
+const PROTOTYPE_VARIANTS = [
+  { key: "popover", name: "Card's own popover" },
+  { key: "sheet", name: "Bottom sheet" },
+  { key: "dialog", name: "Dialog" },
+];
 
 /** What each swipe does, and what its stamp on the card says. */
 const SWIPES = {
@@ -89,8 +120,15 @@ const exitTransform = (exit: Exit, dx: number, dy: number) => {
   }
 };
 
-const StampContent = ({ direction }: { direction: SwipeDirection }) => {
-  const { label, Icon } = SWIPES[direction];
+const StampContent = ({
+  direction,
+}: {
+  direction: SwipeDirection | "down";
+}) => {
+  const { label, Icon } =
+    direction === "down"
+      ? { label: "Not Interested", Icon: ThumbsDownIcon }
+      : SWIPES[direction];
   return (
     <>
       <Icon className="size-5" />
@@ -163,7 +201,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     const drag = gesture.current;
     if (!drag || !topCard.current) return;
 
-    const aim = aimOf(drag);
+    const aim = aimWithDown(drag);
     topCard.current.style.transform = `translate3d(${drag.dx}px, ${drag.dy}px, 0) rotate(${tiltOf(drag)}deg)`;
     if (upcomingCard.current) {
       upcomingCard.current.style.transform = upcomingTransform(aim.progress);
@@ -261,6 +299,56 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     leave(direction, { run: () => action(article), failureVerb });
   };
 
+  const prototypeVariant = useSearchParams().get("variant") ?? "popover";
+
+  /** Presses the top card's own Not Interested button (the visible one). */
+  const pressNotInterested = () => {
+    const buttons = topCard.current?.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="Not interested"]',
+    );
+    [...(buttons ?? [])].find((button) => button.offsetParent)?.click();
+  };
+
+  /**
+   * PROTOTYPE (#935): the swipe down marks the article Not Interested and
+   * opens the keyword suggestions. "popover": the card springs back and its
+   * own popover opens on it. "sheet" / "dialog": the card drops away, the
+   * next one comes forward, and the content opens over it. Either way the
+   * card leaves for good when the suggestions close, as with the button.
+   */
+  const swipeDown = () => {
+    if (prototypeVariant === "popover") {
+      springBack();
+      pressNotInterested();
+      return;
+    }
+    cancelFrame();
+    const drag = gesture.current;
+    gesture.current = null;
+    if (topCard.current) {
+      topCard.current.style.transition = `transform ${EXIT_MS}ms ease-in`;
+      topCard.current.style.transform = exitTransform(
+        "down",
+        drag?.dx ?? 0,
+        drag?.dy ?? 0,
+      );
+    }
+    if (upcomingCard.current) {
+      upcomingCard.current.style.transition = `transform ${EXIT_MS}ms ease-out`;
+      upcomingCard.current.style.transform = upcomingTransform(1);
+    }
+    showStamp(AT_REST);
+    pressNotInterested();
+  };
+
+  useEffect(() => {
+    // PROTOTYPE (#935): Undo in the suggestions brings the card back.
+    const onUndo = () => springBack();
+    window.addEventListener("prototype:not-interested-undo", onUndo);
+    return () =>
+      window.removeEventListener("prototype:not-interested-undo", onUndo);
+  });
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const target = event.target as Element;
     if (
@@ -285,6 +373,8 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
       dx: 0,
       dy: 0,
       vx: 0,
+      vy: 0,
+      height: topCard.current.getBoundingClientRect().height,
     };
     topCard.current.style.transition = "none";
     if (upcomingCard.current) upcomingCard.current.style.transition = "none";
@@ -299,6 +389,10 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     drag.dx = sample.x - drag.start.x;
     drag.dy = sample.y - drag.start.y;
     drag.vx = horizontalVelocityOf(drag.samples);
+    const last = drag.samples[drag.samples.length - 1];
+    const first =
+      drag.samples.find((s) => last.t - s.t <= 80) ?? drag.samples[0];
+    drag.vy = (last.y - first.y) / Math.max(1, last.t - first.t);
     if (frame.current === null) frame.current = requestAnimationFrame(paint);
   };
 
@@ -307,11 +401,14 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     if (!drag) return;
     cancelFrame();
 
-    const aim = aimOf(drag);
-    if (aim.armed && aim.direction) {
-      swipe(aim.direction);
-    } else {
+    const aim = aimWithDown(drag);
+    const direction = aim.direction;
+    if (!aim.armed || !direction) {
       springBack();
+    } else if (direction === "down") {
+      swipeDown();
+    } else {
+      swipe(direction);
     }
   };
 
@@ -321,8 +418,20 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     springBack();
   };
 
+  const switcher = (
+    <PrototypeSwitcher
+      variants={PROTOTYPE_VARIANTS}
+      current={prototypeVariant}
+    />
+  );
+
   if (!current) {
-    return <AllCaughtUp />;
+    return (
+      <>
+        <AllCaughtUp />
+        {switcher}
+      </>
+    );
   }
 
   return (
@@ -370,6 +479,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
           {stamp.direction && <StampContent direction={stamp.direction} />}
         </div>
       </div>
+      {switcher}
     </div>
   );
 };
