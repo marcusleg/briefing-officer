@@ -22,7 +22,7 @@ const ReadLaterPage = async () => {
         page="Read Later"
       />
 
-      <FeedTitle title="Read Later" articleCount={articles.length} />
+      <FeedTitle title="Read Later" />
 
       {articles.length > 0 ? (
         <ArticleList articles={articles} />

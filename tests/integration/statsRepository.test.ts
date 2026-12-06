@@ -5,7 +5,6 @@ import {
   getFeedDashboard,
   getFilteredArticlesPerDay,
   getNewArticlesPerDay,
-  getNumberOfReadLaterArticles,
   getNumberOfUnreadArticles,
   getOldestUnreadPublicationDate,
   getTokenUsageHistory,
@@ -31,13 +30,6 @@ describe("statsRepository counts", () => {
     await createArticle({ userId, feedId, status: "READ_LATER" });
 
     expect(await getNumberOfUnreadArticles(userId)).toBe(1);
-  });
-
-  it("counts read-later articles", async () => {
-    await createArticle({ userId, feedId, status: "READ_LATER" });
-    await createArticle({ userId, feedId });
-
-    expect(await getNumberOfReadLaterArticles(userId)).toBe(1);
   });
 
   it("does not count read-later articles as unread per feed", async () => {

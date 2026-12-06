@@ -1,6 +1,5 @@
 import { ArticleStatus } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
-import { countArticles } from "@/lib/repository/articleRepository";
 import {
   ArticlesPerFeedData,
   shapeArticlesPerFeedPerDay,
@@ -15,9 +14,6 @@ import {
  * browser could pass any user id. The dashboard reaches it through
  * `loadFeedDashboard`, which resolves the signed-in reader first.
  */
-
-export const getNumberOfReadLaterArticles = async (userId: string) =>
-  countArticles(userId, "readLater");
 
 export const getNumberOfUnreadArticles = async (userId: string) =>
   prisma.article.count({ where: { status: "UNREAD", userId } });

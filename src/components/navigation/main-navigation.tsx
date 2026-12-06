@@ -5,10 +5,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import {
-  getNumberOfReadLaterArticles,
-  getNumberOfUnreadArticles,
-} from "@/lib/repository/statsRepository";
+import { getNumberOfUnreadArticles } from "@/lib/repository/statsRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import {
   ArchiveIcon,
@@ -22,7 +19,6 @@ import {
 const MainNavigation = async () => {
   const userId = await getUserId();
   const numberOfUnreadArticles = await getNumberOfUnreadArticles(userId);
-  const numberOfReadLaterArticles = await getNumberOfReadLaterArticles(userId);
 
   const links = [
     {
@@ -31,21 +27,15 @@ const MainNavigation = async () => {
       label: "All Feeds",
       badge: numberOfUnreadArticles > 0 ? numberOfUnreadArticles : undefined,
     },
-    {
-      href: "/feed/read-later",
-      icon: BookmarkIcon,
-      label: "Read Later",
-      badge:
-        numberOfReadLaterArticles > 0 ? numberOfReadLaterArticles : undefined,
-    },
+    // No badge: Read Later is a backlog, and only the unread count above tells
+    // the reader that something new arrived.
+    { href: "/feed/read-later", icon: BookmarkIcon, label: "Read Later" },
     { href: "/feed/history", icon: HistoryIcon, label: "History" },
     {
       href: "/feed/archive",
       icon: ArchiveIcon,
       label: "Archive",
     },
-    // No badge: unlike Read Later this is not a queue to work down, and the
-    // count only ever grows.
     { href: "/feed/filtered", icon: FilterIcon, label: "Filtered" },
     { href: "/chat", icon: MessageSquareTextIcon, label: "Chat" },
   ];

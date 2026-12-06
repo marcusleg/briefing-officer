@@ -31,7 +31,7 @@ const NoUnreadArticles = async () => {
           <span className="block">
             {readLaterCount === 1
               ? "The article you saved for later is waiting below."
-              : `The ${readLaterCount} articles you saved for later are waiting below.`}
+              : "The articles you saved for later are waiting below."}
           </span>
         )}
 
