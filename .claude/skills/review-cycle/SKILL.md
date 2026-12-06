@@ -31,7 +31,7 @@ round:
 
 1. **Sync**: `git fetch`, rebase onto `origin/<default-branch>`, rerun the
    checks `AGENTS.md` requires and `git push --force-with-lease`.
-2. **Request a review**:
+2. **Request a review**, noting the time (`date -u +%FT%TZ`):
    - Round 1: start the reviewer with the Agent tool: `subagent_type`
      `general-purpose`, `effort` `high`, and `model` `fable` when you run on
      Fable, otherwise `opus`: never weaker than Opus, since its approval can
@@ -43,7 +43,10 @@ round:
      When this session no longer holds the ID, start a fresh reviewer as in
      round 1; it reads the earlier verdicts from the PR.
 3. **Wait** for the reviewer's completion notification.
-4. **Read the verdict**: the newest verdict comment's last line.
+4. **Read the verdict**: the last line of the newest verdict comment created
+   after the time you noted (`createdAt` in `gh pr view --json comments`).
+   With none, the reviewer stopped without a verdict: request the review
+   again once, then ask the user as below.
    - `Verdict: APPROVE`: go to step 2, Nits.
    - `Verdict: CHANGES REQUESTED`: address each finding, or answer why not
      in a PR comment. Fold in the fixes, then start the next round.
