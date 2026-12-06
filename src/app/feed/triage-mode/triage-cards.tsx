@@ -3,19 +3,21 @@
 import AllCaughtUp from "@/app/feed/all-caught-up";
 import {
   type Aim,
+  type AimDirection,
   aimOf,
   type Drag,
   horizontalVelocityOf,
   type Sample,
   type SwipeDirection,
   tiltOf,
+  verticalVelocityOf,
 } from "@/app/feed/triage-mode/swipe";
 import ArticleCard from "@/components/article/article-card";
 import { dismiss } from "@/components/article/dismiss-button";
 import { saveForLater } from "@/components/article/toggle-read-later-button";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
-import { BookmarkIcon, CheckIcon } from "lucide-react";
+import { BookmarkIcon, CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -32,20 +34,17 @@ interface Gesture extends Drag {
   samples: Sample[];
 }
 
-/** What each swipe does, and what its stamp on the card says. */
+/** What each swipe that sends the card away does. */
 const SWIPES = {
-  left: {
-    label: "Dismiss",
-    Icon: CheckIcon,
-    action: dismiss,
-    failureVerb: "dismissing",
-  },
-  right: {
-    label: "Read Later",
-    Icon: BookmarkIcon,
-    action: saveForLater,
-    failureVerb: "saving for later",
-  },
+  left: { action: dismiss, failureVerb: "dismissing" },
+  right: { action: saveForLater, failureVerb: "saving for later" },
+} as const;
+
+/** What the stamp on the card says while a swipe is aimed. */
+const STAMPS = {
+  left: { label: "Dismiss", Icon: CheckIcon },
+  right: { label: "Read Later", Icon: BookmarkIcon },
+  up: { label: "Open Source", Icon: ExternalLinkIcon },
 } as const;
 
 const EXIT_MS = 220;
@@ -89,8 +88,8 @@ const exitTransform = (exit: Exit, dx: number, dy: number) => {
   }
 };
 
-const StampContent = ({ direction }: { direction: SwipeDirection }) => {
-  const { label, Icon } = SWIPES[direction];
+const StampContent = ({ direction }: { direction: AimDirection }) => {
+  const { label, Icon } = STAMPS[direction];
   return (
     <>
       <Icon className="size-5" />
@@ -101,8 +100,9 @@ const StampContent = ({ direction }: { direction: SwipeDirection }) => {
 
 /**
  * Triage Mode: the unread articles one card at a time, newest first. Swipe
- * left to dismiss, right to save for later; the card's own buttons move on
- * to the next card the same way.
+ * left to dismiss, right to save for later, up to open the source in a new
+ * tab and keep the card; the card's own buttons move on to the next card the
+ * same way.
  *
  * The drag writes the card's transform straight to the element once per
  * animation frame and re-renders only when the stamp changes, so the card
@@ -165,8 +165,11 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
 
     const aim = aimOf(drag);
     topCard.current.style.transform = `translate3d(${drag.dx}px, ${drag.dy}px, 0) rotate(${tiltOf(drag)}deg)`;
+    // Only a swipe that sends the card away brings the next one forward.
     if (upcomingCard.current) {
-      upcomingCard.current.style.transform = upcomingTransform(aim.progress);
+      upcomingCard.current.style.transform = upcomingTransform(
+        aim.direction === "up" ? 0 : aim.progress,
+      );
     }
     if (stampElement.current) {
       stampElement.current.style.opacity = aim.direction
@@ -261,6 +264,10 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     leave(direction, { run: () => action(article), failureVerb });
   };
 
+  const openSource = () => {
+    if (current) window.open(current.link, "_blank", "noopener,noreferrer");
+  };
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const target = event.target as Element;
     if (
@@ -285,6 +292,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
       dx: 0,
       dy: 0,
       vx: 0,
+      vy: 0,
     };
     topCard.current.style.transition = "none";
     if (upcomingCard.current) upcomingCard.current.style.transition = "none";
@@ -299,6 +307,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     drag.dx = sample.x - drag.start.x;
     drag.dy = sample.y - drag.start.y;
     drag.vx = horizontalVelocityOf(drag.samples);
+    drag.vy = verticalVelocityOf(drag.samples);
     if (frame.current === null) frame.current = requestAnimationFrame(paint);
   };
 
@@ -308,10 +317,13 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     cancelFrame();
 
     const aim = aimOf(drag);
-    if (aim.armed && aim.direction) {
-      swipe(aim.direction);
-    } else {
+    if (!aim.armed || !aim.direction) {
       springBack();
+    } else if (aim.direction === "up") {
+      openSource();
+      springBack();
+    } else {
+      swipe(aim.direction);
     }
   };
 

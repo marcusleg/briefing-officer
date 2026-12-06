@@ -1,9 +1,14 @@
 /**
  * The swipe gesture of Triage Mode, as pure functions of the drag so far.
- * A swipe left dismisses the top card, a swipe right saves it for later.
+ * A swipe left dismisses the top card, a swipe right saves it for later, and a
+ * swipe up opens its source and keeps the card.
  */
 
+/** The swipes that send the top card away. */
 export type SwipeDirection = "left" | "right";
+
+/** Every swipe, including the one that keeps the card. */
+export type AimDirection = SwipeDirection | "up";
 
 /** One pointer position, at `t` milliseconds. */
 export interface Sample {
@@ -18,13 +23,15 @@ export interface Drag {
   dy: number;
   /** Pixels per millisecond over the last {@link VELOCITY_WINDOW_MS}. */
   vx: number;
+  /** Likewise downward, so negative while the card moves up. */
+  vy: number;
   width: number;
 }
 
 /** What a release right now would do. */
 export interface Aim {
-  /** The action aimed at, once the drag has gone a few pixels sideways. */
-  direction: SwipeDirection | null;
+  /** The action aimed at, once the drag has gone a few pixels that way. */
+  direction: AimDirection | null;
   /** 0 at rest, 1 once a release would commit on distance alone. */
   progress: number;
   /** Whether a release now would commit the swipe. */
@@ -51,35 +58,51 @@ const AIM_MIN_DISTANCE = 10;
 const TILT_PER_WIDTH = 20;
 const MAX_TILT = 15;
 
+const velocityOf = (samples: Sample[], axis: "x" | "y") => {
+  const last = samples[samples.length - 1];
+  const first =
+    samples.find((sample) => last.t - sample.t <= VELOCITY_WINDOW_MS) ?? last;
+  return (last[axis] - first[axis]) / Math.max(1, last.t - first.t);
+};
+
 /**
  * Sideways velocity over the samples of the last
  * {@link VELOCITY_WINDOW_MS}, in pixels per millisecond.
  */
-export const horizontalVelocityOf = (samples: Sample[]) => {
-  const last = samples[samples.length - 1];
-  const first =
-    samples.find((sample) => last.t - sample.t <= VELOCITY_WINDOW_MS) ?? last;
-  return (last.x - first.x) / Math.max(1, last.t - first.t);
-};
+export const horizontalVelocityOf = (samples: Sample[]) =>
+  velocityOf(samples, "x");
+
+/** Downward velocity over the same window; negative while moving up. */
+export const verticalVelocityOf = (samples: Sample[]) =>
+  velocityOf(samples, "y");
 
 /**
- * The swipe follows the larger axis of the drag. Only sideways swipes act;
- * a mostly vertical drag aims at nothing and springs back.
+ * The swipe follows the larger axis of the drag. Sideways swipes dismiss or
+ * save, an upward one opens the source; a downward drag aims at nothing and
+ * springs back. Both axes commit at the same distance, so up feels like
+ * left and right.
  */
-export const aimOf = ({ dx, dy, vx, width }: Drag): Aim => {
-  if (Math.abs(dx) < Math.abs(dy)) {
+export const aimOf = ({ dx, dy, vx, vy, width }: Drag): Aim => {
+  const sideways = Math.abs(dx) >= Math.abs(dy);
+  if (!sideways && dy > 0) {
     return { direction: null, progress: 0, armed: false };
   }
 
-  const distance = Math.abs(dx);
+  const [offset, speed] = sideways ? [dx, vx] : [dy, vy];
+  const distance = Math.abs(offset);
   const limit = Math.min(width * DISTANCE_SHARE, MAX_DISTANCE);
   const flicked =
-    Math.abs(vx) > FLICK_SPEED &&
+    Math.abs(speed) > FLICK_SPEED &&
     distance > FLICK_MIN_DISTANCE &&
-    Math.sign(vx) === Math.sign(dx);
+    Math.sign(speed) === Math.sign(offset);
+
+  let direction: AimDirection | null = null;
+  if (distance > AIM_MIN_DISTANCE) {
+    direction = sideways ? (dx < 0 ? "left" : "right") : "up";
+  }
 
   return {
-    direction: distance > AIM_MIN_DISTANCE ? (dx < 0 ? "left" : "right") : null,
+    direction,
     progress: limit > 0 ? Math.min(1, distance / limit) : 1,
     armed: distance > 0 && (distance >= limit || flicked),
   };

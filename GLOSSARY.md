@@ -112,7 +112,7 @@ _Avoid_: Bookmarked, parked
 **Triage Mode**:
 A way of triaging the inbox one article at a time on a phone: the reader
 sees one unread article and swipes it away to be dismissed, read later or
-filtered as not interesting.
+filtered as not interesting, or swipes up to open its source and keep it.
 _Avoid_: Card Stack, Swipe mode, Tinder mode, deck
 
 **Archived**:

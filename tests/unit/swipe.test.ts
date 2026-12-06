@@ -2,10 +2,11 @@ import {
   aimOf,
   horizontalVelocityOf,
   tiltOf,
+  verticalVelocityOf,
 } from "@/app/feed/triage-mode/swipe";
 import { describe, expect, it } from "vitest";
 
-const drag = { dx: 0, dy: 0, vx: 0, width: 400 };
+const drag = { dx: 0, dy: 0, vx: 0, vy: 0, width: 400 };
 
 describe("aimOf", () => {
   it("commits a swipe past 30% of the card's width", () => {
@@ -41,12 +42,24 @@ describe("aimOf", () => {
     expect(aimOf({ ...drag, dx: 60 }).progress).toBeCloseTo(0.5);
   });
 
-  it("does nothing for a mostly vertical drag", () => {
-    expect(aimOf({ ...drag, dx: 150, dy: -200, vx: 2 })).toEqual({
+  it("does nothing for a mostly downward drag", () => {
+    expect(aimOf({ ...drag, dx: 150, dy: 200, vx: 2, vy: 2 })).toEqual({
       direction: null,
       progress: 0,
       armed: false,
     });
+  });
+
+  it("aims up on a mostly upward drag, committing like a sideways one", () => {
+    expect(aimOf({ ...drag, dy: -119 }).armed).toBe(false);
+    expect(aimOf({ ...drag, dy: -120 })).toEqual({
+      direction: "up",
+      progress: 1,
+      armed: true,
+    });
+    expect(aimOf({ ...drag, dy: -31, vy: -0.7 }).armed).toBe(true);
+    expect(aimOf({ ...drag, dy: -31, vy: 0.7 }).armed).toBe(false);
+    expect(aimOf({ ...drag, dy: -10 }).direction).toBeNull();
   });
 });
 
@@ -66,5 +79,16 @@ describe("horizontalVelocityOf", () => {
     ];
 
     expect(horizontalVelocityOf(samples)).toBe(1);
+  });
+});
+
+describe("verticalVelocityOf", () => {
+  it("is negative while moving up", () => {
+    const samples = [
+      { t: 20, x: 0, y: 100 },
+      { t: 100, x: 0, y: 60 },
+    ];
+
+    expect(verticalVelocityOf(samples)).toBe(-0.5);
   });
 });

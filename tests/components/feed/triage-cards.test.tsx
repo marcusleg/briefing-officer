@@ -84,11 +84,15 @@ const second = article(2, "Second article");
 
 const topCard = () => screen.getByTestId("triage-card");
 
-const drag = (target: Element, dx: number) => {
+/** Drags the target by `dx` sideways and `dy` down, then lets go. */
+const drag = (target: Element, dx: number, dy = 0) => {
   fireEvent.pointerDown(target, { clientX: 200, clientY: 300, button: 0 });
-  fireEvent.pointerMove(target, { clientX: 200 + dx / 2, clientY: 300 });
-  fireEvent.pointerMove(target, { clientX: 200 + dx, clientY: 300 });
-  fireEvent.pointerUp(target, { clientX: 200 + dx, clientY: 300 });
+  fireEvent.pointerMove(target, {
+    clientX: 200 + dx / 2,
+    clientY: 300 + dy / 2,
+  });
+  fireEvent.pointerMove(target, { clientX: 200 + dx, clientY: 300 + dy });
+  fireEvent.pointerUp(target, { clientX: 200 + dx, clientY: 300 + dy });
 };
 
 const showsOnTop = (title: string) =>
@@ -118,6 +122,25 @@ describe("TriageCards", () => {
 
     await showsOnTop("Second article");
     expect(markArticleAsReadLater).toHaveBeenCalledWith(1);
+  });
+
+  it("opens the source on a swipe up and keeps the card on top", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<TriageCards articles={[first, second]} />);
+
+    drag(screen.getByText("Lead of First article"), 0, -200);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(open).toHaveBeenCalledWith(
+      "https://example.com/1",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(topCard()).toHaveTextContent("First article");
+    expect(topCard().style.transform).toBe("");
+    expect(dismissArticle).not.toHaveBeenCalled();
+    expect(markArticleAsReadLater).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 
   it("springs back from a short, slow drag", async () => {
