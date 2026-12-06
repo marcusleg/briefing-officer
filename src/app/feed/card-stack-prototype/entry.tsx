@@ -55,7 +55,7 @@ export const EntryHeadingButton = ({
       className={cn(buttonVariants({ variant: "outline" }), "md:hidden")}
     >
       <Layers className="size-4" />
-      <span className="truncate">Card Stack</span>
+      <span className="truncate">Triage</span>
     </Link>
   );
 };
@@ -71,7 +71,7 @@ export const EntryTopBar = () => {
       {entry === "topbar" && (
         <Link
           href={href}
-          aria-label="Card Stack"
+          aria-label="Triage"
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
             "md:hidden",
