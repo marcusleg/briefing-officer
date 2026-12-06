@@ -7,9 +7,11 @@ import type { StackArticle } from "@/app/feed/card-stack-prototype/shared";
 import VariantCompass from "@/app/feed/card-stack-prototype/variant-compass";
 import VariantRails from "@/app/feed/card-stack-prototype/variant-rails";
 import VariantThrow from "@/app/feed/card-stack-prototype/variant-throw";
+import VariantThrowCard from "@/app/feed/card-stack-prototype/variant-throw-card";
 import PrototypeSwitcher from "@/components/prototype-switcher";
 
 const VARIANTS = [
+  { key: "A2", name: "Throw, list card", Component: VariantThrowCard },
   { key: "A", name: "Throw", Component: VariantThrow },
   { key: "B", name: "Rails", Component: VariantRails },
   { key: "C", name: "Compass", Component: VariantCompass },
