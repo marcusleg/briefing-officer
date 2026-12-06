@@ -2,18 +2,13 @@ import FeedTitle from "@/app/feed/feed-title";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import Typography from "@/components/ui/typography";
-import { auth } from "@/lib/auth";
 import { listArticles } from "@/lib/repository/articleRepository";
-import { headers } from "next/headers";
+import { getUserId } from "@/lib/repository/userRepository";
 
 const ReadLaterPage = async () => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const userId = await getUserId();
 
-  if (!session) {
-    return null;
-  }
-
-  const { articles } = await listArticles(session.user.id, "readLater");
+  const { articles } = await listArticles(userId, "readLater");
 
   return (
     <div className="flex flex-col gap-4">

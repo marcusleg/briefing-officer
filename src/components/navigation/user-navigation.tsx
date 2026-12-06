@@ -1,12 +1,9 @@
 import UserDropdownMenu from "@/components/navigation/user-dropdown-menu";
 import { SidebarMenu, SidebarMenuItem } from "@/components/ui/sidebar";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getSession } from "@/lib/repository/userRepository";
 
 const UserNavigation = async () => {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
 
   if (!session) {
     return null;
@@ -15,7 +12,7 @@ const UserNavigation = async () => {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <UserDropdownMenu userName={session?.user.name} />
+        <UserDropdownMenu userName={session.user.name} />
       </SidebarMenuItem>
     </SidebarMenu>
   );
