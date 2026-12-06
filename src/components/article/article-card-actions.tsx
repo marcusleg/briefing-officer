@@ -7,7 +7,7 @@ import TextSummaryButton from "@/components/article/text-summary-button";
 import ToggleArchivedButton from "@/components/article/toggle-archived-button";
 import ToggleReadLaterButton from "@/components/article/toggle-read-later-button";
 import VisitButton from "@/components/article/visit-button";
-import { Prisma } from "@/generated/prisma/client";
+import type { ArticleStatus, Prisma } from "@/generated/prisma/client";
 import { ClockIcon } from "lucide-react";
 import readingTime from "reading-time";
 
@@ -23,7 +23,7 @@ interface ArticleCardActionsProps {
   currentPage?: "text-summary";
   onAfterDismiss?: () => void;
   onAfterReadLater?: () => void;
-  onAfterNotInterested?: () => void;
+  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }
 
 const ReadingTimeLabel = ({ readingTime }: { readingTime: ReadingTime }) => (
@@ -42,7 +42,7 @@ const IconActions = ({
   article: Article;
   variant?: "ghost";
   onAfterReadLater?: () => void;
-  onAfterNotInterested?: () => void;
+  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }) => (
   <>
     <ToggleReadLaterButton

@@ -14,12 +14,29 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Article } from "@/generated/prisma/client";
+import { Article, type ArticleStatus } from "@/generated/prisma/client";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { sortKeywords } from "@/lib/feedFilters";
 import { ThumbsDownIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
+
+/**
+ * Offers to take back a Not Interested, as the popover's Undo does: the
+ * article gets its status back and the keywords added stay.
+ */
+export const offerNotInterestedUndo = (
+  article: Article,
+  previousStatus: ArticleStatus,
+) =>
+  toast("Marked as not interested", {
+    description: <span className="italic">{article.title}</span>,
+    action: {
+      label: "Undo",
+      onClick: () => undoArticleStatusChange(article.id, previousStatus),
+    },
+  });
 
 type SuggestionState =
   | { status: "generating" }
@@ -35,9 +52,9 @@ const NotInterestedButton = ({
   variant?: "secondary" | "ghost";
   /**
    * Called when the popover closes with the article still marked as not
-   * interesting: not after Undo.
+   * interesting, not after Undo, with the status it held before.
    */
-  onAfterNotInterested?: () => void;
+  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }) => {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -65,7 +82,7 @@ const NotInterestedButton = ({
 
     if (!nextOpen) {
       router.refresh();
-      onAfterNotInterested?.();
+      onAfterNotInterested?.(previousStatus);
       return;
     }
 

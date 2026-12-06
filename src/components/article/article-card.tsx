@@ -15,6 +15,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import type { ArticleStatus } from "@/generated/prisma/client";
 import { articleAuthor, FEED_FILTER_REASON, isInInbox } from "@/lib/article";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import Link from "next/link";
@@ -30,7 +31,7 @@ interface ArticleCardProps {
   /** Called after the card's own buttons triage the article. */
   onAfterDismiss?: () => void;
   onAfterReadLater?: () => void;
-  onAfterNotInterested?: () => void;
+  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }
 
 const ArticleCard = (props: ArticleCardProps) => {
