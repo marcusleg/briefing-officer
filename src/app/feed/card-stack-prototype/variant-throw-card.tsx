@@ -6,10 +6,14 @@
 // frame; React re-renders only when the aimed action changes.
 
 import {
+  Controls,
+  type ControlsKind,
+  DirectionalLayout,
+} from "@/app/feed/card-stack-prototype/controls";
+import {
   ACTIONS,
   AllCaughtUp,
   type Direction,
-  KeyHint,
   openSource,
   type StackArticle,
   useStack,
@@ -119,7 +123,13 @@ interface Gesture {
   vy: number;
 }
 
-const VariantThrowCard = ({ articles }: { articles: StackArticle[] }) => {
+const VariantThrowCard = ({
+  articles,
+  controls = "round",
+}: {
+  articles: StackArticle[];
+  controls?: ControlsKind;
+}) => {
   const stack = useStack(articles);
   const [aim, setAim] = useState<Aim>({ direction: null, armed: false });
   const card = useRef<HTMLDivElement>(null);
@@ -283,6 +293,56 @@ const VariantThrowCard = ({ articles }: { articles: StackArticle[] }) => {
 
   const current = stack.current;
   const upcoming = stack.upcoming[0];
+  const act = (direction: Direction) => fling(direction, "button");
+
+  const cardBlock = current && (
+    <div className="relative h-fit max-h-full w-full max-w-4xl">
+      {upcoming && (
+        <div
+          key={upcoming.id}
+          ref={next}
+          className="absolute inset-0 overflow-hidden rounded-xl will-change-transform"
+          style={{ transform: "translate3d(0, 10px, 0) scale(0.96)" }}
+        >
+          <ListCard article={upcoming} />
+        </div>
+      )}
+
+      <div
+        key={current.id}
+        ref={card}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        className="relative flex max-h-[calc(100dvh-18rem)] cursor-grab touch-none flex-col will-change-transform select-none active:cursor-grabbing"
+      >
+        <ListCard article={current} />
+
+        <div
+          ref={stamp}
+          className={cn(
+            "bg-card pointer-events-none absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-md border-2 px-3 py-1 text-lg font-bold tracking-wide uppercase",
+            aim.armed
+              ? "border-primary text-primary"
+              : "border-muted-foreground text-muted-foreground",
+          )}
+          style={{ opacity: 0 }}
+        >
+          {aim.direction &&
+            (() => {
+              const { Icon, label } = ACTIONS[aim.direction];
+              return (
+                <>
+                  <Icon className="size-5" />
+                  {label}
+                </>
+              );
+            })()}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pt-3">
@@ -304,76 +364,16 @@ const VariantThrowCard = ({ articles }: { articles: StackArticle[] }) => {
       </details>
 
       {current ? (
-        <>
-          <div className="flex min-h-0 flex-1 justify-center px-4">
-            <div className="relative h-fit max-h-full w-full max-w-4xl">
-              {upcoming && (
-                <div
-                  key={upcoming.id}
-                  ref={next}
-                  className="absolute inset-0 overflow-hidden rounded-xl will-change-transform"
-                  style={{ transform: "translate3d(0, 10px, 0) scale(0.96)" }}
-                >
-                  <ListCard article={upcoming} />
-                </div>
-              )}
-
-              <div
-                key={current.id}
-                ref={card}
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerCancel}
-                className="relative flex max-h-[calc(100dvh-14rem)] cursor-grab touch-none flex-col will-change-transform select-none active:cursor-grabbing"
-              >
-                <ListCard article={current} />
-
-                <div
-                  ref={stamp}
-                  className={cn(
-                    "bg-card pointer-events-none absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-md border-2 px-3 py-1 text-lg font-bold tracking-wide uppercase",
-                    aim.armed
-                      ? "border-primary text-primary"
-                      : "border-muted-foreground text-muted-foreground",
-                  )}
-                  style={{ opacity: 0 }}
-                >
-                  {aim.direction &&
-                    (() => {
-                      const { Icon, label } = ACTIONS[aim.direction];
-                      return (
-                        <>
-                          <Icon className="size-5" />
-                          {label}
-                        </>
-                      );
-                    })()}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-center gap-4 pt-2 pb-16">
-            {(["down", "left", "right", "up"] as Direction[]).map(
-              (direction) => {
-                const { Icon, label, key } = ACTIONS[direction];
-                return (
-                  <button
-                    key={direction}
-                    aria-label={label}
-                    title={label}
-                    onClick={() => fling(direction, "button")}
-                    className="hover:border-primary hover:text-primary flex size-14 flex-col items-center justify-center gap-0.5 rounded-full border transition-colors"
-                  >
-                    <Icon className="size-5" />
-                    <KeyHint>{key}</KeyHint>
-                  </button>
-                );
-              },
-            )}
-          </div>
-        </>
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-4 pb-16">
+          {controls === "directional" ? (
+            <DirectionalLayout card={cardBlock} act={act} />
+          ) : (
+            <>
+              {cardBlock}
+              <Controls kind={controls} act={act} />
+            </>
+          )}
+        </div>
       ) : (
         <AllCaughtUp onReset={stack.reset} />
       )}

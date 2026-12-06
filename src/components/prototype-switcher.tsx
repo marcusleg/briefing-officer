@@ -1,7 +1,8 @@
 "use client";
 
 // PROTOTYPE: throwaway variant switcher for UI prototypes. Never ships: it
-// renders nothing in production builds.
+// renders nothing in production builds unless the build sets
+// NEXT_PUBLIC_SHOW_PROTOTYPE_SWITCHER=1.
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -43,7 +44,12 @@ const PrototypeSwitcher = ({ variants, current }: PrototypeSwitcherProps) => {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (process.env.NODE_ENV === "production") return null;
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PUBLIC_SHOW_PROTOTYPE_SWITCHER !== "1"
+  ) {
+    return null;
+  }
 
   const variant = variants[index];
 

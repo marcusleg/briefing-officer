@@ -1,5 +1,6 @@
 // PROTOTYPE (#928): three variants of the Card Stack's swipes, switchable via
-// `?variant=A2|A|B|C`, on a throwaway route. Triage is in memory only: no
+// `?variant=round|toolbar|directional|strip` (button designs on variant A2)
+// or `A2|A|B|C` (swipe variants), on a throwaway route. Triage is in memory only: no
 // article's status changes. Lives on the `prototype/card-stack` branch.
 
 import CardStackPrototype from "@/app/feed/card-stack-prototype/card-stack-prototype";
@@ -53,7 +54,7 @@ const CardStackPrototypePage = async ({
       />
       <CardStackPrototype
         articles={articles}
-        variant={typeof variant === "string" ? variant : "A2"}
+        variant={typeof variant === "string" ? variant : "round"}
       />
     </div>
   );
