@@ -28,6 +28,8 @@ Follow `.claude/skills/review-cycle/SKILL.md`. When it stops to ask the user
 (the last paragraph of its Review rounds), leave the worktree and space as
 they are too, and do not merge.
 
+Skip its step 3, Close the reviewer: Merge may still need a round from it.
+
 Done when the PR is approved and its nits are resolved.
 
 ## 3. Merge
@@ -44,6 +46,7 @@ Done when the PR is approved and its nits are resolved.
    `REBASE`; run `gh pr merge <pr> --merge|--squash|--rebase`.
 4. Confirm `gh pr view <pr> --json state` is `MERGED` and issue `#<n>` is
    closed.
+5. Close the reviewer as the review cycle's step 3 does.
 
 ## 4. Report the merge
 
