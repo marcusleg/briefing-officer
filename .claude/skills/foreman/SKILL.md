@@ -1,39 +1,51 @@
 ---
-name: dispatch-issues
+name: foreman
 description:
-  Start an implementer (Opus, or the model a `model:` label picks) in its own
-  herdr space and worktree for each unblocked ready-for-agent issue, at most 4 at a time; each one implements,
-  gets reviewed, merges and reports back, and the dispatcher cleans up after
-  it and fills its slot. A watcher wakes it when issues become ready; run it
-  with `/loop 1h /dispatch-issues` as a safety net. Also runs errands: any
-  task the user asks it to hand to another agent, in its own space and
-  worktree.
+  Foreman of the repository's coding agents. Starts an implementer (Opus, or
+  the model a `model:` label picks) in its own herdr space and worktree for
+  each unblocked ready-for-agent issue, at most 4 at a time; each one
+  implements, gets reviewed, merges and reports back, and the foreman cleans
+  up after it and fills its slot. Keeps an attention list of its agents that
+  need the user. A watcher wakes it when issues become ready or agents start waiting;
+  run it with `/loop 20m /foreman` for reminders and as a safety net.
+  Also runs errands: any task the user asks it to hand to another agent, in
+  its own space and worktree.
 ---
 
-# Dispatch issues
+# Foreman
+
+You are the **foreman** of the agents working on this repository: you
+dispatch issues to implementers, run errands, clean up after both, and are
+how they reach the user.
 
 Run from the repository's main checkout. One run is one pass. Passes are
-event-driven; `/loop 1h /dispatch-issues` repeats them as a safety net. The
+event-driven; `/loop 20m /foreman` repeats them as a safety net. The
 ready label is the user's approval: dispatch without asking.
 
 A request from the user to hand any other task to an agent is an **errand**:
-follow [`ERRAND.md`](ERRAND.md) instead of running a pass.
+follow [`ERRAND.md`](ERRAND.md) instead of running a pass. When the user asks
+what needs them, or is done with an agent, follow
+[`ATTENTION.md`](ATTENTION.md).
 
 Each dispatched issue gets a git worktree, a herdr space with an implementer
 that follows [`WORKER.md`](WORKER.md), and an assignee so later passes skip
 it. herdr-app and herdr-core (`hc`) are running whenever this skill is
 invoked.
 
-Two messages arrive in this session with `hc send`. When either arrives, run
-a pass right away:
+Four messages arrive in this session with `hc send`. Act on each right away:
 
-- `merged #<n>` from an implementer whose PR has merged: step 1 cleans the
-  issue up and step 4 fills its slot.
+- `merged #<n>` from an implementer whose PR has merged: run a pass. Step 1
+  cleans the issue up and step 4 fills its slot.
 - `ready #<n> ...` from the watcher (step 0), when issues become ready,
-  unassigned and unblocked: step 4 dispatches them if slots are free.
+  unassigned and unblocked: run a pass. Step 4 dispatches them if slots are
+  free.
+- `human attention needed #<n>: ...` from an implementer, or
+  `human attention needed <slug>: ...` from an errand, that asks for the user;
+  `waiting <terminal> ...` from the watcher, when agents start waiting: update
+  the attention list ([`ATTENTION.md`](ATTENTION.md)).
 
-The hourly loop catches reports that never arrived and restarts a watcher that
-died.
+The 20-minute loop catches reports that never arrived, restarts a watcher that
+died and reminds the user of agents still waiting.
 
 Once per pass, with `<repo>` as the main checkout's directory name:
 
@@ -48,21 +60,22 @@ PR's branch, so step 3 does not mistake them for work in progress.
 
 ## 0. Keep a watcher running
 
-The watcher, [`watch.sh`](watch.sh), polls GitHub every minute and sends
-`ready #<n> ...` to this session when an issue joins the ready, unassigned and
-unblocked set. Each dispatcher has one:
+The watcher, [`watch.sh`](watch.sh), checks every minute and sends this
+session `ready #<n> ...` when an issue joins the ready, unassigned and
+unblocked set, and `waiting <terminal> ...` when one of its agents starts
+waiting. Each foreman has one:
 
 ```sh
-hc ls --json --label dispatch.role=watcher --label dispatch.dispatcher=$HC_TERMINAL_ID
+hc ls --json --label foreman.role=watcher --label foreman.address=$HC_TERMINAL_ID
 ```
 
 When that lists no live terminal, start one, with `<ready-label>` from step 3:
 
 ```sh
 hc run --bg --no-notify \
-  --label dispatch.role=watcher --label dispatch.repo=$repo_id \
-  --label dispatch.dispatcher=$HC_TERMINAL_ID \
-  .claude/skills/dispatch-issues/watch.sh "$HC_TERMINAL_ID" <ready-label>
+  --label foreman.role=watcher --label foreman.repo=$repo_id \
+  --label foreman.address=$HC_TERMINAL_ID \
+  .claude/skills/foreman/watch.sh "$HC_TERMINAL_ID" <ready-label>
 ```
 
 It ends with this session. A watcher that fails to start does not stop the
@@ -70,14 +83,14 @@ pass: record the error for the report.
 
 ## 1. Clean up merged issues
 
-The dispatcher owns cleanup: a merged implementer waits for this step to
+The foreman owns cleanup: a merged implementer waits for this step to
 close its space, so its slot frees up for step 2. A dispatched issue `<n>`
 needs cleanup when its PR from branch `issue-<n>` is merged
 (`gh pr list --state merged --head issue-<n>`) and it still has either:
 
 - a live implementer of this repository:
-  `hc ls --json --label dispatch.role=implementer --label dispatch.repo=$repo_id`
-  lists them, and `hc get <terminal>` gives its `dispatch.issue` and
+  `hc ls --json --label foreman.role=implementer --label foreman.repo=$repo_id`
+  lists them, and `hc get <terminal>` gives its `foreman.issue` and
   `herdr.space` labels, or
 - a worktree at `~/.herdr/worktrees/<repo>/issue-<n>`.
 
@@ -105,11 +118,11 @@ error recorded.
 ## 2. Count free slots
 
 At most **4 implementers** run at once, across all repositories. The
-dispatcher labels each implementer's terminal `dispatch.role=implementer`, so
+foreman labels each implementer's terminal `foreman.role=implementer`, so
 the live ones are:
 
 ```sh
-hc ls --json --label dispatch.role=implementer
+hc ls --json --label foreman.role=implementer
 ```
 
 Free slots are 4 minus that count. An implementer waiting on the user still
@@ -157,22 +170,26 @@ issue's remaining steps and move on to the next issue.
    ```sh
    herdr-app do space.new --name "#<n> <title>" --folder <worktree> --tab implement \
      --argv '["claude","--model","<model>","--effort","high","--permission-mode","auto"]' \
-     --task "Work on GitHub issue #<n>. Follow .claude/skills/dispatch-issues/WORKER.md." \
+     --task "Work on GitHub issue #<n>. Follow .claude/skills/foreman/WORKER.md." \
      --focus false
    ```
 
    It prints the new terminal's ID, or `{ "error": ... }`.
 
 3. **Label**:
-   `hc label <terminal> dispatch.role=implementer dispatch.repo=$repo_id dispatch.issue=<n> dispatch.dispatcher=$HC_TERMINAL_ID`,
+   `hc label <terminal> foreman.role=implementer foreman.repo=$repo_id foreman.issue=<n> foreman.address=$HC_TERMINAL_ID`,
    then `hc get <terminal>` shows it `live` with those labels. The implementer
-   sends its `merged #<n>` report to `dispatch.dispatcher`.
+   sends its `merged #<n>` report to `foreman.address`.
 4. **Claim**: `gh issue edit <n> --add-assignee @me`.
 
 Done when every issue in the batch is claimed with a live, labeled
 implementer, or has its error recorded.
 
-## 5. Report
+## 5. Attention
+
+Follow [`ATTENTION.md`](ATTENTION.md).
+
+## 6. Report
 
 When nothing was dispatched, no errand was removed, and nothing failed or was
 left for the user, report one line:
