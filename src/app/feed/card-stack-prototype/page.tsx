@@ -1,0 +1,62 @@
+// PROTOTYPE (#928): three variants of the Card Stack's swipes, switchable via
+// `?variant=A|B|C`, on a throwaway route. Triage is in memory only: no
+// article's status changes. Lives on the `prototype/card-stack` branch.
+
+import CardStackPrototype from "@/app/feed/card-stack-prototype/card-stack-prototype";
+import type { StackArticle } from "@/app/feed/card-stack-prototype/shared";
+import TopNavigation from "@/components/navigation/top-navigation";
+import { auth } from "@/lib/auth";
+import prisma from "@/lib/prismaClient";
+import { headers } from "next/headers";
+import readingTime from "reading-time";
+
+const CardStackPrototypePage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) => {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+
+  const { variant } = await searchParams;
+
+  const rows = await prisma.article.findMany({
+    where: { userId: session.user.id, status: "UNREAD" },
+    orderBy: { publicationDate: "desc" },
+    include: {
+      lead: true,
+      scrape: true,
+      feed: { include: { icon: { select: { feedId: true } } } },
+    },
+  });
+
+  const articles: StackArticle[] = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    link: row.link,
+    feedId: row.feedId,
+    feedTitle: row.feed.title,
+    hasIcon: row.feed.icon !== null,
+    iconCheckedAt: row.feed.iconCheckedAt?.getTime() ?? null,
+    publishedAt: row.publicationDate.getTime(),
+    lead: row.lead?.text ?? null,
+    readingTime: row.scrape?.textContent
+      ? readingTime(row.scrape.textContent).text
+      : null,
+  }));
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <TopNavigation
+        segments={[{ name: "Feeds", href: "/feed" }]}
+        page="Card Stack (prototype)"
+      />
+      <CardStackPrototype
+        articles={articles}
+        variant={typeof variant === "string" ? variant : "A"}
+      />
+    </div>
+  );
+};
+
+export default CardStackPrototypePage;

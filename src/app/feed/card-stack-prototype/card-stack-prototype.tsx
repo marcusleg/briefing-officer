@@ -1,0 +1,39 @@
+"use client";
+
+// PROTOTYPE (#928): picks the variant named by `?variant=` and mounts the
+// floating switcher. Switching variants starts the stack over.
+
+import type { StackArticle } from "@/app/feed/card-stack-prototype/shared";
+import VariantCompass from "@/app/feed/card-stack-prototype/variant-compass";
+import VariantRails from "@/app/feed/card-stack-prototype/variant-rails";
+import VariantThrow from "@/app/feed/card-stack-prototype/variant-throw";
+import PrototypeSwitcher from "@/components/prototype-switcher";
+
+const VARIANTS = [
+  { key: "A", name: "Throw", Component: VariantThrow },
+  { key: "B", name: "Rails", Component: VariantRails },
+  { key: "C", name: "Compass", Component: VariantCompass },
+];
+
+const CardStackPrototype = ({
+  articles,
+  variant,
+}: {
+  articles: StackArticle[];
+  variant: string;
+}) => {
+  const chosen =
+    VARIANTS.find((candidate) => candidate.key === variant) ?? VARIANTS[0];
+
+  return (
+    <>
+      <chosen.Component key={chosen.key} articles={articles} />
+      <PrototypeSwitcher
+        variants={VARIANTS.map(({ key, name }) => ({ key, name }))}
+        current={chosen.key}
+      />
+    </>
+  );
+};
+
+export default CardStackPrototype;
