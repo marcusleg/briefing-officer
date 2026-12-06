@@ -1,5 +1,11 @@
+import {
+  dismissArticle,
+  markArticleAsNotInteresting,
+  markArticleAsReadLater,
+} from "@/app/feed/article-actions";
 import ArticleList from "@/components/article/article-list";
 import { LiveUpdatesContext } from "@/components/live-updates";
+import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -392,5 +398,69 @@ describe("ArticleList", () => {
     expect(
       vi.mocked(Element.prototype.scrollIntoView).mock.contexts.at(-1),
     ).toBe(cardOf("Article 2"));
+  });
+
+  describe("triage keys", () => {
+    it("v opens the source and leaves the article alone", async () => {
+      vi.mocked(dismissArticle).mockClear();
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      render(<ArticleList articles={[article(1)]} />);
+      await userEvent.keyboard("n");
+
+      await userEvent.keyboard("v");
+
+      expect(open).toHaveBeenCalledWith("https://example.com/1", "_blank");
+      expect(dismissArticle).not.toHaveBeenCalled();
+      open.mockRestore();
+    });
+
+    it("l saves the selected article to Read Later", async () => {
+      vi.mocked(markArticleAsReadLater).mockClear();
+      render(<ArticleList articles={[article(1), article(2)]} />);
+      await userEvent.keyboard("nn");
+
+      await userEvent.keyboard("l");
+
+      expect(markArticleAsReadLater).toHaveBeenCalledExactlyOnceWith(2);
+    });
+
+    it("l leaves an article already in Read Later as it is", async () => {
+      vi.mocked(markArticleAsReadLater).mockClear();
+      render(<ArticleList articles={[article(1, "A", "READ_LATER")]} />);
+      await userEvent.keyboard("n");
+
+      await userEvent.keyboard("l");
+
+      expect(markArticleAsReadLater).not.toHaveBeenCalled();
+    });
+
+    it("x marks the selected article Not Interested and shows the popover", async () => {
+      vi.mocked(markArticleAsNotInteresting).mockClear();
+      vi.mocked(suggestFilterKeywords).mockResolvedValue(["press releases"]);
+      render(<ArticleList articles={[article(1), article(2)]} />);
+      await userEvent.keyboard("nn");
+
+      await userEvent.keyboard("x");
+
+      expect(markArticleAsNotInteresting).toHaveBeenCalledExactlyOnceWith(2);
+      expect(
+        await screen.findByText("Marked as not interested"),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole("button", { name: "press releases" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    });
+
+    it("ignores the keys with nothing selected", async () => {
+      vi.mocked(markArticleAsReadLater).mockClear();
+      vi.mocked(markArticleAsNotInteresting).mockClear();
+      render(<ArticleList articles={[article(1)]} />);
+
+      await userEvent.keyboard("lx");
+
+      expect(markArticleAsReadLater).not.toHaveBeenCalled();
+      expect(markArticleAsNotInteresting).not.toHaveBeenCalled();
+    });
   });
 });

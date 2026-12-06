@@ -14,6 +14,19 @@ import { Article } from "@/generated/prisma/client";
 import { BookmarkIcon } from "lucide-react";
 import { toast } from "sonner";
 
+/** Saves the article for later and offers an Undo, as the button and "l" do. */
+export const saveForLater = async (article: Article) => {
+  const previous = await markArticleAsReadLater(article.id);
+
+  toast("Article Added To Read Later", {
+    description: <span className="italic">{article.title}</span>,
+    action: {
+      label: "Undo",
+      onClick: () => undoArticleStatusChange(article.id, previous),
+    },
+  });
+};
+
 const ToggleReadLaterButton = ({
   article,
   variant = "secondary",
@@ -22,18 +35,6 @@ const ToggleReadLaterButton = ({
   variant?: "secondary" | "ghost";
 }) => {
   const isReadLater = article.status === "READ_LATER";
-
-  const handleReadLaterClick = async () => {
-    const previous = await markArticleAsReadLater(article.id);
-
-    toast("Article Added To Read Later", {
-      description: <span className="italic">{article.title}</span>,
-      action: {
-        label: "Undo",
-        onClick: () => undoArticleStatusChange(article.id, previous),
-      },
-    });
-  };
 
   const handleRemoveFromReadLaterClick = async () => {
     const previous = await markArticleAsUnread(article.id);
@@ -58,7 +59,7 @@ const ToggleReadLaterButton = ({
               onClick={
                 isReadLater
                   ? handleRemoveFromReadLaterClick
-                  : handleReadLaterClick
+                  : () => saveForLater(article)
               }
               className="cursor-pointer"
             />
