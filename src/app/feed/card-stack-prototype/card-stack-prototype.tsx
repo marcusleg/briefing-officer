@@ -6,30 +6,46 @@
 import type { StackArticle } from "@/app/feed/card-stack-prototype/shared";
 import VariantCompass from "@/app/feed/card-stack-prototype/variant-compass";
 import VariantRails from "@/app/feed/card-stack-prototype/variant-rails";
+import VariantRealCard from "@/app/feed/card-stack-prototype/variant-real-card";
 import VariantThrow from "@/app/feed/card-stack-prototype/variant-throw";
 import VariantThrowCard from "@/app/feed/card-stack-prototype/variant-throw-card";
 import PrototypeSwitcher from "@/components/prototype-switcher";
+import type { ListedArticle } from "@/lib/repository/articleRepository";
 
-const VARIANTS = [
+interface Props {
+  articles: StackArticle[];
+  listed: ListedArticle[];
+}
+
+const VARIANTS: {
+  key: string;
+  name: string;
+  Component: (props: Props) => React.ReactNode;
+}[] = [
+  {
+    key: "card",
+    name: "The list's ArticleCard",
+    Component: ({ listed }: Props) => <VariantRealCard listed={listed} />,
+  },
   {
     key: "footer",
     name: "Buttons: In the card's footer",
-    Component: (props: { articles: StackArticle[] }) => (
-      <VariantThrowCard {...props} controls="footer" />
+    Component: (props: Props) => (
+      <VariantThrowCard articles={props.articles} controls="footer" />
     ),
   },
   {
     key: "below",
     name: "Buttons: Footer under the card",
-    Component: (props: { articles: StackArticle[] }) => (
-      <VariantThrowCard {...props} controls="below" />
+    Component: (props: Props) => (
+      <VariantThrowCard articles={props.articles} controls="below" />
     ),
   },
   {
     key: "split",
     name: "Buttons: Split like the swipes",
-    Component: (props: { articles: StackArticle[] }) => (
-      <VariantThrowCard {...props} controls="split" />
+    Component: (props: Props) => (
+      <VariantThrowCard articles={props.articles} controls="split" />
     ),
   },
   { key: "A2", name: "Throw, list card", Component: VariantThrowCard },
@@ -40,17 +56,15 @@ const VARIANTS = [
 
 const CardStackPrototype = ({
   articles,
+  listed,
   variant,
-}: {
-  articles: StackArticle[];
-  variant: string;
-}) => {
+}: Props & { variant: string }) => {
   const chosen =
     VARIANTS.find((candidate) => candidate.key === variant) ?? VARIANTS[0];
 
   return (
     <>
-      <chosen.Component key={chosen.key} articles={articles} />
+      <chosen.Component key={chosen.key} articles={articles} listed={listed} />
       <PrototypeSwitcher
         variants={VARIANTS.filter(({ key }) => key === key.toLowerCase()).map(
           ({ key, name }) => ({ key, name }),

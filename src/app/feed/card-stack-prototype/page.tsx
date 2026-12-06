@@ -1,5 +1,5 @@
 // PROTOTYPE (#928): three variants of the Card Stack's swipes, switchable via
-// `?variant=footer|below|split` (button designs on variant A2)
+// `?variant=card` (the list's ArticleCard), `footer|below|split` (button designs on variant A2)
 // or `A2|A|B|C` (swipe variants), on a throwaway route. Triage is in memory only: no
 // article's status changes. Lives on the `prototype/card-stack` branch.
 
@@ -8,6 +8,7 @@ import type { StackArticle } from "@/app/feed/card-stack-prototype/shared";
 import TopNavigation from "@/components/navigation/top-navigation";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prismaClient";
+import { listedArticleInclude } from "@/lib/repository/articleRepository";
 import { headers } from "next/headers";
 import readingTime from "reading-time";
 
@@ -29,6 +30,12 @@ const CardStackPrototypePage = async ({
       scrape: true,
       feed: { include: { icon: { select: { feedId: true } } } },
     },
+  });
+
+  const listed = await prisma.article.findMany({
+    where: { userId: session.user.id, status: "UNREAD" },
+    orderBy: { publicationDate: "desc" },
+    include: listedArticleInclude,
   });
 
   const articles: StackArticle[] = rows.map((row) => ({
@@ -54,7 +61,8 @@ const CardStackPrototypePage = async ({
       />
       <CardStackPrototype
         articles={articles}
-        variant={typeof variant === "string" ? variant : "footer"}
+        listed={listed}
+        variant={typeof variant === "string" ? variant : "card"}
       />
     </div>
   );
