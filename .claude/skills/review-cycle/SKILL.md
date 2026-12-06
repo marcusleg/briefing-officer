@@ -43,7 +43,7 @@ round:
        --focus false
      ```
 
-     Note the reviewer's terminal ID it prints.
+     Note the reviewer's terminal and tab IDs it prints.
 
    - Later rounds, including one a caller starts after approval:
      `hc send <reviewer> "Re-review PR #<pr>: <what changed>"`.
@@ -75,3 +75,16 @@ back to step 1 for another round.
 
 Done when the PR is approved and every nit is fixed or answered, with the
 fixes pushed.
+
+## 3. Close the reviewer
+
+After the final review, end the reviewer:
+
+```sh
+herdr-app do tab.close --id <reviewer-tab> --confirmed true
+```
+
+A caller that may still need rounds from this reviewer skips this step and
+closes it once its last round is done.
+
+Done when `hc get <reviewer>` shows it `finished`.
