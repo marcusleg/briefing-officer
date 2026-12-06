@@ -5,13 +5,12 @@ import {
   getSpeechModelFor,
 } from "@/lib/ai/speechRegistry";
 import { getTranscriptionModel } from "@/lib/ai/transcription";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/repository/userRepository";
 import { signInPathReturningTo } from "@/lib/safe-callback-url";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 export default async function ChatPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) {
     redirect(signInPathReturningTo("/chat"));
   }

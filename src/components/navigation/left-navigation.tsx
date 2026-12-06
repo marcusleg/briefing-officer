@@ -10,15 +10,12 @@ import {
   SidebarGroup,
   SidebarHeader,
 } from "@/components/ui/sidebar";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/repository/userRepository";
 import { NewspaperIcon } from "lucide-react";
-import { headers } from "next/headers";
 import Link from "next/link";
 
 const LeftNavigation = async () => {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
 
   if (!session) {
     return null;

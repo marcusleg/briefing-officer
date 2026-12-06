@@ -7,9 +7,8 @@ import TopNavigation from "@/components/navigation/top-navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getSpeechModelFor } from "@/lib/ai/speechRegistry";
 import { articleAuthor } from "@/lib/article";
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prismaClient";
-import { headers } from "next/headers";
+import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
 const TextSummary = async ({
@@ -19,10 +18,7 @@ const TextSummary = async ({
 }) => {
   const articleId = parseInt((await params).articleId);
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return null;
-  }
+  const userId = await getUserId();
 
   const article = await prisma.article.findUnique({
     include: {
@@ -31,7 +27,7 @@ const TextSummary = async ({
     },
     where: {
       id: articleId,
-      userId: session.user.id,
+      userId,
     },
   });
   if (!article) {

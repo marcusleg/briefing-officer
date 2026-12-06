@@ -6,20 +6,15 @@ import ReadLaterHeading from "@/app/feed/read-later-heading";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prismaClient";
 import { listArticles } from "@/lib/repository/articleRepository";
-import { headers } from "next/headers";
+import { getUserId } from "@/lib/repository/userRepository";
 
 const MyFeeds = async () => {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    return null;
-  }
+  const userId = await getUserId();
 
   const feedCount = await prisma.feed.count({
-    where: { userId: session.user.id },
+    where: { userId },
   });
   if (feedCount === 0) {
     return <NoFeedsMessage />;
@@ -27,11 +22,11 @@ const MyFeeds = async () => {
 
   const { lastFetched } = await prisma.feed.findFirstOrThrow({
     select: { lastFetched: true },
-    where: { userId: session.user.id },
+    where: { userId },
     orderBy: { lastFetched: "desc" },
   });
 
-  const { articles } = await listArticles(session.user.id, "inbox");
+  const { articles } = await listArticles(userId, "inbox");
   const unreadCount = articles.filter(
     (article) => article.status === "UNREAD",
   ).length;

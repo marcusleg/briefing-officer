@@ -2,12 +2,11 @@ import ArticleList from "@/components/article/article-list";
 import ArticlePager from "@/components/article/article-pager";
 import TopNavigation from "@/components/navigation/top-navigation";
 import Typography from "@/components/ui/typography";
-import { auth } from "@/lib/auth";
 import {
   listArticles,
   type PageRequest,
 } from "@/lib/repository/articleRepository";
-import { headers } from "next/headers";
+import { getUserId } from "@/lib/repository/userRepository";
 import FeedTitle from "../feed-title";
 
 interface ArchivePageProps {
@@ -16,14 +15,10 @@ interface ArchivePageProps {
 
 const ArchivePage = async (props: ArchivePageProps) => {
   const page = await props.searchParams;
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    return null;
-  }
+  const userId = await getUserId();
 
   const { articles, total, older, newer } = await listArticles(
-    session.user.id,
+    userId,
     "archived",
     { page },
   );

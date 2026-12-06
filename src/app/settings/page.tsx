@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/repository/userRepository";
 import { signInPathReturningTo } from "@/lib/safe-callback-url";
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
@@ -28,7 +29,7 @@ export default async function SettingsPage({
   // environment, not the one present at build time.
   await connection();
 
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) {
     redirect(signInPathReturningTo("/settings"));
   }
