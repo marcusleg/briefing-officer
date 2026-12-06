@@ -14,6 +14,7 @@ import {
 } from "@/app/feed/triage-mode/swipe";
 import ArticleCard from "@/components/article/article-card";
 import { dismiss } from "@/components/article/dismiss-button";
+import { offerNotInterestedUndo } from "@/components/article/not-interested-button";
 import { saveForLater } from "@/components/article/toggle-read-later-button";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,12 @@ interface Gesture extends Drag {
   start: Sample;
   samples: Sample[];
 }
+
+/**
+ * Where a card that has left stands: hidden while the server still lists its
+ * article, then unlisted once the server stops.
+ */
+type Departure = "listed" | "unlisted";
 
 /** What each swipe that sends the card away does. */
 const SWIPES = {
@@ -102,16 +109,18 @@ const StampContent = ({ direction }: { direction: AimDirection }) => {
  * Triage Mode: the unread articles one card at a time, newest first. Swipe
  * left to dismiss, right to save for later, up to open the source in a new
  * tab and keep the card; the card's own buttons move on to the next card the
- * same way.
+ * same way. Every triage offers an Undo, and an article the server lists
+ * again after its card left, which is what an Undo does, comes back on top.
  *
  * The drag writes the card's transform straight to the element once per
  * animation frame and re-renders only when the stamp changes, so the card
  * keeps up with the finger on a phone.
  */
 const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
-  // Articles whose card has left. An id stays here until the server stops
-  // listing it, so an Undo that puts the article back shows it again.
-  const [gone, setGone] = useState<ReadonlySet<number>>(() => new Set());
+  // Articles whose card has left, and whether the server still lists them.
+  const [gone, setGone] = useState<ReadonlyMap<number, Departure>>(
+    () => new Map(),
+  );
   // The top card is held even once the server stops listing it: a card
   // button changes the article first and moves on after, and Not Interested
   // keeps its popover open on the card in between.
@@ -126,15 +135,31 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   const shownStamp = useRef(stamp);
   const leaving = useRef(false);
 
-  const listed = new Set(articles.map((article) => article.id));
-  if ([...gone].some((id) => !listed.has(id))) {
-    setGone(new Set([...gone].filter((id) => listed.has(id))));
+  // A card that left comes back on top once the server lists its article
+  // again after having stopped: an Undo put it back.
+  const listed = new Map(articles.map((article) => [article.id, article]));
+  const nextGone = new Map(gone);
+  let onTop = top;
+  for (const [id, departure] of gone) {
+    const article = listed.get(id);
+    if (departure === "listed" && !article) {
+      nextGone.set(id, "unlisted");
+    } else if (departure === "unlisted" && article) {
+      nextGone.delete(id);
+      onTop = article;
+    }
+  }
+  const changed =
+    nextGone.size !== gone.size ||
+    [...nextGone].some(([id, departure]) => gone.get(id) !== departure);
+  if (changed) {
+    setGone(nextGone);
   }
 
-  const remaining = articles.filter((article) => !gone.has(article.id));
+  const remaining = articles.filter((article) => !nextGone.has(article.id));
   const current =
-    top && !gone.has(top.id)
-      ? (remaining.find((article) => article.id === top.id) ?? top)
+    onTop && !nextGone.has(onTop.id)
+      ? (remaining.find((article) => article.id === onTop.id) ?? onTop)
       : remaining[0];
   if (current !== top) {
     setTop(current);
@@ -241,14 +266,14 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
 
     leaving.current = false;
     showStamp(AT_REST);
-    setGone((previous) => new Set(previous).add(article.id));
+    setGone((previous) => new Map(previous).set(article.id, "listed"));
 
     if (!(await succeeded)) {
       // React may not have rendered the card's departure yet, in which case
       // the same element stays on top: bring it back from off-screen.
       springBack();
       setGone((previous) => {
-        const without = new Set(previous);
+        const without = new Map(previous);
         without.delete(article.id);
         return without;
       });
@@ -365,7 +390,10 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
           article={current}
           onAfterDismiss={() => leave("left")}
           onAfterReadLater={() => leave("right")}
-          onAfterNotInterested={() => leave("down")}
+          onAfterNotInterested={(previousStatus) => {
+            offerNotInterestedUndo(current, previousStatus);
+            leave("down");
+          }}
         />
 
         <div

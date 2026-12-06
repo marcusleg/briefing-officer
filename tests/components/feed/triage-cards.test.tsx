@@ -2,6 +2,7 @@ import {
   dismissArticle,
   markArticleAsNotInteresting,
   markArticleAsReadLater,
+  undoArticleStatusChange,
 } from "@/app/feed/article-actions";
 import TriageCards from "@/app/feed/triage-mode/triage-cards";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
@@ -93,6 +94,15 @@ const drag = (target: Element, dx: number, dy = 0) => {
   });
   fireEvent.pointerMove(target, { clientX: 200 + dx, clientY: 300 + dy });
   fireEvent.pointerUp(target, { clientX: 200 + dx, clientY: 300 + dy });
+};
+
+/** Clicks Undo on the toast with this title. */
+const undoFromToast = async (title: string) => {
+  const call = vi.mocked(toast).mock.calls.find(([shown]) => shown === title);
+  const action = call?.[1]?.action as
+    { onClick: (event: never) => unknown } | undefined;
+  expect(action).toBeDefined();
+  await action?.onClick(undefined as never);
 };
 
 const showsOnTop = (title: string) =>
@@ -217,16 +227,76 @@ describe("TriageCards", () => {
     await showsOnTop("Second article");
   });
 
-  it("shows the next card again when an Undo puts it back", async () => {
+  it("brings a swiped card back on top when an Undo puts it back", async () => {
+    const third = article(3, "Third article");
+    const { rerender } = render(
+      <TriageCards articles={[first, second, third]} />,
+    );
+
+    drag(screen.getByText("Lead of First article"), -200);
+    await showsOnTop("Second article");
+    rerender(<TriageCards articles={[second, third]} />);
+
+    // The reader moves on, then undoes the first swipe.
+    drag(screen.getByText("Lead of Second article"), 200);
+    await showsOnTop("Third article");
+    rerender(<TriageCards articles={[third]} />);
+    rerender(<TriageCards articles={[first, third]} />);
+
+    expect(topCard()).toHaveTextContent("First article");
+    const upcoming = screen
+      .getByText("Lead of Third article")
+      .closest("[inert]");
+    expect(upcoming).not.toBeNull();
+  });
+
+  it("offers an Undo on a swipe that brings the card back on top", async () => {
     const { rerender } = render(<TriageCards articles={[first, second]} />);
 
     drag(screen.getByText("Lead of First article"), -200);
     await showsOnTop("Second article");
-
     rerender(<TriageCards articles={[second]} />);
+
+    await undoFromToast("Article dismissed");
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "UNREAD");
     rerender(<TriageCards articles={[first, second]} />);
 
-    expect(screen.getByText("Lead of First article")).toBeInTheDocument();
+    expect(topCard()).toHaveTextContent("First article");
+  });
+
+  it("brings a card back on top when its button's triage is undone", async () => {
+    const { rerender } = render(<TriageCards articles={[first, second]} />);
+
+    const [readLater] = within(topCard()).getAllByRole("button", {
+      name: "Read Later",
+    });
+    await userEvent.click(readLater);
+    rerender(<TriageCards articles={[second]} />);
+    await showsOnTop("Second article");
+
+    rerender(<TriageCards articles={[first, second]} />);
+
+    expect(topCard()).toHaveTextContent("First article");
+  });
+
+  it("offers an Undo for Not Interested that brings the card back on top", async () => {
+    vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+    const { rerender } = render(<TriageCards articles={[first, second]} />);
+
+    const [notInterested] = within(topCard()).getAllByRole("button", {
+      name: "Not interested",
+    });
+    await userEvent.click(notInterested);
+    await screen.findByLabelText("Add a keyword");
+    rerender(<TriageCards articles={[second]} />);
+    await userEvent.keyboard("{Escape}");
+    await showsOnTop("Second article");
+
+    await undoFromToast("Marked as not interested");
+    expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "UNREAD");
+    rerender(<TriageCards articles={[first, second]} />);
+
+    expect(topCard()).toHaveTextContent("First article");
   });
 
   it("brings the card back on top when triaging fails during its exit", async () => {
