@@ -1,6 +1,7 @@
 "use client";
 
 import { feedViewOptions } from "@/app/feed/[feedId]/feed-views";
+import { EntryViewMenuItem } from "@/app/feed/card-stack-prototype/entry";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -48,6 +49,7 @@ const FeedViewButton = () => {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        <EntryViewMenuItem />
       </DropdownMenuContent>
     </DropdownMenu>
   );

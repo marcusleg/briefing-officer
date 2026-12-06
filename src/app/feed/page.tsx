@@ -1,3 +1,4 @@
+import { EntryHeadingButton } from "@/app/feed/card-stack-prototype/entry";
 import Dashboard from "@/app/feed/dashboard";
 import FeedTitle from "@/app/feed/feed-title";
 import NoFeedsMessage from "@/app/feed/no-feeds-message";
@@ -53,8 +54,9 @@ const MyFeeds = async () => {
 
         <div className="grow" />
 
-        <div>
+        <div className="flex gap-2">
           <RefreshAllFeedsButton />
+          <EntryHeadingButton />
         </div>
       </div>
 

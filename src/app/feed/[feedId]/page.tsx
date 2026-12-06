@@ -8,6 +8,7 @@ import NoFilteredArticles from "@/app/feed/[feedId]/no-filtered-articles";
 import NoReadLaterArticles from "@/app/feed/[feedId]/no-read-later-articles";
 import NoUnreadArticles from "@/app/feed/[feedId]/no-unread-articles";
 import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
+import { EntryHeadingButton } from "@/app/feed/card-stack-prototype/entry";
 import FeedTitle from "@/app/feed/feed-title";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
 import ArticleList from "@/components/article/article-list";
@@ -66,6 +67,7 @@ const FeedById = async (props: FeedByIdProps) => {
         <div className="flex flex-row flex-wrap items-center gap-2">
           <FeedViewButton />
           <RefreshFeedButton feedId={feedId} />
+          <EntryHeadingButton hasViewMenu />
           <DismissOlderButton
             disabled={view === "filtered" || articles.length === 0}
             feedId={feedId}

@@ -20,10 +20,16 @@ const CardStackPrototypePage = async ({
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
 
-  const { variant } = await searchParams;
+  const { variant, feed, category } = await searchParams;
+  const scope =
+    typeof feed === "string"
+      ? { feedId: Number(feed) }
+      : typeof category === "string"
+        ? { feed: { feedCategoryId: Number(category) } }
+        : {};
 
   const rows = await prisma.article.findMany({
-    where: { userId: session.user.id, status: "UNREAD" },
+    where: { userId: session.user.id, status: "UNREAD", ...scope },
     orderBy: { publicationDate: "desc" },
     include: {
       lead: true,
@@ -33,7 +39,7 @@ const CardStackPrototypePage = async ({
   });
 
   const listed = await prisma.article.findMany({
-    where: { userId: session.user.id, status: "UNREAD" },
+    where: { userId: session.user.id, status: "UNREAD", ...scope },
     orderBy: { publicationDate: "desc" },
     include: listedArticleInclude,
   });

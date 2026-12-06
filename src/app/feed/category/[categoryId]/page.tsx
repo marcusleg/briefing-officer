@@ -1,3 +1,4 @@
+import { EntryHeadingButton } from "@/app/feed/card-stack-prototype/entry";
 import DeleteCategoryButton from "@/app/feed/category/[categoryId]/delete-category-button";
 import DismissOlderCategoryButton from "@/app/feed/category/[categoryId]/dismiss-older-button";
 import EditCategoryButton from "@/app/feed/category/[categoryId]/edit-category-button";
@@ -50,6 +51,7 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
 
         <div className="flex flex-row flex-wrap items-center gap-2">
           <RefreshCategoryButton categoryId={categoryId} />
+          <EntryHeadingButton />
           <DismissOlderCategoryButton
             disabled={articles.length === 0}
             categoryId={categoryId}

@@ -9,11 +9,17 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 interface PrototypeSwitcherProps {
+  /** The search param that names the variant. */
+  param?: string;
   variants: { key: string; name: string }[];
   current: string;
 }
 
-const PrototypeSwitcher = ({ variants, current }: PrototypeSwitcherProps) => {
+const PrototypeSwitcher = ({
+  param = "variant",
+  variants,
+  current,
+}: PrototypeSwitcherProps) => {
   const router = useRouter();
   const pathname = usePathname();
   const index = Math.max(
@@ -23,7 +29,9 @@ const PrototypeSwitcher = ({ variants, current }: PrototypeSwitcherProps) => {
 
   const go = (step: number) => {
     const next = variants[(index + step + variants.length) % variants.length];
-    router.replace(`${pathname}?variant=${next.key}`);
+    const params = new URLSearchParams(window.location.search);
+    params.set(param, next.key);
+    router.replace(`${pathname}?${params}`);
   };
 
   useEffect(() => {

@@ -1,7 +1,8 @@
+import { EntryTopBar } from "@/app/feed/card-stack-prototype/entry";
 import ThemeModeToggle from "@/components/theme-mode-toggle";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import Link from "next/link";
-import React from "react";
+import React, { Suspense } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -49,6 +50,9 @@ const TopNavigation = async ({ segments, page }: TopNavigationProps) => {
 
       <div className="grow" />
 
+      <Suspense fallback={null}>
+        <EntryTopBar />
+      </Suspense>
       <ThemeModeToggle />
     </div>
   );
