@@ -44,9 +44,8 @@ These messages arrive in this session with `hc send`. Act on each right away:
   `human attention needed <slug>: ...` from an errand, that asks for the user;
   `waiting <terminal> ...` from the watcher, when agents start waiting: update
   the attention list ([`ATTENTION.md`](ATTENTION.md)).
-- `triage #<n>` and `clean up <slug>` from the panel (step 0), when the user
-  clicks an issue awaiting triage or cleans up an errand: errands, as
-  [`ERRAND.md`](ERRAND.md) describes.
+- `clean up <slug>` from the panel (step 0), when the user cleans up an
+  errand: clean it up as [`ERRAND.md`](ERRAND.md) describes.
 
 The 20-minute loop catches reports that never arrived, restarts a watcher that
 died and reopens a panel the user closed.
@@ -108,8 +107,10 @@ pass: record the error for the report.
 The **panel**, [`herdr/foreman-panel`](herdr/foreman-panel/main.js), sits to
 the right of this session's pane and shows the user the attention list, the
 agents working, the issues queued for a slot and the issues awaiting triage.
-[`herdr/panel.sh`](herdr/panel.sh) installs the checkout's current version
-into herdr and opens it when it is not open:
+Clicking an issue awaiting triage starts its triage errand from the panel
+itself, with [`herdr/triage.sh`](herdr/triage.sh).
+[`herdr/panel.sh`](herdr/panel.sh) installs the checkout's current versions
+of the foreman's mods into herdr and opens the panel when it is not open:
 
 ```sh
 .claude/skills/foreman/herdr/panel.sh "$HC_TERMINAL_ID" "$repo_id" <ready-label>
@@ -218,6 +219,11 @@ issue's remaining steps and move on to the next issue.
    then `hc get <terminal>` shows it `live` with those labels. The implementer
    sends its `merged #<n>` report to `foreman.address`.
 4. **Claim**: `gh issue edit <n> --add-assignee @me`.
+5. **Issue**: open the issue beside the implementer, so the user sees what
+   it works on when they first visit its space:
+   `.claude/skills/foreman/herdr/issue.sh <terminal> $repo_id <n>`. A pane
+   that fails to open does not stop the dispatch: record the error for the
+   report.
 
 Done when every issue in the batch is claimed with a live, labeled
 implementer, or has its error recorded.

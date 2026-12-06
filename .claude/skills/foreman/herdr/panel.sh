@@ -3,8 +3,8 @@
 #
 # Usage: panel.sh <foreman-terminal> <repo> <ready-label>
 #
-# Run from the main checkout. Installs foreman-panel/ into herdr's mods
-# folder, then splits it to the right of the foreman's pane unless the pane
+# Run from the main checkout. Installs the foreman's mods into herdr, then
+# splits the panel to the right of the foreman's pane unless the pane
 # named by the foreman's foreman.panel label still exists.
 set -euo pipefail
 
@@ -12,15 +12,7 @@ foreman=$1
 repo=$2
 ready=$3
 
-src=$(dirname "$0")/foreman-panel
-dest=${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/foreman-panel
-
-# A copy, not a link: herdr reloads a mod when files in its own folder change,
-# and writes its type files beside the mod's.
-mkdir -p "$dest"
-for file in main.js mod.json; do
-  cmp -s "$src/$file" "$dest/$file" || cp "$src/$file" "$dest/$file"
-done
+"$(dirname "$0")/install.sh"
 
 # herdr lists no mod panes, so ask it to move the panel's border by nothing:
 # only a pane that is gone answers `no pane`.
