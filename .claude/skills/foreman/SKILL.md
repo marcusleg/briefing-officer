@@ -47,34 +47,53 @@ Four messages arrive in this session with `hc send`. Act on each right away:
 The 20-minute loop catches reports that never arrived, restarts a watcher that
 died and reminds the user of agents still waiting.
 
-Once per pass, with `<repo>` as the main checkout's directory name:
+Once per pass, with `<repo>` as the main checkout's directory name, run the
+**setup**:
 
 ```sh
 default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
 repo_id=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 git fetch --prune origin
+before=$(git rev-parse HEAD)
+if [ "$(git branch --show-current)" = "$default" ]; then
+  git merge --ff-only "origin/$default"
+else
+  git fetch origin "$default:$default"
+fi
+git diff --name-only "$before" HEAD -- package-lock.json prisma/
 ```
 
 Pruning drops references to branches GitHub has deleted, such as a merged
 PR's branch, so step 3 does not mistake them for work in progress.
+
+The fast-forward brings the main checkout's `$default` level with GitHub's,
+so the foreman runs the merged versions of its own files. With another branch
+checked out, it moves `$default` without touching the working tree. When git
+refuses (local commits on `$default`, or uncommitted changes the update would
+overwrite), the checkout stays as it is: record the error for the report and
+go on. When the last command lists files, record for the report that the main
+checkout needs `npm ci` or `npx prisma generate` before it runs the app.
 
 ## 0. Keep a watcher running
 
 The watcher, [`watch.sh`](watch.sh), checks every minute and sends this
 session `ready #<n> ...` when an issue joins the ready, unassigned and
 unblocked set, and `waiting <terminal> ...` when one of its agents starts
-waiting. Each foreman has one:
+waiting. Each foreman has one, running the checkout's current `watch.sh`:
 
 ```sh
+script=$(git hash-object .claude/skills/foreman/watch.sh)
 hc ls --json --label foreman.role=watcher --label foreman.address=$HC_TERMINAL_ID
 ```
 
-When that lists no live terminal, start one, with `<ready-label>` from step 3:
+A live watcher whose `foreman.script` label is not `$script` runs an older
+`watch.sh`: `hc kill` it. When no live watcher is left, start one, with
+`<ready-label>` from step 3:
 
 ```sh
 hc run --bg --no-notify \
   --label foreman.role=watcher --label foreman.repo=$repo_id \
-  --label foreman.address=$HC_TERMINAL_ID \
+  --label foreman.address=$HC_TERMINAL_ID --label foreman.script=$script \
   .claude/skills/foreman/watch.sh "$HC_TERMINAL_ID" <ready-label>
 ```
 
@@ -191,12 +210,12 @@ Follow [`ATTENTION.md`](ATTENTION.md).
 
 ## 6. Report
 
-When nothing was dispatched, no errand was removed, and nothing failed or was
-left for the user, report one line:
+When nothing was dispatched, no errand was removed, the setup recorded
+nothing, and nothing failed or was left for the user, report one line:
 `0 dispatched, <closed> closed, <running> running, <waiting> waiting for a slot, <skipped> skipped`.
 
-Otherwise list a watcher that failed to start, each closed issue, each
-dispatched issue with its space name, model and terminal ID, each failed issue with
-the step that failed and its error, each removed errand, the issues and
-errands left for the user, the candidates waiting for a slot, and the skipped
-issues with their reasons.
+Otherwise list what the setup recorded, a watcher that failed to start, each
+closed issue, each dispatched issue with its space name, model and terminal
+ID, each failed issue with the step that failed and its error, each removed
+errand, the issues and errands left for the user, the candidates waiting for a
+slot, and the skipped issues with their reasons.
