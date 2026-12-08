@@ -31,7 +31,7 @@ Done when the PR is open and its checks pass locally.
 
 ## 2. Review
 
-Follow `.claude/skills/review-cycle/SKILL.md`. When it stops to ask the user
+Follow `.claude/skills/review-loop/SKILL.md`. When it stops to ask the user
 (the last paragraph of its Review rounds), ask the user as above, leave the
 worktree and space as they are, and do not merge.
 
@@ -41,7 +41,7 @@ Done when the PR is approved and its nits are resolved.
 
 1. `git fetch` and rebase onto `origin/<default-branch>` again. If the rebase
    or the checks needed code changes, push and run another review round: a
-   later round of the review cycle's Review rounds, counted toward the PR's 3
+   later round of the review loop's Review rounds, counted toward the PR's 3
    rounds. Once the reviewer approves, come back to this step. A clean rebase
    pushes without a new review.
 2. Wait for CI: `gh pr checks <pr> --watch`. A failure needs a code fix,

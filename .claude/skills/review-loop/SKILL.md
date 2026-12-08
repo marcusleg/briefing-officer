@@ -1,19 +1,19 @@
 ---
-name: review-cycle
+name: review-loop
 description:
   Put the current branch's open PR through up to 3 review rounds by a
   reviewer subagent until it approves, then resolve its nits.
 disable-model-invocation: true
 ---
 
-# Review cycle
+# Review loop
 
 You are the **author** of the current branch's open PR. A **reviewer**
 subagent judges it, following [`REVIEWER.md`](REVIEWER.md); you change the
 code. Later rounds go to the same reviewer while this session holds its ID,
 so it checks its earlier findings.
 
-Once per cycle, find the PR with `gh pr view --json number,url,state` and the
+Once per loop, find the PR with `gh pr view --json number,url,state` and the
 default branch with
 `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. With no
 open PR for the branch there is nothing to review: tell the user and stop.
@@ -36,7 +36,7 @@ round:
      `general-purpose`, `effort` `high`, and `model` `fable` when you run on
      Fable, otherwise `opus`: never weaker than Opus, since its approval can
      lead to an unattended merge. Its whole prompt is
-     `Review PR #<pr>. Follow .claude/skills/review-cycle/REVIEWER.md.`, so
+     `Review PR #<pr>. Follow .claude/skills/review-loop/REVIEWER.md.`, so
      it judges the PR on its own reading. Note the agent ID it returns.
    - Later rounds, including one a caller starts after approval:
      `SendMessage` to the reviewer's ID: `Re-review PR #<pr>: <what changed>`.
