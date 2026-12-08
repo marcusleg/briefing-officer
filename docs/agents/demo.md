@@ -9,11 +9,17 @@ How to leave a running instance of a branch for the user to try.
 
    ```bash
    export DATABASE_URL=file:./.tmp/demo.sqlite BASE_URL=http://localhost:3100
+   export FETCH_DENIED_NETWORKS=none   # only for a local feed, see step 4
    pnpm exec prisma migrate deploy
-   pnpm dev -p 3100 > .tmp/dev.log 2>&1   # run in the background
+   pnpm dev -p 3100 > "${TMPDIR:-/tmp}/demo-3100.log" 2>&1   # in the background
    ```
 
    `BASE_URL` must match the port, or sign-in redirects break.
+
+   Keep the log outside the project. `next dev` watches the whole project,
+   gitignored `.tmp/` included: a log there changes with every request, and
+   each change reloads every open page, which requests again, so the pages
+   reload endlessly.
 
 3. Create the account: the first user who signs up becomes admin.
 
@@ -29,5 +35,7 @@ How to leave a running instance of a branch for the user to try.
    Hand over the credentials only after the sign-in call succeeds.
 
 4. For feed content that costs no AI calls, serve an RSS file from `.tmp/` with
-   `python3 -m http.server` and subscribe to it. A feed with articles triggers
-   lead generation through the configured provider.
+   `python3 -m http.server`, its log also outside the project, and subscribe
+   to it. The app refuses to fetch from localhost unless the server runs with
+   `FETCH_DENIED_NETWORKS=none`; set it only on a demo instance. A feed with
+   articles triggers lead generation through the configured provider.
