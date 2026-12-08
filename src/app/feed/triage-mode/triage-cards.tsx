@@ -38,7 +38,14 @@ import {
   ThumbsDownIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 type Stamp = Pick<Aim, "direction" | "armed">;
@@ -167,6 +174,64 @@ const STAMP_PLACEMENT: Record<string, string> = {
   C: "fixed bottom-16 left-1/2 z-40 -translate-x-1/2 gap-2 rounded-full px-5 py-2 text-lg",
 };
 
+interface StampHandle {
+  /** Shows what a release would do, at the given opacity. */
+  show: (value: Stamp, opacity: number) => void;
+}
+
+/**
+ * The stamp, with its own state: a change of aim re-renders only the stamp,
+ * not the cards. Its own compositing layer lets the opacity change every frame
+ * without repainting the page beneath it.
+ */
+const SwipeStamp = ({
+  ref,
+  variant,
+}: {
+  ref: Ref<StampHandle>;
+  variant: string;
+}) => {
+  const [stamp, setStamp] = useState<Stamp>(AT_REST);
+  const element = useRef<HTMLDivElement>(null);
+  const shown = useRef(stamp);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      show: (value, opacity) => {
+        if (element.current) element.current.style.opacity = String(opacity);
+        if (
+          value.direction !== shown.current.direction ||
+          value.armed !== shown.current.armed
+        ) {
+          shown.current = value;
+          setStamp(value);
+        }
+      },
+    }),
+    [],
+  );
+
+  return (
+    <div
+      ref={element}
+      aria-hidden
+      className={cn(
+        "bg-card pointer-events-none flex items-center border-2 font-bold tracking-wide whitespace-nowrap uppercase will-change-[opacity]",
+        STAMP_PLACEMENT[variant],
+        stamp.armed
+          ? "border-primary text-primary"
+          : "border-muted-foreground text-muted-foreground",
+      )}
+      style={{ opacity: 0 }}
+    >
+      {stamp.direction && (
+        <StampContent direction={stamp.direction} variant={variant} />
+      )}
+    </div>
+  );
+};
+
 /**
  * Triage Mode: the unread articles one card at a time, newest first. Swipe
  * left to dismiss, right to save for later, down for Not Interested, up to
@@ -180,8 +245,8 @@ const STAMP_PLACEMENT: Record<string, string> = {
  * the sheet closes; the sheet's Undo brings it back into view.
  *
  * The drag writes the card's transform straight to the element once per
- * animation frame and re-renders only when the stamp changes, so the card
- * keeps up with the finger on a phone.
+ * animation frame and never re-renders the cards, so the card keeps up with
+ * the finger on a phone.
  */
 const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   // Articles whose card has left, and whether the server still lists them.
@@ -192,7 +257,6 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   // button changes the article first and moves on after, and Not Interested
   // keeps its suggestions open in between.
   const [top, setTop] = useState<ListedArticle | undefined>(articles[0]);
-  const [stamp, setStamp] = useState<Stamp>(AT_REST);
   const router = useRouter();
   const variant = useVariant(VARIANTS.map(({ key }) => key));
   const notInterested = useNotInterested();
@@ -202,10 +266,9 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
 
   const topCard = useRef<HTMLDivElement>(null);
   const upcomingCard = useRef<HTMLDivElement>(null);
-  const stampElement = useRef<HTMLDivElement>(null);
+  const stamp = useRef<StampHandle>(null);
   const gesture = useRef<Gesture | null>(null);
   const frame = useRef<number | null>(null);
-  const shownStamp = useRef(stamp);
   const leaving = useRef(false);
 
   // A card that left comes back on top once the server lists its article
@@ -246,15 +309,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     [],
   );
 
-  const showStamp = (value: Stamp) => {
-    if (
-      value.direction !== shownStamp.current.direction ||
-      value.armed !== shownStamp.current.armed
-    ) {
-      shownStamp.current = value;
-      setStamp(value);
-    }
-  };
+  const hideStamp = () => stamp.current?.show(AT_REST, 0);
 
   const paint = () => {
     frame.current = null;
@@ -269,12 +324,12 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
         aim.direction === "right" ? 0 : aim.progress,
       );
     }
-    if (stampElement.current) {
-      stampElement.current.style.opacity = aim.direction
-        ? String(STAMP_MIN_OPACITY + aim.progress * (1 - STAMP_MIN_OPACITY))
-        : "0";
-    }
-    showStamp({ direction: aim.direction, armed: aim.armed });
+    stamp.current?.show(
+      { direction: aim.direction, armed: aim.armed },
+      aim.direction
+        ? STAMP_MIN_OPACITY + aim.progress * (1 - STAMP_MIN_OPACITY)
+        : 0,
+    );
   };
 
   const cancelFrame = () => {
@@ -296,8 +351,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
       upcomingCard.current.style.transition = transition;
       upcomingCard.current.style.transform = upcomingTransform();
     }
-    if (stampElement.current) stampElement.current.style.opacity = "0";
-    showStamp(AT_REST);
+    hideStamp();
   };
 
   /** Flies the top card off and brings the next one forward. */
@@ -341,7 +395,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     await new Promise((resolve) => setTimeout(resolve, EXIT_MS));
 
     leaving.current = false;
-    showStamp(AT_REST);
+    hideStamp();
     setGone((previous) => new Map(previous).set(article.id, "listed"));
 
     if (!(await succeeded)) {
@@ -420,7 +474,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     if (open || !article) return;
 
     endSwipeDown();
-    showStamp(AT_REST);
+    hideStamp();
     router.refresh();
     offerNotInterestedUndo(
       article,
@@ -540,22 +594,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
           </div>
 
           {/* Outside the top card, so it stays put while the card moves. */}
-          <div
-            ref={stampElement}
-            aria-hidden
-            className={cn(
-              "bg-card pointer-events-none flex items-center border-2 font-bold tracking-wide whitespace-nowrap uppercase",
-              STAMP_PLACEMENT[variant],
-              stamp.armed
-                ? "border-primary text-primary"
-                : "border-muted-foreground text-muted-foreground",
-            )}
-            style={{ opacity: 0 }}
-          >
-            {stamp.direction && (
-              <StampContent direction={stamp.direction} variant={variant} />
-            )}
-          </div>
+          <SwipeStamp ref={stamp} variant={variant} />
         </div>
       ) : (
         <AllCaughtUp />
