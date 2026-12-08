@@ -19,11 +19,14 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 
 # The Prisma CLI applies migrations when the container starts, but the
 # standalone server does not include it. Copy the CLI and everything it
-# depends on out of the install above.
+# depends on out of the install above. The query lists nested packages inside
+# packages it also lists, so some files are copied twice; pnpm hard-links
+# identical files, and cp fails relinking a twice-copied one, so the copy keeps
+# symlinks but not hard links.
 RUN mkdir /prisma-cli \
     && npm query '#prisma, #prisma *, #dotenv' \
     | node -p 'JSON.parse(fs.readFileSync(0, "utf8")).map((p) => p.location).join("\n")' \
-    | xargs cp -a --parents -t /prisma-cli
+    | xargs cp -RP --preserve=mode,ownership,timestamps --parents -t /prisma-cli
 
 COPY . /app
 RUN pnpm exec prisma generate
