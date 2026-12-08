@@ -24,12 +24,19 @@ import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
 import {
   BookmarkIcon,
+  BookOpenIcon,
   CheckIcon,
-  ExternalLinkIcon,
   ThumbsDownIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 type Stamp = Pick<Aim, "direction" | "armed">;
@@ -49,26 +56,27 @@ interface Gesture extends Drag {
 type Departure = "listed" | "unlisted";
 
 /**
- * What each sideways swipe does. The swipe down opens Not Interested's
- * suggestions instead, and moves on once they close.
+ * What each swipe that triages the card right away does. The swipe down
+ * opens Not Interested's suggestions instead, and moves on once they close;
+ * the swipe right keeps the card.
  */
 const SWIPES = {
   left: { action: dismiss, failureVerb: "dismissing" },
-  right: { action: saveForLater, failureVerb: "saving for later" },
+  up: { action: saveForLater, failureVerb: "saving for later" },
 } as const;
 
-/** What the stamp on the card says while a swipe is aimed. */
+/** What the stamp says while a swipe is aimed. */
 const STAMPS = {
   left: { label: "Dismiss", Icon: CheckIcon },
-  right: { label: "Read Later", Icon: BookmarkIcon },
+  up: { label: "Read Later", Icon: BookmarkIcon },
   down: { label: "Not Interested", Icon: ThumbsDownIcon },
-  up: { label: "Open Source", Icon: ExternalLinkIcon },
+  right: { label: "Read Now", Icon: BookOpenIcon },
 } as const;
 
 const EXIT_MS = 220;
 const SPRING_BACK_MS = 200;
 
-/** A leaving card flies this many screen widths or heights away. */
+/** A card leaving sideways flies this many screen widths away. */
 const EXIT_DISTANCE = 1.2;
 const EXIT_TILT = 25;
 
@@ -95,14 +103,23 @@ const INTERACTIVE = "button, a, input, textarea, select, [role='button']";
 const upcomingTransform = (progress = 0) =>
   `translate3d(0, ${(1 - progress) * UPCOMING_OFFSET}px, 0) scale(${UPCOMING_SCALE + progress * (1 - UPCOMING_SCALE)})`;
 
-const exitTransform = (exit: SwipeDirection, dx: number, dy: number) => {
+/**
+ * Where a leaving card flies to. Up or down it travels the screen's height
+ * plus its own, so even a card taller than the screen leaves it entirely.
+ */
+const exitTransform = (
+  exit: SwipeDirection,
+  dx: number,
+  dy: number,
+  height: number,
+) => {
   switch (exit) {
     case "left":
       return `translate3d(${-window.innerWidth * EXIT_DISTANCE}px, ${dy}px, 0) rotate(${-EXIT_TILT}deg)`;
-    case "right":
-      return `translate3d(${window.innerWidth * EXIT_DISTANCE}px, ${dy}px, 0) rotate(${EXIT_TILT}deg)`;
+    case "up":
+      return `translate3d(${dx}px, ${-(window.innerHeight + height)}px, 0)`;
     case "down":
-      return `translate3d(${dx}px, ${window.innerHeight * EXIT_DISTANCE}px, 0)`;
+      return `translate3d(${dx}px, ${window.innerHeight + height}px, 0)`;
   }
 };
 
@@ -110,27 +127,80 @@ const StampContent = ({ direction }: { direction: AimDirection }) => {
   const { label, Icon } = STAMPS[direction];
   return (
     <>
-      <Icon className="size-5" />
+      <Icon className="size-10" />
       {label}
     </>
   );
 };
 
+interface StampHandle {
+  /** Shows what a release now would do, as far as the drag has got. */
+  show: (aim: Aim) => void;
+  hide: () => void;
+}
+
+/**
+ * The stamp, centered on the screen rather than on the card, so it stays
+ * legible however far the card moves. It keeps its own state, so a change of
+ * aim re-renders only the stamp, never the cards; its own compositing layer
+ * lets the opacity change every frame without repainting the page beneath it.
+ */
+const SwipeStamp = ({ ref }: { ref: Ref<StampHandle> }) => {
+  const [stamp, setStamp] = useState<Stamp>(AT_REST);
+  const element = useRef<HTMLDivElement>(null);
+  const shown = useRef(stamp);
+
+  useImperativeHandle(ref, () => {
+    const show = ({ direction, progress, armed }: Aim) => {
+      if (element.current) {
+        element.current.style.opacity = direction
+          ? String(STAMP_MIN_OPACITY + progress * (1 - STAMP_MIN_OPACITY))
+          : "0";
+      }
+      if (
+        direction !== shown.current.direction ||
+        armed !== shown.current.armed
+      ) {
+        shown.current = { direction, armed };
+        setStamp(shown.current);
+      }
+    };
+    return { show, hide: () => show({ ...AT_REST, progress: 0 }) };
+  }, []);
+
+  return (
+    <div
+      ref={element}
+      data-testid="swipe-stamp"
+      aria-hidden
+      className={cn(
+        "bg-card pointer-events-none fixed top-1/2 left-1/2 z-40 flex -translate-1/2 flex-col items-center gap-3 rounded-xl border-2 px-8 py-5 text-2xl font-bold tracking-wide whitespace-nowrap uppercase will-change-[opacity]",
+        stamp.armed
+          ? "border-primary text-primary"
+          : "border-muted-foreground text-muted-foreground",
+      )}
+      style={{ opacity: 0 }}
+    >
+      {stamp.direction && <StampContent direction={stamp.direction} />}
+    </div>
+  );
+};
+
 /**
  * Triage Mode: the unread articles one card at a time, newest first. Swipe
- * left to dismiss, right to save for later, down for Not Interested, up to
- * open the source in a new tab and keep the card; the card's own buttons move
- * on to the next card the same way. Every triage offers an Undo, and an
- * article the server lists again after its card left, which is what an Undo
- * does, comes back on top.
+ * left to dismiss, up to save for later, down for Not Interested, right to
+ * read now: open the source in a new tab and keep the card. The card's own
+ * buttons move on to the next card the same way. Every triage offers an
+ * Undo, and an article the server lists again after its card left, which is
+ * what an Undo does, comes back on top.
  *
  * The swipe down drops the card and opens Not Interested's suggestions in a
  * bottom sheet over the next card. The card stays on top, out of sight, until
  * the sheet closes; the sheet's Undo brings it back into view.
  *
  * The drag writes the card's transform straight to the element once per
- * animation frame and re-renders only when the stamp changes, so the card
- * keeps up with the finger on a phone.
+ * animation frame and never re-renders the cards, so the card keeps up with
+ * the finger on a phone.
  */
 const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   // Articles whose card has left, and whether the server still lists them.
@@ -141,7 +211,6 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   // button changes the article first and moves on after, and Not Interested
   // keeps its suggestions open in between.
   const [top, setTop] = useState<ListedArticle | undefined>(articles[0]);
-  const [stamp, setStamp] = useState<Stamp>(AT_REST);
   const router = useRouter();
   const notInterested = useNotInterested();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -150,10 +219,9 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
 
   const topCard = useRef<HTMLDivElement>(null);
   const upcomingCard = useRef<HTMLDivElement>(null);
-  const stampElement = useRef<HTMLDivElement>(null);
+  const stamp = useRef<StampHandle>(null);
   const gesture = useRef<Gesture | null>(null);
   const frame = useRef<number | null>(null);
-  const shownStamp = useRef(stamp);
   const leaving = useRef(false);
 
   // A card that left comes back on top once the server lists its article
@@ -194,16 +262,6 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     [],
   );
 
-  const showStamp = (value: Stamp) => {
-    if (
-      value.direction !== shownStamp.current.direction ||
-      value.armed !== shownStamp.current.armed
-    ) {
-      shownStamp.current = value;
-      setStamp(value);
-    }
-  };
-
   const paint = () => {
     frame.current = null;
     const drag = gesture.current;
@@ -214,15 +272,10 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     // Only a swipe that sends the card away brings the next one forward.
     if (upcomingCard.current) {
       upcomingCard.current.style.transform = upcomingTransform(
-        aim.direction === "up" ? 0 : aim.progress,
+        aim.direction === "right" ? 0 : aim.progress,
       );
     }
-    if (stampElement.current) {
-      stampElement.current.style.opacity = aim.direction
-        ? String(STAMP_MIN_OPACITY + aim.progress * (1 - STAMP_MIN_OPACITY))
-        : "0";
-    }
-    showStamp({ direction: aim.direction, armed: aim.armed });
+    stamp.current?.show(aim);
   };
 
   const cancelFrame = () => {
@@ -244,8 +297,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
       upcomingCard.current.style.transition = transition;
       upcomingCard.current.style.transform = upcomingTransform();
     }
-    if (stampElement.current) stampElement.current.style.opacity = "0";
-    showStamp(AT_REST);
+    stamp.current?.hide();
   };
 
   /** Flies the top card off and brings the next one forward. */
@@ -253,12 +305,14 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     cancelFrame();
     const drag = gesture.current;
     gesture.current = null;
+    stamp.current?.hide();
     if (topCard.current) {
       topCard.current.style.transition = `transform ${EXIT_MS}ms ease-in`;
       topCard.current.style.transform = exitTransform(
         exit,
         drag?.dx ?? 0,
         drag?.dy ?? 0,
+        topCard.current.offsetHeight,
       );
     }
     if (upcomingCard.current) {
@@ -289,7 +343,6 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     await new Promise((resolve) => setTimeout(resolve, EXIT_MS));
 
     leaving.current = false;
-    showStamp(AT_REST);
     setGone((previous) => new Map(previous).set(article.id, "listed"));
 
     if (!(await succeeded)) {
@@ -368,7 +421,6 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     if (open || !article) return;
 
     endSwipeDown();
-    showStamp(AT_REST);
     router.refresh();
     offerNotInterestedUndo(
       article,
@@ -434,7 +486,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     const aim = aimOf(drag);
     if (!aim.armed || !aim.direction) {
       springBack();
-    } else if (aim.direction === "up") {
+    } else if (aim.direction === "right") {
       openSource();
       springBack();
     } else if (aim.direction === "down") {
@@ -453,16 +505,16 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   return (
     <>
       {current ? (
-        <div className="relative mx-auto w-full max-w-4xl">
+        <div className="relative mx-auto flex w-full max-w-4xl flex-1 flex-col">
           {upcoming && (
             <div
               key={upcoming.id}
               ref={upcomingCard}
               inert
-              className="absolute inset-0 overflow-hidden rounded-xl will-change-transform"
+              className="absolute inset-0 flex flex-col overflow-hidden rounded-xl will-change-transform"
               style={{ transform: upcomingTransform() }}
             >
-              <ArticleCard article={upcoming} className="h-full" />
+              <ArticleCard article={upcoming} className="flex-1" />
             </div>
           )}
 
@@ -474,32 +526,22 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerCancel}
-            className="relative touch-none will-change-transform select-none"
+            className="relative flex flex-1 touch-none flex-col will-change-transform select-none"
           >
             <ArticleCard
               article={current}
+              className="flex-1"
               onAfterDismiss={() => leave("left")}
-              onAfterReadLater={() => leave("right")}
+              onAfterReadLater={() => leave("up")}
               onAfterNotInterested={(previousStatus) => {
                 offerNotInterestedUndo(current, previousStatus);
                 leave("down");
               }}
             />
-
-            <div
-              ref={stampElement}
-              aria-hidden
-              className={cn(
-                "bg-card pointer-events-none absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-md border-2 px-3 py-1 text-lg font-bold tracking-wide uppercase",
-                stamp.armed
-                  ? "border-primary text-primary"
-                  : "border-muted-foreground text-muted-foreground",
-              )}
-              style={{ opacity: 0 }}
-            >
-              {stamp.direction && <StampContent direction={stamp.direction} />}
-            </div>
           </div>
+
+          {/* Outside the top card, so it stays put while the card moves. */}
+          <SwipeStamp ref={stamp} />
         </div>
       ) : (
         <AllCaughtUp />

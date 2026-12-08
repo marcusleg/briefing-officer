@@ -18,6 +18,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { ArticleStatus } from "@/generated/prisma/client";
 import { articleAuthor, FEED_FILTER_REASON, isInInbox } from "@/lib/article";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -131,17 +132,21 @@ const ArticleCard = (props: ArticleCardProps) => {
 
   // Flat, as everywhere in the brand: hovering turns the title purple, and the
   // selected card gets a purple outline instead of lifting off the page.
-  let className = "group transition-colors duration-200";
+  let stateClassName = "group transition-colors duration-200";
   if (props.selected) {
-    className += " border-primary ring-1 ring-primary";
+    stateClassName += " border-primary ring-1 ring-primary";
   }
   if (!isInInbox(props.article.status)) {
-    className += " opacity-65";
+    stateClassName += " opacity-65";
   }
 
   return (
     <Card
-      className={`${className} gap-4 py-4 md:gap-6 md:py-6`}
+      className={cn(
+        stateClassName,
+        "gap-4 py-4 md:gap-6 md:py-6",
+        props.className,
+      )}
       onClick={props.onClick}
       ref={cardRef}
     >
@@ -170,7 +175,9 @@ const ArticleCard = (props: ArticleCardProps) => {
         </div>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-3 px-4 md:px-6">
+      {/* Grows when the card is stretched taller than its content, keeping the
+          actions at the bottom. */}
+      <CardContent className="flex flex-1 flex-col gap-3 px-4 md:px-6">
         {props.article.status === "FILTERED" && (
           <p className="text-muted-foreground border-l-2 pl-3 text-sm italic">
             {props.article.filterReason || FEED_FILTER_REASON}

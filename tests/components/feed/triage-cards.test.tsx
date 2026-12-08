@@ -126,20 +126,20 @@ describe("TriageCards", () => {
     expect(dismissArticle).toHaveBeenCalledWith(1);
   });
 
-  it("saves the top card for later on a swipe right", async () => {
+  it("saves the top card for later on a swipe up", async () => {
     render(<TriageCards articles={[first, second]} />);
 
-    drag(screen.getByText("Lead of First article"), 200);
+    drag(screen.getByText("Lead of First article"), 0, -200);
 
     await showsOnTop("Second article");
     expect(markArticleAsReadLater).toHaveBeenCalledWith(1);
   });
 
-  it("opens the source on a swipe up and keeps the card on top", async () => {
+  it("opens the source on a swipe right and keeps the card on top", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(<TriageCards articles={[first, second]} />);
 
-    drag(screen.getByText("Lead of First article"), 0, -200);
+    drag(screen.getByText("Lead of First article"), 200);
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(open).toHaveBeenCalledWith(
@@ -152,6 +152,36 @@ describe("TriageCards", () => {
     expect(dismissArticle).not.toHaveBeenCalled();
     expect(markArticleAsReadLater).not.toHaveBeenCalled();
     open.mockRestore();
+  });
+
+  it("names the aimed swipe on a stamp off the card", async () => {
+    render(<TriageCards articles={[first, second]} />);
+    const lead = screen.getByText("Lead of First article");
+
+    fireEvent.pointerDown(lead, { clientX: 200, clientY: 300, button: 0 });
+    fireEvent.pointerMove(lead, { clientX: 400, clientY: 300 });
+
+    const stamp = await screen.findByText("Read Now");
+    expect(topCard()).not.toContainElement(stamp);
+
+    fireEvent.pointerMove(lead, { clientX: 200, clientY: 100 });
+    expect(await screen.findByText("Read Later")).toBe(stamp);
+    fireEvent.pointerCancel(lead);
+  });
+
+  it("hides the stamp once a swipe down drops the card", async () => {
+    render(<TriageCards articles={[first, second]} />);
+    const lead = screen.getByText("Lead of First article");
+    const stamp = screen.getByTestId("swipe-stamp");
+
+    fireEvent.pointerDown(lead, { clientX: 200, clientY: 300, button: 0 });
+    fireEvent.pointerMove(lead, { clientX: 200, clientY: 500 });
+    await within(stamp).findByText("Not Interested");
+    expect(stamp.style.opacity).not.toBe("0");
+    fireEvent.pointerUp(lead, { clientX: 200, clientY: 500 });
+
+    expect(stamp.style.opacity).toBe("0");
+    expect(stamp).toBeEmptyDOMElement();
   });
 
   it("springs back from a short, slow drag", async () => {
@@ -356,7 +386,7 @@ describe("TriageCards", () => {
     rerender(<TriageCards articles={[second, third]} />);
 
     // The reader moves on, then undoes the first swipe.
-    drag(screen.getByText("Lead of Second article"), 200);
+    drag(screen.getByText("Lead of Second article"), 0, -200);
     await showsOnTop("Third article");
     rerender(<TriageCards articles={[third]} />);
     rerender(<TriageCards articles={[first, third]} />);
