@@ -21,6 +21,23 @@ How to leave a running instance of a branch for the user to try.
    each change reloads every open page, which requests again, so the pages
    reload endlessly.
 
+   For a demo the user opens on another device, such as a phone, serve it at
+   the machine's network address (`hostname -I`) and set `BASE_URL` to that
+   address instead of `localhost`. Run a production build there, not
+   `next dev`: it blocks its dev resources for pages opened from any origin
+   but `localhost` (see `allowedDevOrigins`), so the page never hydrates and
+   sign-in fails.
+
+   ```bash
+   export BASE_URL=http://<address>:3100
+   pnpm build
+   pnpm start -H 0.0.0.0 -p 3100 > "${TMPDIR:-/tmp}/demo-3100.log" 2>&1   # in the background
+   ```
+
+   `next start` warns that it does not work with `output: "standalone"`; the
+   demo runs regardless. Links in a demo feed (step 4) that the user should
+   open from the device need the same address too.
+
 3. Create the account: the first user who signs up becomes admin.
 
    ```bash
