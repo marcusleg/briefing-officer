@@ -1,0 +1,145 @@
+"use client";
+
+import {
+  type Drag,
+  horizontalVelocityOf,
+  type Sample,
+  verticalVelocityOf,
+} from "@/components/article/swipe/swipe";
+import { type PointerEvent, type RefObject, useEffect, useRef } from "react";
+
+/** A drag in progress: where it started and the latest pointer positions. */
+interface TrackedDrag extends Drag {
+  start: Sample;
+  samples: Sample[];
+  /** Whether the drag holds the pointer, once it has moved far enough. */
+  captured: boolean;
+}
+
+/**
+ * The pointer positions a drag keeps, enough to cover the velocity window
+ * at any pointer event rate a phone reports.
+ */
+const KEPT_SAMPLES = 10;
+
+/**
+ * How far a finger moves before the drag takes it. A tap that never gets this
+ * far keeps its click on whatever it pressed: a captured pointer would send
+ * the click to the element holding the handlers instead. A mouse is taken at
+ * once, or a quick drag off the card would let go where the card never hears.
+ */
+const CAPTURE_DISTANCE = 10;
+
+/** Presses on these work as they would anywhere, and never start a drag. */
+const INTERACTIVE = "button, a, input, textarea, select, [role='button']";
+
+interface SwipeOptions {
+  /** Whether this press may start a drag, past the checks every swipe makes. */
+  canStart: (event: PointerEvent<HTMLElement>) => boolean;
+  onStart?: () => void;
+  /** Paints the drag so far, at most once per animation frame. */
+  onDrag: (drag: Drag) => void;
+  /** The pointer lifted: the drag is over. */
+  onRelease: (drag: Drag) => void;
+  /** The browser took the pointer, to scroll for instance. */
+  onCancel: () => void;
+}
+
+/**
+ * Follows a drag of `card` by its pointer handlers, which go on the card or an
+ * element around it. Presses on the card's buttons and links, and on portals
+ * such as popovers that React bubbles through it, never start one.
+ */
+export const useSwipe = (
+  card: RefObject<HTMLElement | null>,
+  { canStart, onStart, onDrag, onRelease, onCancel }: SwipeOptions,
+) => {
+  const tracked = useRef<TrackedDrag | null>(null);
+  const frame = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+
+  const cancelFrame = () => {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+  };
+
+  const paint = () => {
+    frame.current = null;
+    if (tracked.current) onDrag(tracked.current);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    const target = event.target as Element;
+    if (
+      !event.isPrimary ||
+      event.button !== 0 ||
+      !card.current ||
+      !event.currentTarget.contains(target) ||
+      target.closest(INTERACTIVE) ||
+      !canStart(event)
+    ) {
+      return;
+    }
+
+    const rect = card.current.getBoundingClientRect();
+    const start = { t: event.timeStamp, x: event.clientX, y: event.clientY };
+    tracked.current = {
+      start,
+      samples: [start],
+      width: rect.width,
+      height: rect.height,
+      dx: 0,
+      dy: 0,
+      vx: 0,
+      vy: 0,
+      captured: event.pointerType !== "touch",
+    };
+    if (tracked.current.captured) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    onStart?.();
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    const drag = tracked.current;
+    if (!drag) return;
+
+    const sample = { t: event.timeStamp, x: event.clientX, y: event.clientY };
+    drag.samples = [...drag.samples.slice(-KEPT_SAMPLES), sample];
+    drag.dx = sample.x - drag.start.x;
+    drag.dy = sample.y - drag.start.y;
+    drag.vx = horizontalVelocityOf(drag.samples);
+    drag.vy = verticalVelocityOf(drag.samples);
+    if (!drag.captured && Math.hypot(drag.dx, drag.dy) > CAPTURE_DISTANCE) {
+      // Keeps the moves coming once the finger leaves the card.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.captured = true;
+    }
+    if (frame.current === null) frame.current = requestAnimationFrame(paint);
+  };
+
+  const onPointerUp = () => {
+    const drag = tracked.current;
+    if (!drag) return;
+    cancelFrame();
+    tracked.current = null;
+    onRelease(drag);
+  };
+
+  const onPointerCancel = () => {
+    if (!tracked.current) return;
+    cancelFrame();
+    tracked.current = null;
+    onCancel();
+  };
+
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
+};

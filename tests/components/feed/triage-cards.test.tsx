@@ -45,10 +45,12 @@ vi.mock("sonner", () => ({
 /** jsdom has no PointerEvent; React reads only these fields of one. */
 class PointerEventStub extends MouseEvent {
   pointerId: number;
+  pointerType: string;
   isPrimary: boolean;
   constructor(type: string, init: PointerEventInit = {}) {
     super(type, init);
     this.pointerId = init.pointerId ?? 1;
+    this.pointerType = init.pointerType ?? "touch";
     this.isPrimary = init.isPrimary ?? true;
   }
 }
@@ -195,6 +197,20 @@ describe("TriageCards", () => {
     expect(topCard()).toHaveTextContent("First article");
     expect(dismissArticle).not.toHaveBeenCalled();
     expect(markArticleAsReadLater).not.toHaveBeenCalled();
+  });
+
+  it("takes a mouse's pointer on the press, so a quick drag off the card still ends", () => {
+    render(<TriageCards articles={[first, second]} />);
+
+    fireEvent.pointerDown(screen.getByText("Lead of First article"), {
+      clientX: 200,
+      clientY: 300,
+      button: 0,
+      pointerType: "mouse",
+    });
+
+    expect(Element.prototype.setPointerCapture).toHaveBeenCalledTimes(1);
+    fireEvent.pointerCancel(screen.getByText("Lead of First article"));
   });
 
   it("never starts a drag from a link on the card", async () => {

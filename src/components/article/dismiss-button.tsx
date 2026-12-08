@@ -24,6 +24,22 @@ export const dismiss = async (article: Article) => {
   });
 };
 
+/**
+ * Puts a dismissed or filtered article back in the inbox and offers an Undo,
+ * as the button and a swipe do.
+ */
+export const restore = async (article: Article) => {
+  const previous = await markArticleAsUnread(article.id);
+
+  toast("Article restored to your inbox", {
+    description: <span className="italic">{article.title}</span>,
+    action: {
+      label: "Undo",
+      onClick: () => undoArticleStatusChange(article.id, previous),
+    },
+  });
+};
+
 const DismissButton = ({
   article,
   className,
@@ -45,16 +61,8 @@ const DismissButton = ({
 
   const handleRestore = async () => {
     setIsSubmitting(true);
-    const previous = await markArticleAsUnread(article.id);
+    await restore(article);
     setIsSubmitting(false);
-
-    toast("Article restored to your inbox", {
-      description: <span className="italic">{article.title}</span>,
-      action: {
-        label: "Undo",
-        onClick: () => undoArticleStatusChange(article.id, previous),
-      },
-    });
   };
 
   return (

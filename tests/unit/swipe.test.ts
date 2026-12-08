@@ -3,7 +3,7 @@ import {
   horizontalVelocityOf,
   tiltOf,
   verticalVelocityOf,
-} from "@/app/feed/triage-mode/swipe";
+} from "@/components/article/swipe/swipe";
 import { describe, expect, it } from "vitest";
 
 const drag = { dx: 0, dy: 0, vx: 0, vy: 0, width: 400, height: 500 };

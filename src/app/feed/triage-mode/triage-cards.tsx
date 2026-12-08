@@ -1,17 +1,6 @@
 "use client";
 
 import AllCaughtUp from "@/app/feed/all-caught-up";
-import {
-  type Aim,
-  type AimDirection,
-  aimOf,
-  type Drag,
-  horizontalVelocityOf,
-  type Sample,
-  type SwipeDirection,
-  tiltOf,
-  verticalVelocityOf,
-} from "@/app/feed/triage-mode/swipe";
 import ArticleCard from "@/components/article/article-card";
 import { dismiss } from "@/components/article/dismiss-button";
 import {
@@ -19,35 +8,27 @@ import {
   offerNotInterestedUndo,
   useNotInterested,
 } from "@/components/article/not-interested-button";
+import {
+  type AimDirection,
+  aimOf,
+  type Drag,
+  EXIT_DISTANCE,
+  EXIT_MS,
+  readNow,
+  SPRING_BACK_MS,
+  type SwipeDirection,
+  tiltOf,
+} from "@/components/article/swipe/swipe";
+import SwipeStamp, {
+  type StampAction,
+  type StampHandle,
+} from "@/components/article/swipe/swipe-stamp";
+import { useSwipe } from "@/components/article/swipe/use-swipe";
 import { saveForLater } from "@/components/article/toggle-read-later-button";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
-import { cn } from "@/lib/utils";
-import {
-  BookmarkIcon,
-  BookOpenIcon,
-  CheckIcon,
-  ThumbsDownIcon,
-} from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  type PointerEvent,
-  type Ref,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-
-type Stamp = Pick<Aim, "direction" | "armed">;
-
-const AT_REST: Stamp = { direction: null, armed: false };
-
-/** A drag in progress: where it started and the latest pointer positions. */
-interface Gesture extends Drag {
-  start: Sample;
-  samples: Sample[];
-}
 
 /**
  * Where a card that has left stands: hidden while the server still lists its
@@ -65,36 +46,19 @@ const SWIPES = {
   up: { action: saveForLater, failureVerb: "saving for later" },
 } as const;
 
-/** What the stamp says while a swipe is aimed. */
-const STAMPS = {
-  left: { label: "Dismiss", Icon: CheckIcon },
-  up: { label: "Read Later", Icon: BookmarkIcon },
-  down: { label: "Not Interested", Icon: ThumbsDownIcon },
-  right: { label: "Read Now", Icon: BookOpenIcon },
-} as const;
+/** The action each swipe aims at, as its stamp names it. */
+const ACTIONS: Record<AimDirection, StampAction> = {
+  left: "dismiss",
+  up: "readLater",
+  down: "notInterested",
+  right: "readNow",
+};
 
-const EXIT_MS = 220;
-const SPRING_BACK_MS = 200;
-
-/** A card leaving sideways flies this many screen widths away. */
-const EXIT_DISTANCE = 1.2;
 const EXIT_TILT = 25;
 
 /** The card behind the top one waits this much lower and smaller. */
 const UPCOMING_OFFSET = 10;
 const UPCOMING_SCALE = 0.96;
-
-/** The stamp's opacity once it aims at an action, before any progress. */
-const STAMP_MIN_OPACITY = 0.3;
-
-/**
- * The pointer positions a drag keeps, enough to cover the velocity window
- * at any pointer event rate a phone reports.
- */
-const KEPT_SAMPLES = 10;
-
-/** Presses on these work as on the list's card, and never start a drag. */
-const INTERACTIVE = "button, a, input, textarea, select, [role='button']";
 
 /**
  * The card behind the top one, moving into place as the drag progresses
@@ -121,69 +85,6 @@ const exitTransform = (
     case "down":
       return `translate3d(${dx}px, ${window.innerHeight + height}px, 0)`;
   }
-};
-
-const StampContent = ({ direction }: { direction: AimDirection }) => {
-  const { label, Icon } = STAMPS[direction];
-  return (
-    <>
-      <Icon className="size-10" />
-      {label}
-    </>
-  );
-};
-
-interface StampHandle {
-  /** Shows what a release now would do, as far as the drag has got. */
-  show: (aim: Aim) => void;
-  hide: () => void;
-}
-
-/**
- * The stamp, centered on the screen rather than on the card, so it stays
- * legible however far the card moves. It keeps its own state, so a change of
- * aim re-renders only the stamp, never the cards; its own compositing layer
- * lets the opacity change every frame without repainting the page beneath it.
- */
-const SwipeStamp = ({ ref }: { ref: Ref<StampHandle> }) => {
-  const [stamp, setStamp] = useState<Stamp>(AT_REST);
-  const element = useRef<HTMLDivElement>(null);
-  const shown = useRef(stamp);
-
-  useImperativeHandle(ref, () => {
-    const show = ({ direction, progress, armed }: Aim) => {
-      if (element.current) {
-        element.current.style.opacity = direction
-          ? String(STAMP_MIN_OPACITY + progress * (1 - STAMP_MIN_OPACITY))
-          : "0";
-      }
-      if (
-        direction !== shown.current.direction ||
-        armed !== shown.current.armed
-      ) {
-        shown.current = { direction, armed };
-        setStamp(shown.current);
-      }
-    };
-    return { show, hide: () => show({ ...AT_REST, progress: 0 }) };
-  }, []);
-
-  return (
-    <div
-      ref={element}
-      data-testid="swipe-stamp"
-      aria-hidden
-      className={cn(
-        "bg-card pointer-events-none fixed top-1/2 left-1/2 z-40 flex -translate-1/2 flex-col items-center gap-3 rounded-xl border-2 px-8 py-5 text-2xl font-bold tracking-wide whitespace-nowrap uppercase will-change-[opacity]",
-        stamp.armed
-          ? "border-primary text-primary"
-          : "border-muted-foreground text-muted-foreground",
-      )}
-      style={{ opacity: 0 }}
-    >
-      {stamp.direction && <StampContent direction={stamp.direction} />}
-    </div>
-  );
 };
 
 /**
@@ -220,8 +121,6 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   const topCard = useRef<HTMLDivElement>(null);
   const upcomingCard = useRef<HTMLDivElement>(null);
   const stamp = useRef<StampHandle>(null);
-  const gesture = useRef<Gesture | null>(null);
-  const frame = useRef<number | null>(null);
   const leaving = useRef(false);
 
   // A card that left comes back on top once the server lists its article
@@ -255,17 +154,8 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   }
   const upcoming = remaining.find((article) => article.id !== current?.id);
 
-  useEffect(
-    () => () => {
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-    },
-    [],
-  );
-
-  const paint = () => {
-    frame.current = null;
-    const drag = gesture.current;
-    if (!drag || !topCard.current) return;
+  const paint = (drag: Drag) => {
+    if (!topCard.current) return;
 
     const aim = aimOf(drag);
     topCard.current.style.transform = `translate3d(${drag.dx}px, ${drag.dy}px, 0) rotate(${tiltOf(drag)}deg)`;
@@ -275,19 +165,14 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
         aim.direction === "right" ? 0 : aim.progress,
       );
     }
-    stamp.current?.show(aim);
-  };
-
-  const cancelFrame = () => {
-    if (frame.current !== null) {
-      cancelAnimationFrame(frame.current);
-      frame.current = null;
-    }
+    stamp.current?.show({
+      ...aim,
+      action: aim.direction && ACTIONS[aim.direction],
+    });
   };
 
   /** Eases both cards back to where they rest. */
   const springBack = () => {
-    gesture.current = null;
     const transition = `transform ${SPRING_BACK_MS}ms ease-out`;
     if (topCard.current) {
       topCard.current.style.transition = transition;
@@ -300,11 +185,11 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     stamp.current?.hide();
   };
 
-  /** Flies the top card off and brings the next one forward. */
-  const flyOff = (exit: SwipeDirection) => {
-    cancelFrame();
-    const drag = gesture.current;
-    gesture.current = null;
+  /**
+   * Flies the top card off, from where `drag` left it, and brings the next
+   * one forward.
+   */
+  const flyOff = (exit: SwipeDirection, drag?: Drag) => {
     stamp.current?.hide();
     if (topCard.current) {
       topCard.current.style.transition = `transform ${EXIT_MS}ms ease-in`;
@@ -328,11 +213,12 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   const leave = async (
     exit: SwipeDirection,
     action?: { run: () => Promise<void>; failureVerb: string },
+    drag?: Drag,
   ) => {
     const article = current;
     if (!article || leaving.current) return;
     leaving.current = true;
-    flyOff(exit);
+    flyOff(exit, drag);
 
     const succeeded = action
       ? action.run().then(
@@ -359,23 +245,23 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     }
   };
 
-  const swipe = (direction: Exclude<SwipeDirection, "down">) => {
+  const swipe = (direction: Exclude<SwipeDirection, "down">, drag: Drag) => {
     const article = current;
     if (!article) return;
     const { action, failureVerb } = SWIPES[direction];
-    leave(direction, { run: () => action(article), failureVerb });
+    leave(direction, { run: () => action(article), failureVerb }, drag);
   };
 
   /**
    * Drops the top card and opens the suggestions over the next one. The card
    * stays on top until they close, so their Undo can bring it back.
    */
-  const swipeDown = () => {
+  const swipeDown = (drag: Drag) => {
     const article = current;
     if (!article || leaving.current) return;
     leaving.current = true;
     swipedDown.current = article;
-    flyOff("down");
+    flyOff("down", drag);
     setSheetOpen(true);
 
     notInterested.mark(article).catch(() => {
@@ -429,78 +315,28 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     setGone((previous) => new Map(previous).set(article.id, "listed"));
   };
 
-  const openSource = () => {
-    if (current) window.open(current.link, "_blank", "noopener,noreferrer");
-  };
-
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    const target = event.target as Element;
-    if (
-      !event.isPrimary ||
-      event.button !== 0 ||
-      leaving.current ||
-      !topCard.current ||
-      // React bubbles events from portals, such as the Not Interested
-      // popover or sheet, through the card although they are not on it.
-      !event.currentTarget.contains(target) ||
-      target.closest(INTERACTIVE)
-    ) {
-      return;
-    }
-
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const rect = topCard.current.getBoundingClientRect();
-    const start = { t: event.timeStamp, x: event.clientX, y: event.clientY };
-    gesture.current = {
-      start,
-      samples: [start],
-      width: rect.width,
-      height: rect.height,
-      dx: 0,
-      dy: 0,
-      vx: 0,
-      vy: 0,
-    };
-    topCard.current.style.transition = "none";
-    if (upcomingCard.current) upcomingCard.current.style.transition = "none";
-  };
-
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const drag = gesture.current;
-    if (!drag) return;
-
-    const sample = { t: event.timeStamp, x: event.clientX, y: event.clientY };
-    drag.samples = [...drag.samples.slice(-KEPT_SAMPLES), sample];
-    drag.dx = sample.x - drag.start.x;
-    drag.dy = sample.y - drag.start.y;
-    drag.vx = horizontalVelocityOf(drag.samples);
-    drag.vy = verticalVelocityOf(drag.samples);
-    if (frame.current === null) frame.current = requestAnimationFrame(paint);
-  };
-
-  const onPointerUp = () => {
-    const drag = gesture.current;
-    if (!drag) return;
-    cancelFrame();
-
-    const aim = aimOf(drag);
-    if (!aim.armed || !aim.direction) {
-      springBack();
-    } else if (aim.direction === "right") {
-      openSource();
-      springBack();
-    } else if (aim.direction === "down") {
-      swipeDown();
-    } else {
-      swipe(aim.direction);
-    }
-  };
-
-  const onPointerCancel = () => {
-    if (!gesture.current) return;
-    cancelFrame();
-    springBack();
-  };
+  const swipeHandlers = useSwipe(topCard, {
+    canStart: () => !leaving.current,
+    onStart: () => {
+      if (topCard.current) topCard.current.style.transition = "none";
+      if (upcomingCard.current) upcomingCard.current.style.transition = "none";
+    },
+    onDrag: paint,
+    onRelease: (drag) => {
+      const aim = aimOf(drag);
+      if (!aim.armed || !aim.direction) {
+        springBack();
+      } else if (aim.direction === "right") {
+        if (current) readNow(current);
+        springBack();
+      } else if (aim.direction === "down") {
+        swipeDown(drag);
+      } else {
+        swipe(aim.direction, drag);
+      }
+    },
+    onCancel: springBack,
+  });
 
   return (
     <>
@@ -522,10 +358,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
             key={current.id}
             ref={topCard}
             data-testid="triage-card"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerCancel}
+            {...swipeHandlers}
             className="relative flex flex-1 touch-none flex-col will-change-transform select-none"
           >
             <ArticleCard

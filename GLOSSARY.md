@@ -115,11 +115,20 @@ The status of an article the reader set aside to come back to. It stays in the
 inbox and is kept at least until the reader dismisses it.
 _Avoid_: Bookmarked, parked
 
+**Read Now**:
+To open an article's **Source** to read it, leaving its status as it is.
+_Avoid_: Open source, visit
+
+**Swipe**:
+Sliding an article's card sideways on a touch screen to triage it: left does
+what its Dismiss button does, **Dismiss** or **Restore**, and right is **Read
+Now**. **Triage Mode** also swipes up for **Read Later** and down for **Not
+Interested**.
+_Avoid_: Swipe action, gesture
+
 **Triage Mode**:
-A way of triaging the inbox one article at a time on a phone: the reader
-sees one unread article and swipes it away to be dismissed, read later or
-filtered as not interesting, or swipes right to read it now: open its source
-and keep it.
+A way of triaging the inbox one unread article at a time on a phone, by
+**Swipe**.
 _Avoid_: Card Stack, Swipe mode, Tinder mode, deck
 
 **Starred**:
