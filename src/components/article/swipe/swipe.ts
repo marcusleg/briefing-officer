@@ -1,11 +1,11 @@
 /**
- * The swipe gesture of Triage Mode, as pure functions of the drag so far.
- * A swipe left dismisses the top card, a swipe up saves it for later, a
- * swipe down marks it Not Interested, and a swipe right opens its source and
- * keeps the card.
+ * What Triage Mode and the article lists share about a swipe: where a drag
+ * aims, as pure functions of the drag so far, how fast a card moves, and Read
+ * Now. Triage Mode swipes a card four ways; a list swipes it only sideways,
+ * so its touches can still scroll the page.
  */
 
-/** The swipes that send the top card away. */
+/** The swipes that send Triage Mode's top card away. */
 export type SwipeDirection = "left" | "up" | "down";
 
 /** Every swipe, including the one that keeps the card. */
@@ -41,6 +41,18 @@ export interface Aim {
 }
 
 export const VELOCITY_WINDOW_MS = 80;
+
+/** How long a card takes to fly off, and to spring back to rest. */
+export const EXIT_MS = 220;
+export const SPRING_BACK_MS = 200;
+
+/** A card leaving sideways flies this many screen widths away. */
+export const EXIT_DISTANCE = 1.2;
+
+/** Read Now: opens the article's source in a new tab. */
+export const readNow = ({ link }: { link: string }) => {
+  window.open(link, "_blank", "noopener,noreferrer");
+};
 
 /**
  * A swipe commits past 30% of the card's width, or past 160 px on a card
@@ -86,10 +98,9 @@ export const verticalVelocityOf = (samples: Sample[]) =>
   velocityOf(samples, "y");
 
 /**
- * The swipe follows the larger axis of the drag. Sideways swipes dismiss or
- * open the source, an upward one saves for later at the sideways distance, so
- * up feels like left and right, and a downward one marks the article Not
- * Interested.
+ * The swipe follows the larger axis of the drag. An upward one commits at the
+ * sideways distance, so up feels like left and right; a downward one needs a
+ * longer drag.
  */
 export const aimOf = ({ dx, dy, vx, vy, width, height }: Drag): Aim => {
   const sideways = Math.abs(dx) >= Math.abs(dy);
@@ -117,6 +128,13 @@ export const aimOf = ({ dx, dy, vx, vy, width, height }: Drag): Aim => {
     armed: distance > 0 && (distance >= limit || flicked),
   };
 };
+
+/**
+ * The aim of a drag along the card's width only, for a card in a list, whose
+ * vertical touches scroll the page.
+ */
+export const sidewaysAimOf = (drag: Drag): Aim =>
+  aimOf({ ...drag, dy: 0, vy: 0 });
 
 /** The card's tilt in degrees, leaning the way it is dragged. */
 export const tiltOf = ({ dx, width }: Pick<Drag, "dx" | "width">) =>
