@@ -1,5 +1,9 @@
 "use client";
 
+// PROTOTYPE: three placements of the swipe stamp, switchable via ?variant=
+// on the real /feed/triage-mode route. A: centered on the screen, B: pinned
+// above the stack, C: in the thumb zone with a direction arrow.
+
 import AllCaughtUp from "@/app/feed/all-caught-up";
 import {
   type Aim,
@@ -20,12 +24,17 @@ import {
   useNotInterested,
 } from "@/components/article/not-interested-button";
 import { saveForLater } from "@/components/article/toggle-read-later-button";
+import PrototypeSwitcher, { useVariant } from "@/components/prototype-switcher";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
 import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
   BookmarkIcon,
+  BookOpenIcon,
   CheckIcon,
-  ExternalLinkIcon,
   ThumbsDownIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -54,16 +63,29 @@ type Departure = "listed" | "unlisted";
  */
 const SWIPES = {
   left: { action: dismiss, failureVerb: "dismissing" },
-  right: { action: saveForLater, failureVerb: "saving for later" },
+  up: { action: saveForLater, failureVerb: "saving for later" },
 } as const;
 
 /** What the stamp on the card says while a swipe is aimed. */
 const STAMPS = {
   left: { label: "Dismiss", Icon: CheckIcon },
-  right: { label: "Read Later", Icon: BookmarkIcon },
+  up: { label: "Read Later", Icon: BookmarkIcon },
   down: { label: "Not Interested", Icon: ThumbsDownIcon },
-  up: { label: "Open Source", Icon: ExternalLinkIcon },
+  right: { label: "Read Now", Icon: BookOpenIcon },
 } as const;
+
+const ARROWS = {
+  left: ArrowLeftIcon,
+  right: ArrowRightIcon,
+  up: ArrowUpIcon,
+  down: ArrowDownIcon,
+} as const;
+
+const VARIANTS = [
+  { key: "A", name: "Centered on screen" },
+  { key: "B", name: "Pinned above the stack" },
+  { key: "C", name: "Thumb zone with arrow" },
+];
 
 const EXIT_MS = 220;
 const SPRING_BACK_MS = 200;
@@ -99,21 +121,50 @@ const exitTransform = (exit: SwipeDirection, dx: number, dy: number) => {
   switch (exit) {
     case "left":
       return `translate3d(${-window.innerWidth * EXIT_DISTANCE}px, ${dy}px, 0) rotate(${-EXIT_TILT}deg)`;
-    case "right":
-      return `translate3d(${window.innerWidth * EXIT_DISTANCE}px, ${dy}px, 0) rotate(${EXIT_TILT}deg)`;
+    case "up":
+      return `translate3d(${dx}px, ${-window.innerHeight * EXIT_DISTANCE}px, 0)`;
     case "down":
       return `translate3d(${dx}px, ${window.innerHeight * EXIT_DISTANCE}px, 0)`;
   }
 };
 
-const StampContent = ({ direction }: { direction: AimDirection }) => {
+const StampContent = ({
+  direction,
+  variant,
+}: {
+  direction: AimDirection;
+  variant: string;
+}) => {
   const { label, Icon } = STAMPS[direction];
+  if (variant === "A") {
+    return (
+      <>
+        <Icon className="size-10" />
+        {label}
+      </>
+    );
+  }
+  if (variant === "C") {
+    const Arrow = ARROWS[direction];
+    return (
+      <>
+        <Arrow className="size-5" />
+        {label}
+      </>
+    );
+  }
   return (
     <>
       <Icon className="size-5" />
       {label}
     </>
   );
+};
+
+const STAMP_PLACEMENT: Record<string, string> = {
+  A: "fixed top-1/2 left-1/2 z-40 -translate-1/2 flex-col gap-3 rounded-xl px-8 py-5 text-2xl",
+  B: "absolute top-4 left-1/2 z-10 -translate-x-1/2 gap-2 rounded-md px-3 py-1 text-lg",
+  C: "fixed bottom-16 left-1/2 z-40 -translate-x-1/2 gap-2 rounded-full px-5 py-2 text-lg",
 };
 
 /**
@@ -143,6 +194,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   const [top, setTop] = useState<ListedArticle | undefined>(articles[0]);
   const [stamp, setStamp] = useState<Stamp>(AT_REST);
   const router = useRouter();
+  const variant = useVariant(VARIANTS.map(({ key }) => key));
   const notInterested = useNotInterested();
   const [sheetOpen, setSheetOpen] = useState(false);
   // The article swiped down, while its suggestions are open.
@@ -214,7 +266,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     // Only a swipe that sends the card away brings the next one forward.
     if (upcomingCard.current) {
       upcomingCard.current.style.transform = upcomingTransform(
-        aim.direction === "up" ? 0 : aim.progress,
+        aim.direction === "right" ? 0 : aim.progress,
       );
     }
     if (stampElement.current) {
@@ -434,7 +486,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     const aim = aimOf(drag);
     if (!aim.armed || !aim.direction) {
       springBack();
-    } else if (aim.direction === "up") {
+    } else if (aim.direction === "right") {
       openSource();
       springBack();
     } else if (aim.direction === "down") {
@@ -453,13 +505,13 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   return (
     <>
       {current ? (
-        <div className="relative mx-auto w-full max-w-4xl">
+        <div className="relative mx-auto flex w-full max-w-4xl flex-1 flex-col">
           {upcoming && (
             <div
               key={upcoming.id}
               ref={upcomingCard}
               inert
-              className="absolute inset-0 overflow-hidden rounded-xl will-change-transform"
+              className="absolute inset-0 flex flex-col overflow-hidden rounded-xl will-change-transform [&_[data-slot=card-content]]:flex-1 [&>[data-slot=card]]:flex-1"
               style={{ transform: upcomingTransform() }}
             >
               <ArticleCard article={upcoming} className="h-full" />
@@ -474,31 +526,35 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerCancel}
-            className="relative touch-none will-change-transform select-none"
+            className="relative flex flex-1 touch-none flex-col will-change-transform select-none [&_[data-slot=card-content]]:flex-1 [&>[data-slot=card]]:flex-1"
           >
             <ArticleCard
               article={current}
               onAfterDismiss={() => leave("left")}
-              onAfterReadLater={() => leave("right")}
+              onAfterReadLater={() => leave("up")}
               onAfterNotInterested={(previousStatus) => {
                 offerNotInterestedUndo(current, previousStatus);
                 leave("down");
               }}
             />
+          </div>
 
-            <div
-              ref={stampElement}
-              aria-hidden
-              className={cn(
-                "bg-card pointer-events-none absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-md border-2 px-3 py-1 text-lg font-bold tracking-wide uppercase",
-                stamp.armed
-                  ? "border-primary text-primary"
-                  : "border-muted-foreground text-muted-foreground",
-              )}
-              style={{ opacity: 0 }}
-            >
-              {stamp.direction && <StampContent direction={stamp.direction} />}
-            </div>
+          {/* Outside the top card, so it stays put while the card moves. */}
+          <div
+            ref={stampElement}
+            aria-hidden
+            className={cn(
+              "bg-card pointer-events-none flex items-center border-2 font-bold tracking-wide whitespace-nowrap uppercase",
+              STAMP_PLACEMENT[variant],
+              stamp.armed
+                ? "border-primary text-primary"
+                : "border-muted-foreground text-muted-foreground",
+            )}
+            style={{ opacity: 0 }}
+          >
+            {stamp.direction && (
+              <StampContent direction={stamp.direction} variant={variant} />
+            )}
           </div>
         </div>
       ) : (
@@ -513,6 +569,8 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
         onOpenChange={onSheetOpenChange}
         onUndo={undoNotInterested}
       />
+
+      <PrototypeSwitcher variants={VARIANTS} />
     </>
   );
 };

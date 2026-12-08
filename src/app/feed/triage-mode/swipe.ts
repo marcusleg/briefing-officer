@@ -1,15 +1,15 @@
 /**
  * The swipe gesture of Triage Mode, as pure functions of the drag so far.
- * A swipe left dismisses the top card, a swipe right saves it for later, a
- * swipe down marks it Not Interested, and a swipe up opens its source and
+ * A swipe left dismisses the top card, a swipe up saves it for later, a
+ * swipe down marks it Not Interested, and a swipe right opens its source and
  * keeps the card.
  */
 
 /** The swipes that send the top card away. */
-export type SwipeDirection = "left" | "right" | "down";
+export type SwipeDirection = "left" | "up" | "down";
 
 /** Every swipe, including the one that keeps the card. */
-export type AimDirection = SwipeDirection | "up";
+export type AimDirection = SwipeDirection | "right";
 
 /** One pointer position, at `t` milliseconds. */
 export interface Sample {
@@ -87,8 +87,9 @@ export const verticalVelocityOf = (samples: Sample[]) =>
 
 /**
  * The swipe follows the larger axis of the drag. Sideways swipes dismiss or
- * save, an upward one opens the source at the sideways distance, so up feels
- * like left and right, and a downward one marks the article Not Interested.
+ * open the source, an upward one saves for later at the sideways distance, so
+ * up feels like left and right, and a downward one marks the article Not
+ * Interested.
  */
 export const aimOf = ({ dx, dy, vx, vy, width, height }: Drag): Aim => {
   const sideways = Math.abs(dx) >= Math.abs(dy);
