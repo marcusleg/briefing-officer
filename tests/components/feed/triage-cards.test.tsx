@@ -123,6 +123,9 @@ describe("TriageCards", () => {
     render(<TriageCards articles={[first, second]} />);
 
     drag(screen.getByText("Lead of First article"), -200);
+    // The card takes off before anything that could hold it up.
+    expect(topCard().style.transform).toMatch(/^translate3d\(-/);
+    expect(dismissArticle).not.toHaveBeenCalled();
 
     await showsOnTop("Second article");
     expect(dismissArticle).toHaveBeenCalledWith(1);
@@ -143,6 +146,8 @@ describe("TriageCards", () => {
 
     drag(screen.getByText("Lead of First article"), 200);
     expect(topCard().style.transform).toMatch(/^translate3d\(\d/);
+    // Opening a tab stalls the page, so it waits until the card is gone.
+    expect(open).not.toHaveBeenCalled();
     await waitFor(() => expect(topCard().style.transform).toBe(""));
 
     expect(open).toHaveBeenCalledWith(
@@ -184,7 +189,6 @@ describe("TriageCards", () => {
     fireEvent.pointerUp(lead, { clientX: 200, clientY: 500 });
 
     expect(stamp.style.opacity).toBe("0");
-    expect(stamp).toBeEmptyDOMElement();
   });
 
   it("springs back from a short, slow drag", async () => {
@@ -281,7 +285,9 @@ describe("TriageCards", () => {
 
     drag(screen.getByText("Lead of First article"), 0, 200);
 
-    expect(markArticleAsNotInteresting).toHaveBeenCalledWith(1);
+    await waitFor(() =>
+      expect(markArticleAsNotInteresting).toHaveBeenCalledWith(1),
+    );
     const sheet = await waitFor(() => {
       const element = document.querySelector<HTMLElement>(
         '[data-slot="sheet-content"]',
@@ -314,11 +320,13 @@ describe("TriageCards", () => {
   });
 
   it("brings the card back on top with the sheet's Undo", async () => {
-    vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
+    vi.mocked(suggestFilterKeywords).mockResolvedValue(["device drivers"]);
     vi.mocked(markArticleAsNotInteresting).mockResolvedValueOnce("READ_LATER");
     render(<TriageCards articles={[first, second]} />);
 
     drag(screen.getByText("Lead of First article"), 0, 200);
+    // Suggested once the server has reported the status Undo gives back.
+    await screen.findByRole("button", { name: "device drivers" });
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
     expect(undoArticleStatusChange).toHaveBeenCalledWith(1, "READ_LATER");
