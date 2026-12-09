@@ -104,13 +104,14 @@ hc run --bg --no-notify \
 It ends with this session. A watcher that fails to start does not stop the
 pass: record the error for the report.
 
-The **panel**, [`herdr/foreman-panel`](herdr/foreman-panel/main.js), sits to
-the right of this session's pane and shows the user the attention list, the
-agents working, the issues queued for a slot and the issues awaiting triage.
-Clicking an issue awaiting triage starts its triage errand from the panel
-itself, with [`herdr/triage.sh`](herdr/triage.sh).
-[`herdr/panel.sh`](herdr/panel.sh) installs the checkout's current versions
-of the foreman's mods into herdr and opens the panel when it is not open:
+The **panel**, [`herdr/panel.mjs`](herdr/panel.mjs), sits to the right of
+this session's pane and shows the user the attention list, the agents
+working, the issues queued for a slot and the issues awaiting triage. It runs
+in a terminal on this machine, so every herdr screen connected to it shows
+the panel. Clicking an issue awaiting triage starts its triage errand from the
+panel itself, with [`herdr/triage.sh`](herdr/triage.sh). The panel ends with
+this session. [`herdr/panel.sh`](herdr/panel.sh) opens it when it is not
+open, and reopens one running an older version of the checkout's panel:
 
 ```sh
 .claude/skills/foreman/herdr/panel.sh "$HC_TERMINAL_ID" "$repo_id" <ready-label>

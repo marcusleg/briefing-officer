@@ -3,15 +3,16 @@
 #
 # Usage: issue.sh <agent-terminal> <repo> <issue>
 #
-# The pane is the issue-pane mod: the issue's title, labels, description and
-# comments. The user closes it like any pane.
+# The pane is a terminal running issue.mjs: the issue's title, labels,
+# description and comments. Every herdr screen connected to this machine
+# shows it. The user closes it like any pane.
 set -euo pipefail
 
 terminal=$1
 repo=$2
 issue=$3
 
-"$(dirname "$0")/install.sh"
+here=$(cd "$(dirname "$0")" && pwd)
 
 pane=$(herdr-app ls | jq -r --arg t "$terminal" \
   '[.. | objects | select(.terminal? == $t) | .pane][0] // empty')
@@ -22,10 +23,11 @@ fi
 
 # A split takes the keyboard: give it back to the pane that had it.
 focused=$(herdr-app status | jq -r '.focused_pane // empty')
-args=$(jq -nc --arg pane "$pane" --arg r "$repo" --argjson n "$issue" --arg t "$terminal" \
-  '{direction: "right", pane: $pane, mod: "issue-pane", props: {repo: $r, issue: $n, terminal: $t}}')
+args=$(jq -nc --arg pane "$pane" --arg node "$(command -v node)" --arg s "$here/issue.mjs" \
+  --arg r "$repo" --arg n "$issue" \
+  '{direction: "right", pane: $pane, argv: [$node, $s, $r, $n, $pane]}')
 result=$(herdr-app do pane.split "$args" || true)
-if jq -e .error <<<"$result" >/dev/null; then
+if ! jq -e .pane <<<"$result" >/dev/null 2>&1; then
   echo "issue.sh: $result" >&2
   exit 1
 fi
