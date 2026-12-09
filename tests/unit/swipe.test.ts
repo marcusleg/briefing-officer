@@ -1,15 +1,13 @@
 import {
   aimOf,
   flyOffMotion,
-  horizontalVelocityOf,
   type Motion,
   springBackMotion,
-  tiltOf,
-  verticalVelocityOf,
+  velocityOf,
 } from "@/components/article/swipe/swipe";
 import { describe, expect, it } from "vitest";
 
-const drag = { dx: 0, dy: 0, vx: 0, vy: 0, width: 400, height: 500 };
+const drag = { dx: 0, vx: 0, width: 400 };
 
 describe("aimOf", () => {
   it("commits a swipe past 30% of the card's width", () => {
@@ -44,69 +42,26 @@ describe("aimOf", () => {
   it("reports progress toward the distance that commits", () => {
     expect(aimOf({ ...drag, dx: 60 }).progress).toBeCloseTo(0.5);
   });
-
-  it("aims down on a mostly downward drag, past 20% of the card's height", () => {
-    const tall = { ...drag, height: 1000 };
-    expect(aimOf({ ...tall, dy: 199 }).armed).toBe(false);
-    expect(aimOf({ ...tall, dx: 150, dy: 200 })).toEqual({
-      direction: "down",
-      progress: 1,
-      armed: true,
-    });
-    expect(aimOf({ ...tall, dy: 100 }).progress).toBeCloseTo(0.5);
-  });
-
-  it("never commits a swipe down short of 120 px", () => {
-    expect(aimOf({ ...drag, dy: 119 }).armed).toBe(false);
-    expect(aimOf({ ...drag, dy: 120 }).armed).toBe(true);
-  });
-
-  it("commits a short downward flick", () => {
-    expect(aimOf({ ...drag, dy: 31, vy: 0.7 }).armed).toBe(true);
-    expect(aimOf({ ...drag, dy: 31, vy: -0.7 }).armed).toBe(false);
-    expect(aimOf({ ...drag, dy: 10 }).direction).toBeNull();
-  });
-
-  it("aims up on a mostly upward drag, committing like a sideways one", () => {
-    expect(aimOf({ ...drag, dy: -119 }).armed).toBe(false);
-    expect(aimOf({ ...drag, dy: -120 })).toEqual({
-      direction: "up",
-      progress: 1,
-      armed: true,
-    });
-    expect(aimOf({ ...drag, dy: -31, vy: -0.7 }).armed).toBe(true);
-    expect(aimOf({ ...drag, dy: -31, vy: 0.7 }).armed).toBe(false);
-    expect(aimOf({ ...drag, dy: -10 }).direction).toBeNull();
-  });
 });
 
-describe("tiltOf", () => {
-  it("leans 20° per card width dragged, at most 15°", () => {
-    expect(tiltOf({ dx: 100, width: 400 })).toBe(5);
-    expect(tiltOf({ dx: -400, width: 400 })).toBe(-15);
-  });
-});
-
-describe("horizontalVelocityOf", () => {
+describe("velocityOf", () => {
   it("measures over the last 80 ms only", () => {
     const samples = [
-      { t: 0, x: 0, y: 0 },
-      { t: 100, x: 10, y: 0 },
-      { t: 180, x: 90, y: 40 },
+      { t: 0, x: 0 },
+      { t: 100, x: 10 },
+      { t: 180, x: 90 },
     ];
 
-    expect(horizontalVelocityOf(samples)).toBe(1);
+    expect(velocityOf(samples)).toBe(1);
   });
-});
 
-describe("verticalVelocityOf", () => {
-  it("is negative while moving up", () => {
+  it("is negative while moving left", () => {
     const samples = [
-      { t: 20, x: 0, y: 100 },
-      { t: 100, x: 0, y: 60 },
+      { t: 20, x: 100 },
+      { t: 100, x: 60 },
     ];
 
-    expect(verticalVelocityOf(samples)).toBe(-0.5);
+    expect(velocityOf(samples)).toBe(-0.5);
   });
 });
 
@@ -157,7 +112,7 @@ describe("flyOffMotion", () => {
 
 describe("springBackMotion", () => {
   it("starts at the release speed and comes to a stop at rest", () => {
-    const motion = springBackMotion(100, 0.25);
+    const motion = springBackMotion({ dx: 100, vx: -0.25 });
 
     expect(motion.duration).toBe(200);
     expect(speedsOf(motion, 100).start).toBeCloseTo(0.25, 2);
@@ -165,16 +120,17 @@ describe("springBackMotion", () => {
   });
 
   it("brings a card released fast toward rest back sooner", () => {
-    const motion = springBackMotion(100, 2);
+    const motion = springBackMotion({ dx: -100, vx: 2 });
 
     expect(motion.duration).toBe(100);
     expect(speedsOf(motion, 100).start).toBeCloseTo(2, 1);
   });
 
   it("carries a card released moving away a little further first", () => {
-    const motion = springBackMotion(100, -0.25);
+    const motion = springBackMotion({ dx: 100, vx: 0.25 });
 
     expect(speedsOf(motion, 100).start).toBeCloseTo(-0.25, 2);
-    expect(speedsOf(springBackMotion(20, -5), 20).start).toBeCloseTo(-0.4, 1);
+    const flicked = springBackMotion({ dx: -20, vx: -5 });
+    expect(speedsOf(flicked, 20).start).toBeCloseTo(-0.4, 1);
   });
 });

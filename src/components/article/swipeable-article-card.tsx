@@ -3,15 +3,13 @@
 import ArticleCard from "@/components/article/article-card";
 import { dismiss, restore } from "@/components/article/dismiss-button";
 import {
+  aimOf,
   COME_BACK,
-  EXIT_DISTANCE,
   flyOffMotion,
   type Motion,
   move,
-  readNow,
   type Release,
-  sidewaysAimOf,
-  springBackFrom,
+  springBackMotion,
   underway,
 } from "@/components/article/swipe/swipe";
 import type { StampHandle } from "@/components/article/swipe/swipe-stamp";
@@ -27,6 +25,9 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
+
+/** A card flies this many screen widths away. */
+const EXIT_DISTANCE = 1.2;
 
 const COLLAPSE_MS = 200;
 
@@ -62,9 +63,8 @@ const holdScroll = () => {
   };
 };
 
-/** Where a card flies off to, left or right. */
-const offScreen = (side: -1 | 1) =>
-  `translate3d(${side * window.innerWidth * EXIT_DISTANCE}px, 0, 0)`;
+/** The transform of a card `x` pixels right of its place. */
+const sideways = (x: number) => `translate3d(${x}px, 0, 0)`;
 
 /**
  * Closes the gap a card leaves in a list that spaces its rows with `gap`,
@@ -97,10 +97,8 @@ interface SwipeableArticleCardProps {
   unlisted: boolean;
   /** The card is flying off: the list keeps it until it is gone or back. */
   onLeave: () => void;
-  /** The card is back in its place. */
-  onReturn: () => void;
-  /** The card has closed its gap: the list can let it go. */
-  onGone: () => void;
+  /** The card is back in its place, or has closed its gap. */
+  onSettled: () => void;
   onClick?: () => void;
   selected?: boolean;
 }
@@ -120,8 +118,7 @@ const SwipeableArticleCard = ({
   stamp,
   unlisted,
   onLeave,
-  onReturn,
-  onGone,
+  onSettled,
   onClick,
   selected,
 }: SwipeableArticleCardProps) => {
@@ -152,7 +149,7 @@ const SwipeableArticleCard = ({
     springBack();
     flying.current = false;
     setAwayFrom(null);
-    onReturn();
+    onSettled();
   };
 
   /**
@@ -161,10 +158,10 @@ const SwipeableArticleCard = ({
    */
   const flyOff = (side: -1 | 1, { dx, vx }: Release) => {
     stamp.current?.hide();
-    const distance = Math.max(0, window.innerWidth * EXIT_DISTANCE - side * dx);
-    const motion = flyOffMotion(distance, side * vx);
+    const exit = side * window.innerWidth * EXIT_DISTANCE;
+    const distance = Math.max(0, side * (exit - dx));
     return row.current
-      ? move(row.current, offScreen(side), motion)
+      ? move(row.current, sideways(exit), flyOffMotion(distance, side * vx))
       : Promise.resolve();
   };
 
@@ -175,7 +172,7 @@ const SwipeableArticleCard = ({
   const swipeRight = async (release: Release) => {
     flying.current = true;
     await flyOff(1, release);
-    readNow(article);
+    window.open(article.link, "_blank", "noopener,noreferrer");
     springBack();
     flying.current = false;
   };
@@ -205,16 +202,14 @@ const SwipeableArticleCard = ({
     toast.error(`An error occurred ${failureVerb} the article.`);
   };
 
-  const swipeHandlers = useSwipe(row, {
-    canStart: (event) => event.pointerType === "touch" && !flying.current,
+  const swipeHandlers = useSwipe({
+    canStart: () => !flying.current,
     onStart: () => {
       if (row.current) row.current.style.transition = "none";
     },
     onDrag: (drag) => {
-      const aim = sidewaysAimOf(drag);
-      if (row.current) {
-        row.current.style.transform = `translate3d(${drag.dx}px, 0, 0)`;
-      }
+      const aim = aimOf(drag);
+      if (row.current) row.current.style.transform = sideways(drag.dx);
       stamp.current?.show({
         ...aim,
         action:
@@ -226,20 +221,16 @@ const SwipeableArticleCard = ({
       });
     },
     onRelease: (drag) => {
-      const aim = sidewaysAimOf(drag);
-      if (aim.armed && aim.direction === "left") swipeLeft(drag);
-      else if (aim.armed && aim.direction === "right") {
-        swipeRight(drag);
-      } else {
-        // The card moves only sideways, whatever the finger did.
-        springBack(springBackFrom({ ...drag, dy: 0, vy: 0 }));
-      }
+      const { armed, direction } = aimOf(drag);
+      if (armed && direction === "left") swipeLeft(drag);
+      else if (armed && direction === "right") swipeRight(drag);
+      else springBack(springBackMotion(drag));
     },
     onCancel: () => springBack(),
   });
 
-  const settle = useEffectEvent(comeBack);
-  const forget = useEffectEvent(onGone);
+  const returnToList = useEffectEvent(comeBack);
+  const leaveList = useEffectEvent(onSettled);
 
   // Once the article has changed, the list shows where it stands: gone from
   // the list, or still there with its new status. An article listed again
@@ -252,11 +243,11 @@ const SwipeableArticleCard = ({
         releaseScroll.current = holdScroll();
         collapse(row.current);
       }
-      const timer = setTimeout(() => forget(), COLLAPSE_MS);
+      const timer = setTimeout(() => leaveList(), COLLAPSE_MS);
       return () => clearTimeout(timer);
     }
     const shown = releaseScroll.current !== null || article.status !== awayFrom;
-    const timer = setTimeout(() => settle(), shown ? 0 : SETTLE_MS);
+    const timer = setTimeout(() => returnToList(), shown ? 0 : SETTLE_MS);
     return () => clearTimeout(timer);
   }, [awayFrom, unlisted, article.status]);
 
