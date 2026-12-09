@@ -1,26 +1,31 @@
 #!/usr/bin/env bash
-# Installs the foreman panel into herdr and opens it beside the foreman.
+# Opens the foreman panel beside the foreman, unless it is already open and
+# runs the checkout's current version.
 #
 # Usage: panel.sh <foreman-terminal> <repo> <ready-label>
 #
-# Run from the main checkout. Installs the foreman's mods into herdr, then
-# splits the panel to the right of the foreman's pane unless the pane
-# named by the foreman's foreman.panel label still exists.
+# Run from the main checkout. The panel, panel.mjs, runs in its own terminal
+# split to the right of the foreman's pane and labeled foreman.role=panel, so
+# every herdr screen connected to this machine shows it. A panel running an
+# older panel.mjs or tui.mjs is closed and opened again.
 set -euo pipefail
 
 foreman=$1
 repo=$2
 ready=$3
 
-"$(dirname "$0")/install.sh"
+here=$(cd "$(dirname "$0")" && pwd)
+script=$(cat "$here/panel.mjs" "$here/tui.mjs" | git hash-object --stdin)
 
-# herdr lists no mod panes, so ask it to move the panel's border by nothing:
-# only a pane that is gone answers `no pane`.
-panel=$(hc get "$foreman" --json | jq -r '.labels["foreman.panel"] // empty')
-if [ -n "$panel" ]; then
-  probe=$(herdr-app do pane.resize "$(jq -nc --arg p "$panel" '{pane: $p, direction: "right", px: 0}')" || true)
-  jq -r '.error // empty' <<<"$probe" | grep -q '^no pane' || exit 0
-fi
+for t in $(hc ls --json --label foreman.role=panel --label "foreman.address=$foreman" |
+  jq -r '.terminals[].address'); do
+  # A terminal that lost its program shows a shell: it is no longer the panel.
+  if hc get "$t" --json | jq -e --arg s "$script" \
+    '.labels["foreman.script"] == $s and any(.foreground.argv[]?; endswith("/panel.mjs"))' >/dev/null; then
+    exit 0
+  fi
+  hc kill "$t" >/dev/null || true
+done
 
 pane=$(herdr-app ls | jq -r --arg t "$foreman" \
   '[.. | objects | select(.terminal? == $t) | .pane][0] // empty')
@@ -31,14 +36,19 @@ fi
 
 # A split takes the keyboard: give it back when the foreman had it.
 focused=$(herdr-app status | jq -r '.focused_pane // empty')
-args=$(jq -nc --arg pane "$pane" --arg f "$foreman" --arg r "$repo" --arg l "$ready" \
-  '{direction: "right", pane: $pane, mod: "foreman-panel", props: {foreman: $f, repo: $r, ready: $l}}')
+args=$(jq -nc --arg pane "$pane" --arg node "$(command -v node)" --arg s "$here/panel.mjs" \
+  --arg f "$foreman" --arg r "$repo" --arg l "$ready" \
+  '{direction: "right", pane: $pane, argv: [$node, $s, $f, $r, $l, $pane]}')
 result=$(herdr-app do pane.split "$args" || true)
-if jq -e .error <<<"$result" >/dev/null; then
+panel=$(jq -r '.pane // empty' <<<"$result" 2>/dev/null || true)
+terminal=$(jq -r '.terminal // empty' <<<"$result" 2>/dev/null || true)
+if [ -z "$panel" ] || [ -z "$terminal" ]; then
   echo "panel.sh: $result" >&2
   exit 1
 fi
-hc label "$foreman" "foreman.panel=$(jq -r .pane <<<"$result")" >/dev/null
+hc label "$terminal" foreman.role=panel "foreman.address=$foreman" \
+  "foreman.repo=$repo" "foreman.script=$script" >/dev/null
+herdr-app do pane.rename "$(jq -nc --arg p "$panel" '{pane: $p, name: "Foreman"}')" >/dev/null || true
 if [ "$focused" = "$pane" ]; then
   herdr-app do pane.focus "$(jq -nc --arg p "$pane" '{pane: $p}')" >/dev/null
 fi

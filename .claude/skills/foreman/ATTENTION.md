@@ -5,7 +5,8 @@ and is how they reach the user. An agent that needs the user writes its
 question in its own session; the foreman points the user there with the
 **attention list**: the waiting agents in the order the user should take
 them, each with what it needs. The panel ([`SKILL.md`](SKILL.md), step 0)
-shows it under Needs you, and clicking a row takes the user to that agent.
+shows it under Needs you. Clicking a row shows that agent in this machine's
+herdr window, and Ctrl-clicking its address peeks at it from any screen.
 The conversation itself happens in the agent's session: the foreman leaves
 the answers to the user.
 
