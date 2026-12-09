@@ -40,45 +40,39 @@ const openPopover = async () => {
   await userEvent.click(screen.getByRole("button", { name: "Not interested" }));
 };
 
+/** Replaces the router and returns its refresh. */
+const mockRefresh = () => {
+  const refresh = vi.fn();
+  vi.mocked(useRouter).mockReturnValue({
+    push: vi.fn(),
+    back: vi.fn(),
+    refresh,
+  } as unknown as ReturnType<typeof useRouter>);
+  return refresh;
+};
+
 describe("NotInterestedButton", () => {
-  it("calls onAfterNotInterested when the popover closes", async () => {
+  it("refreshes the page once the popover closes", async () => {
+    const refresh = mockRefresh();
     vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
-    const onAfterNotInterested = vi.fn();
-    render(
-      <NotInterestedButton
-        article={article}
-        onAfterNotInterested={onAfterNotInterested}
-      />,
-    );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Not interested" }),
-    );
+    await openPopover();
     await screen.findByLabelText("Add a keyword");
-    expect(onAfterNotInterested).not.toHaveBeenCalled();
-
+    expect(refresh).not.toHaveBeenCalled();
     await userEvent.keyboard("{Escape}");
 
-    expect(onAfterNotInterested).toHaveBeenCalledOnce();
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("does not call onAfterNotInterested after Undo", async () => {
+  it("leaves the refresh after Undo to the undo itself", async () => {
+    const refresh = mockRefresh();
     vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
-    const onAfterNotInterested = vi.fn();
-    render(
-      <NotInterestedButton
-        article={article}
-        onAfterNotInterested={onAfterNotInterested}
-      />,
-    );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Not interested" }),
-    );
+    await openPopover();
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
     expect(undoArticleStatusChange).toHaveBeenCalled();
-    expect(onAfterNotInterested).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("undoes back to the status the server reports the article held", async () => {
@@ -170,12 +164,7 @@ describe("NotInterestedButton", () => {
   // `markArticleAsNotInteresting` and `suggestFilterKeywords` have resolved,
   // and that no refresh (which would only belong on close) has happened yet.
   it("keeps the popover open and usable after the dismissal and suggestion fetch resolve", async () => {
-    const refresh = vi.fn();
-    vi.mocked(useRouter).mockReturnValue({
-      push: vi.fn(),
-      back: vi.fn(),
-      refresh,
-    } as unknown as ReturnType<typeof useRouter>);
+    const refresh = mockRefresh();
     vi.mocked(suggestFilterKeywords).mockResolvedValue([
       "USB driver development",
       "device drivers",
@@ -277,26 +266,16 @@ describe("NotInterestedButton", () => {
       expect(undoRow).toHaveClass("pr-8");
     });
 
-    it("calls onAfterNotInterested when the sheet closes", async () => {
+    it("refreshes the page once the sheet closes", async () => {
+      const refresh = mockRefresh();
       vi.mocked(suggestFilterKeywords).mockResolvedValue([]);
-      vi.mocked(markArticleAsNotInteresting).mockResolvedValueOnce(
-        "READ_LATER",
-      );
-      const onAfterNotInterested = vi.fn();
-      render(
-        <NotInterestedButton
-          article={article}
-          onAfterNotInterested={onAfterNotInterested}
-        />,
-      );
 
-      await userEvent.click(
-        screen.getByRole("button", { name: "Not interested" }),
-      );
+      await openPopover();
       await screen.findByLabelText("Add a keyword");
+      expect(refresh).not.toHaveBeenCalled();
       await userEvent.click(screen.getByRole("button", { name: "Close" }));
 
-      expect(onAfterNotInterested).toHaveBeenCalledWith("READ_LATER");
+      expect(refresh).toHaveBeenCalledOnce();
     });
   });
 });

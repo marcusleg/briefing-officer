@@ -7,7 +7,7 @@ import TextSummaryButton from "@/components/article/text-summary-button";
 import ToggleReadLaterButton from "@/components/article/toggle-read-later-button";
 import ToggleStarredButton from "@/components/article/toggle-starred-button";
 import VisitButton from "@/components/article/visit-button";
-import type { ArticleStatus, Prisma } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { ClockIcon } from "lucide-react";
 import readingTime from "reading-time";
 
@@ -22,8 +22,6 @@ interface ArticleCardActionsProps {
   /** The page rendering this row, so it can suppress its own entry. */
   currentPage?: "text-summary";
   onAfterDismiss?: () => void;
-  onAfterReadLater?: () => void;
-  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }
 
 const ReadingTimeLabel = ({ readingTime }: { readingTime: ReadingTime }) => (
@@ -36,27 +34,15 @@ const ReadingTimeLabel = ({ readingTime }: { readingTime: ReadingTime }) => (
 const IconActions = ({
   article,
   variant,
-  onAfterReadLater,
-  onAfterNotInterested,
 }: {
   article: Article;
   variant?: "ghost";
-  onAfterReadLater?: () => void;
-  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }) => (
   <>
-    <ToggleReadLaterButton
-      article={article}
-      variant={variant}
-      onAfterReadLater={onAfterReadLater}
-    />
+    <ToggleReadLaterButton article={article} variant={variant} />
     <ToggleStarredButton article={article} variant={variant} />
     {article.status !== "FILTERED" && (
-      <NotInterestedButton
-        article={article}
-        variant={variant}
-        onAfterNotInterested={onAfterNotInterested}
-      />
+      <NotInterestedButton article={article} variant={variant} />
     )}
     <CommentsButton article={article} variant={variant} />
   </>
@@ -103,12 +89,7 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
           <ReadingTimeLabel readingTime={articleReadingTime} />
         )}
         <div className="grow" />
-        <IconActions
-          article={props.article}
-          variant="ghost"
-          onAfterReadLater={props.onAfterReadLater}
-          onAfterNotInterested={props.onAfterNotInterested}
-        />
+        <IconActions article={props.article} variant="ghost" />
       </div>
 
       {/* Mobile: row 2 — full-width labeled buttons */}
@@ -127,11 +108,7 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
           <ReadingTimeLabel readingTime={articleReadingTime} />
         )}
         <div className="grow" />
-        <IconActions
-          article={props.article}
-          onAfterReadLater={props.onAfterReadLater}
-          onAfterNotInterested={props.onAfterNotInterested}
-        />
+        <IconActions article={props.article} />
         <LabelledActions
           article={props.article}
           className="cursor-pointer justify-start text-sm"

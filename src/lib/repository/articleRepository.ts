@@ -64,13 +64,10 @@ const readLater: Segment = {
  * enum as text, so a status sort would only get the groups in order by
  * accident of spelling.
  *
- * Unread is the inbox without Read Later: what Triage Mode shows.
- *
  * Whole views are listed in full, because the reader works through them.
  */
 const wholeViews = {
   inbox: [unread, readLater],
-  unread: [unread],
   readLater: [readLater],
 } satisfies Record<string, Segment[]>;
 

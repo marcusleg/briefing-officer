@@ -122,14 +122,8 @@ _Avoid_: Open source, visit
 **Swipe**:
 Sliding an article's card sideways on a touch screen to triage it: left does
 what its Dismiss button does, **Dismiss** or **Restore**, and right is **Read
-Now**. **Triage Mode** also swipes up for **Read Later** and down for **Not
-Interested**.
+Now**.
 _Avoid_: Swipe action, gesture
-
-**Triage Mode**:
-A way of triaging the inbox one unread article at a time on a phone, by
-**Swipe**.
-_Avoid_: Card Stack, Swipe mode, Tinder mode, deck
 
 **Starred**:
 A mark that keeps an article forever, independent of its status. Starring an

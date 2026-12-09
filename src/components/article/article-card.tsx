@@ -15,7 +15,6 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import type { ArticleStatus } from "@/generated/prisma/client";
 import { articleAuthor, FEED_FILTER_REASON, isInInbox } from "@/lib/article";
 import type { ListedArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
@@ -26,13 +25,8 @@ import { useHotkeys } from "react-hotkeys-hook";
 
 interface ArticleCardProps {
   article: ListedArticle;
-  className?: string;
   onClick?: () => void;
   selected?: boolean;
-  /** Called after the card's own buttons triage the article. */
-  onAfterDismiss?: () => void;
-  onAfterReadLater?: () => void;
-  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }
 
 const ArticleCard = (props: ArticleCardProps) => {
@@ -142,11 +136,7 @@ const ArticleCard = (props: ArticleCardProps) => {
 
   return (
     <Card
-      className={cn(
-        stateClassName,
-        "gap-4 py-4 md:gap-6 md:py-6",
-        props.className,
-      )}
+      className={cn(stateClassName, "gap-4 py-4 md:gap-6 md:py-6")}
       onClick={props.onClick}
       ref={cardRef}
     >
@@ -175,9 +165,7 @@ const ArticleCard = (props: ArticleCardProps) => {
         </div>
       </CardHeader>
 
-      {/* Grows when the card is stretched taller than its content, keeping the
-          actions at the bottom. */}
-      <CardContent className="flex flex-1 flex-col gap-3 px-4 md:px-6">
+      <CardContent className="flex flex-col gap-3 px-4 md:px-6">
         {props.article.status === "FILTERED" && (
           <p className="text-muted-foreground border-l-2 pl-3 text-sm italic">
             {props.article.filterReason || FEED_FILTER_REASON}
@@ -187,12 +175,7 @@ const ArticleCard = (props: ArticleCardProps) => {
       </CardContent>
 
       <CardFooter className="flex-col gap-3 border-t px-4 md:flex md:flex-row md:items-center md:gap-2 md:px-6">
-        <ArticleCardActions
-          article={props.article}
-          onAfterDismiss={props.onAfterDismiss}
-          onAfterReadLater={props.onAfterReadLater}
-          onAfterNotInterested={props.onAfterNotInterested}
-        />
+        <ArticleCardActions article={props.article} />
       </CardFooter>
     </Card>
   );

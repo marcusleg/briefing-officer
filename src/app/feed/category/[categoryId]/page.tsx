@@ -5,7 +5,6 @@ import RefreshCategoryButton from "@/app/feed/category/[categoryId]/refresh-cate
 import FeedTitle from "@/app/feed/feed-title";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
-import TriageModeButton from "@/app/feed/triage-mode/triage-mode-button";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
@@ -51,7 +50,6 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
 
         <div className="flex flex-row flex-wrap items-center gap-2">
           <RefreshCategoryButton categoryId={categoryId} />
-          <TriageModeButton scope={{ categoryId }} />
           <DismissOlderCategoryButton
             disabled={articles.length === 0}
             categoryId={categoryId}

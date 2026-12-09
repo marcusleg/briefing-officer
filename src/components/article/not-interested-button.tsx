@@ -15,31 +15,14 @@ import {
 } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Article, type ArticleStatus } from "@/generated/prisma/client";
+import { Article } from "@/generated/prisma/client";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { sortKeywords } from "@/lib/feedFilters";
 import { cn } from "@/lib/utils";
 import { ThumbsDownIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { toast } from "sonner";
-
-/**
- * Offers to take back a Not Interested, as the suggestions' Undo does: the
- * article gets its status back and the keywords added stay.
- */
-export const offerNotInterestedUndo = (
-  article: Article,
-  previousStatus: ArticleStatus,
-) =>
-  toast("Marked as not interested", {
-    description: <span className="italic">{article.title}</span>,
-    action: {
-      label: "Undo",
-      onClick: () => undoArticleStatusChange(article.id, previousStatus),
-    },
-  });
+import { useState } from "react";
 
 type SuggestionState =
   | { status: "generating" }
@@ -47,80 +30,58 @@ type SuggestionState =
   | { status: "unavailable" };
 
 /** An article marked Not Interested, and what its suggestions have taught. */
-export interface NotInterested {
-  /** The status the article held before, for Undo. */
-  previousStatus: ArticleStatus | undefined;
+interface NotInterested {
   suggestions: SuggestionState;
   /** The keywords added to the feed's filter so far. */
   added: string[];
   /**
    * Marks the article Not Interested, then asks the AI for keywords to
-   * filter. Rejects when marking fails.
+   * filter.
    */
-  mark: (article: Article) => Promise<void>;
+  mark: () => Promise<void>;
   /** Gives the article back the status it held; the keywords added stay. */
   undo: () => Promise<void>;
   changeKeywords: (next: string[]) => Promise<void>;
 }
 
 /**
- * Not Interested and its keyword suggestions, shared by the card's button and
- * Triage Mode's swipe down.
+ * Not Interested and its keyword suggestions, whether a popover or a bottom
+ * sheet shows them.
  *
  * Marking does not revalidate the article lists: see the comment on
  * markArticleAsNotInteresting in article-actions.ts. Whoever shows the
- * suggestions refreshes once they close, so the dismissed article's card
+ * suggestions refreshes once they close, so the filtered article's card
  * survives long enough for the reader to teach the filter. Undo revalidates
  * on its own.
  */
-export const useNotInterested = (): NotInterested => {
-  const [article, setArticle] = useState<Article>();
-  const [previousStatus, setPreviousStatus] = useState<ArticleStatus>();
+const useNotInterested = (article: Article): NotInterested => {
+  const [previousStatus, setPreviousStatus] = useState(article.status);
   const [suggestions, setSuggestions] = useState<SuggestionState>({
     status: "generating",
   });
   const [added, setAdded] = useState<string[]>([]);
-  // Counts the calls to mark. A call that a newer one has overtaken, such as
-  // a swipe down on the next card in Triage Mode, leaves the state alone, so
-  // its late answers never reach another article's suggestions or Undo.
-  const latestMark = useRef(0);
 
-  const mark = async (marked: Article) => {
-    const call = ++latestMark.current;
-    const isLatest = () => call === latestMark.current;
-
-    setArticle(marked);
+  const mark = async () => {
     // Holds until the server reports the status, for an Undo clicked sooner.
-    setPreviousStatus(marked.status);
+    setPreviousStatus(article.status);
     setSuggestions({ status: "generating" });
     setAdded([]);
 
-    const previous = await markArticleAsNotInteresting(marked.id);
-    if (!isLatest()) return;
-    setPreviousStatus(previous);
+    setPreviousStatus(await markArticleAsNotInteresting(article.id));
 
-    let next: SuggestionState;
     try {
-      next = {
-        status: "ready",
-        suggestions: await suggestFilterKeywords(marked.id),
-      };
+      const generated = await suggestFilterKeywords(article.id);
+      setSuggestions({ status: "ready", suggestions: generated });
     } catch {
       // Not an error the reader has to act on — the manual input is
-      // unaffected, and the article is already dismissed.
-      next = { status: "unavailable" };
+      // unaffected, and the article is already filtered.
+      setSuggestions({ status: "unavailable" });
     }
-    if (isLatest()) setSuggestions(next);
   };
 
-  const undo = async () => {
-    if (article && previousStatus) {
-      await undoArticleStatusChange(article.id, previousStatus);
-    }
-  };
+  const undo = () => undoArticleStatusChange(article.id, previousStatus);
 
   const changeKeywords = async (next: string[]) => {
-    if (!article) return;
     const inserted = next.find((entry) => !added.includes(entry));
     const removed = added.find((entry) => !next.includes(entry));
 
@@ -135,7 +96,7 @@ export const useNotInterested = (): NotInterested => {
     }
   };
 
-  return { previousStatus, suggestions, added, mark, undo, changeKeywords };
+  return { suggestions, added, mark, undo, changeKeywords };
 };
 
 /**
@@ -229,7 +190,7 @@ const NotInterestedSuggestions = ({
 };
 
 /** The keyword suggestions in a sheet from the bottom of a phone's screen. */
-export const NotInterestedSheet = ({
+const NotInterestedSheet = ({
   notInterested,
   open,
   onOpenChange,
@@ -260,23 +221,17 @@ export const NotInterestedSheet = ({
 const NotInterestedButton = ({
   article,
   variant = "secondary",
-  onAfterNotInterested,
 }: {
   article: Article;
   variant?: "secondary" | "ghost";
-  /**
-   * Called when the suggestions close with the article still marked as not
-   * interesting, not after Undo, with the status it held before.
-   */
-  onAfterNotInterested?: (previousStatus: ArticleStatus) => void;
 }) => {
   const router = useRouter();
   const isMobile = useIsMobile();
-  const notInterested = useNotInterested();
+  const notInterested = useNotInterested(article);
   const [open, setOpen] = useState(false);
 
-  // The dismissal commits on opening, before the suggestions have taught
-  // anything. Escaping them therefore leaves the article dismissed and the
+  // Marking commits on opening, before the suggestions have taught
+  // anything. Escaping them therefore leaves the article filtered and the
   // filter untouched, which is the intended split: the suggestions are about
   // the filter, never about the article. Undo closes them directly, not
   // through this handler, so the refresh here never fires on top of Undo's
@@ -286,11 +241,10 @@ const NotInterestedButton = ({
 
     if (!nextOpen) {
       router.refresh();
-      onAfterNotInterested?.(notInterested.previousStatus ?? article.status);
       return;
     }
 
-    notInterested.mark(article);
+    notInterested.mark();
   };
 
   const undo = async () => {
