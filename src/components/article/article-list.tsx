@@ -36,14 +36,13 @@ interface Selection {
 }
 
 /**
- * An article whose card was swiped away, and where its row was then: below
- * the article `above`, or at `row` once that one has gone for good. The card
- * keeps that place while it closes the gap.
+ * An article whose card was swiped away, and the articles above it then, from
+ * the top down. The card keeps its place below the nearest one still there
+ * while it closes the gap, whichever of them go first.
  */
 interface Swiped {
   article: ListedArticle;
-  above: number | undefined;
-  row: number;
+  aboveIds: number[];
 }
 
 const idsOf = (articles: ListedArticle[]) =>
@@ -97,23 +96,23 @@ const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
   );
   // The cards swiped away whose articles the server no longer lists go back
   // where they were, until they have closed their gap. A card goes back only
-  // once the card above it has, whatever order they were swiped in.
+  // once those above it have, whatever order they were swiped in.
   const listedIds = new Set(idsOf(articles));
   const rows = visible.map((article) => ({ article, unlisted: false }));
-  const rowOf = (id: number | undefined) =>
-    rows.findIndex((row) => row.article.id === id);
   const unplaced = [...swiped.values()].filter(
     ({ article }) => !listedIds.has(article.id),
   );
   while (unplaced.length > 0) {
     const next = unplaced.findIndex(
-      ({ above }) => above === undefined || rowOf(above) !== -1,
+      ({ aboveIds }) =>
+        !unplaced.some(({ article }) => aboveIds.includes(article.id)),
     );
-    // With every card above gone for good, the first goes back to its row.
-    const [{ article, above, row }] = unplaced.splice(Math.max(next, 0), 1);
-    let at = Math.min(row, rows.length);
-    if (above === undefined) at = 0;
-    else if (rowOf(above) !== -1) at = rowOf(above) + 1;
+    // None is next when the list was reordered between swipes, so that cards
+    // each have another above them: the one swiped first goes back first.
+    const [{ article, aboveIds }] = unplaced.splice(Math.max(next, 0), 1);
+    const rowIds = idsOf(rows.map((row) => row.article));
+    const nearest = aboveIds.findLast((id) => rowIds.includes(id));
+    const at = nearest === undefined ? 0 : rowIds.indexOf(nearest) + 1;
     rows.splice(at, 0, { article, unlisted: true });
   }
   // The heading stays above a Read Later card swiped away until it has gone.
@@ -125,41 +124,17 @@ const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
   );
 
   const keep = (article: ListedArticle, row: number) => {
+    const aboveIds = idsOf(rows.slice(0, row).map((other) => other.article));
     setSwiped((previous) =>
-      new Map(previous).set(article.id, {
-        article,
-        above: rows[row - 1]?.article.id,
-        row,
-      }),
+      new Map(previous).set(article.id, { article, aboveIds }),
     );
   };
 
-  /** The card swiped away is back in its place. */
-  const forgetReturned = (id: number) => {
+  /** The card swiped away is back in its place, or has closed its gap. */
+  const forget = (id: number) => {
     setSwiped((previous) => {
       const without = new Map(previous);
       without.delete(id);
-      return without;
-    });
-  };
-
-  /**
-   * The card swiped away has closed its gap. Cards that were placed below it
-   * move up to the row it was placed below.
-   */
-  const forgetGone = (id: number) => {
-    setSwiped((previous) => {
-      const gone = previous.get(id);
-      const without = new Map<number, Swiped>();
-      for (const [other, swipedAway] of previous) {
-        if (other === id) continue;
-        without.set(
-          other,
-          swipedAway.above === id && gone
-            ? { ...swipedAway, above: gone.above, row: gone.row }
-            : swipedAway,
-        );
-      }
       return without;
     });
   };
@@ -248,8 +223,8 @@ const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
               stamp={stamp}
               unlisted={unlisted}
               onLeave={() => keep(article, row)}
-              onReturn={() => forgetReturned(article.id)}
-              onGone={() => forgetGone(article.id)}
+              onReturn={() => forget(article.id)}
+              onGone={() => forget(article.id)}
               onClick={index === undefined ? undefined : () => selectAt(index)}
               selected={index !== undefined && index === selectedIndex}
             />

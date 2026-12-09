@@ -22,6 +22,7 @@ import {
   springBackFrom,
   type SwipeDirection,
   tiltOf,
+  underway,
 } from "@/components/article/swipe/swipe";
 import SwipeStamp, {
   type StampAction,
@@ -137,7 +138,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   const router = useRouter();
   const notInterested = useNotInterested();
   const [sheetOpen, setSheetOpen] = useState(false);
-  // The article swiped down, while its suggestions are open.
+  // The article swiped down, until its suggestions close.
   const swipedDown = useRef<ListedArticle>(undefined);
 
   const topCard = useRef<HTMLDivElement>(null);
@@ -239,6 +240,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     if (!article || leaving.current) return;
     leaving.current = true;
     const gone = flyOff(exit, release);
+    await underway();
 
     const succeeded = action
       ? action.run().then(
@@ -265,13 +267,16 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     }
   };
 
-  /** Read Now: opens the source as the card flies off and comes back. */
+  /**
+   * Read Now: flies the card off, opens the source and brings the card back.
+   * Opening a tab stalls the page, so it waits until the card is gone.
+   */
   const swipeRight = async (drag: Drag) => {
     const article = current;
     if (!article || leaving.current) return;
     leaving.current = true;
-    readNow(article);
     await flyOff("right", drag);
+    readNow(article);
     springBack();
     leaving.current = false;
   };
@@ -287,12 +292,13 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
    * Drops the top card and opens the suggestions over the next one. The card
    * stays on top until they close, so their Undo can bring it back.
    */
-  const swipeDown = (drag: Drag) => {
+  const swipeDown = async (drag: Drag) => {
     const article = current;
     if (!article || leaving.current) return;
     leaving.current = true;
     swipedDown.current = article;
     flyOff("down", drag);
+    await underway();
     setSheetOpen(true);
 
     notInterested.mark(article).catch(() => {

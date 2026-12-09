@@ -227,10 +227,14 @@ export const springBackFrom = ({ dx, dy, vx, vy }: Release) => {
   return springBackMotion(distance, towardRest);
 };
 
+/** One animation frame on a 60 Hz screen. */
+const FRAME_MS = 16;
+
 /**
  * Moves `element` to `transform` by `motion`, starting from where it stands
- * now, even if the browser has not painted that yet. Resolves once it has
- * arrived.
+ * now, even if the browser has not painted that yet. The motion starts one
+ * frame in, so its first frame already moves the card on instead of drawing
+ * it once more where it stands. Resolves once it has arrived.
  */
 export const move = (
   element: HTMLElement,
@@ -239,7 +243,18 @@ export const move = (
 ) => {
   // Settles the current transform as the start of the transition.
   void getComputedStyle(element).transform;
-  element.style.transition = `transform ${duration}ms ${easing}`;
+  element.style.transition = `transform ${duration}ms ${easing} -${FRAME_MS}ms`;
   element.style.transform = transform;
   return new Promise<void>((resolve) => setTimeout(resolve, duration));
 };
+
+/**
+ * Resolves once the browser has drawn the first frame of a move just started,
+ * two animation frames on. From then on it moves the card by itself, however
+ * busy the page is; before, anything slow holds the card where the finger
+ * left it. So whatever a swipe sets off waits at least for this.
+ */
+export const underway = () =>
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );

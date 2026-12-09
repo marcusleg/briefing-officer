@@ -12,6 +12,7 @@ import {
   type Release,
   sidewaysAimOf,
   springBackFrom,
+  underway,
 } from "@/components/article/swipe/swipe";
 import type { StampHandle } from "@/components/article/swipe/swipe-stamp";
 import { useSwipe } from "@/components/article/swipe/use-swipe";
@@ -40,19 +41,6 @@ const SWIPES_LEFT = {
   dismiss: { action: dismiss, failureVerb: "dismissing" },
   restore: { action: restore, failureVerb: "restoring" },
 } as const;
-
-/**
- * Where the card stands: at rest in the list, out and back for Read Now,
- * flying off while its article changes, or away once the change is done,
- * until the list shows it.
- */
-type Phase =
-  | { kind: "rest" }
-  | { kind: "reading" }
-  | { kind: "leaving" }
-  | { kind: "away"; from: ArticleStatus };
-
-const AT_REST: Phase = { kind: "rest" };
 
 /** The cards closing their gap right now. */
 let collapsing = 0;
@@ -138,7 +126,12 @@ const SwipeableArticleCard = ({
   selected,
 }: SwipeableArticleCardProps) => {
   const row = useRef<HTMLDivElement>(null);
-  const [phase, setPhase] = useState<Phase>(AT_REST);
+  // From the release of a swipe that commits until the card starts back.
+  // A ref, so taking off renders nothing that would hold the card up.
+  const flying = useRef(false);
+  // The status the article had when swiped left, once it has changed and the
+  // card has flown off, until the list shows the change.
+  const [awayFrom, setAwayFrom] = useState<ArticleStatus | null>(null);
   // Lets the page anchor its scroll again, while the card closes its gap.
   const releaseScroll = useRef<(() => void) | null>(null);
   const leftAction = isInInbox(article.status) ? "dismiss" : "restore";
@@ -157,7 +150,8 @@ const SwipeableArticleCard = ({
 
   const comeBack = () => {
     springBack();
-    setPhase(AT_REST);
+    flying.current = false;
+    setAwayFrom(null);
     onReturn();
   };
 
@@ -174,30 +168,37 @@ const SwipeableArticleCard = ({
       : Promise.resolve();
   };
 
-  /** Read Now: opens the source as the card flies off right and comes back. */
+  /**
+   * Read Now: flies the card off right, opens the source and brings the card
+   * back. Opening a tab stalls the page, so it waits until the card is gone.
+   */
   const swipeRight = async (release: Release) => {
-    setPhase({ kind: "reading" });
-    readNow(article);
+    flying.current = true;
     await flyOff(1, release);
+    readNow(article);
     springBack();
-    setPhase(AT_REST);
+    flying.current = false;
   };
 
   const swipeLeft = async (release: Release) => {
     const from = article.status;
     const { action, failureVerb } = SWIPES_LEFT[leftAction];
-    setPhase({ kind: "leaving" });
-    onLeave();
+    flying.current = true;
+    const gone = flyOff(-1, release);
+    await underway();
+    // Without its row, the card has gone with a refresh that dropped the
+    // article: asking the list to keep it would bring it back for good.
+    if (row.current) onLeave();
 
     const [succeeded] = await Promise.all([
       action(article).then(
         () => true,
         () => false,
       ),
-      flyOff(-1, release),
+      gone,
     ]);
     if (succeeded) {
-      setPhase({ kind: "away", from });
+      setAwayFrom(from);
       return;
     }
     comeBack();
@@ -205,7 +206,7 @@ const SwipeableArticleCard = ({
   };
 
   const swipeHandlers = useSwipe(row, {
-    canStart: (event) => event.pointerType === "touch" && phase.kind === "rest",
+    canStart: (event) => event.pointerType === "touch" && !flying.current,
     onStart: () => {
       if (row.current) row.current.style.transition = "none";
     },
@@ -244,7 +245,7 @@ const SwipeableArticleCard = ({
   // the list, or still there with its new status. An article listed again
   // while its card closes the gap, after an Undo, brings the card back.
   useEffect(() => {
-    if (phase.kind !== "away") return;
+    if (awayFrom === null) return;
 
     if (unlisted) {
       if (row.current && !releaseScroll.current) {
@@ -254,11 +255,10 @@ const SwipeableArticleCard = ({
       const timer = setTimeout(() => forget(), COLLAPSE_MS);
       return () => clearTimeout(timer);
     }
-    const shown =
-      releaseScroll.current !== null || article.status !== phase.from;
+    const shown = releaseScroll.current !== null || article.status !== awayFrom;
     const timer = setTimeout(() => settle(), shown ? 0 : SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [phase, unlisted, article.status]);
+  }, [awayFrom, unlisted, article.status]);
 
   return (
     <div

@@ -9,6 +9,7 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 /** What the stamp says for each action a swipe can aim at. */
 const STAMPS = {
@@ -66,18 +67,28 @@ const SwipeStamp = ({ ref }: { ref: Ref<StampHandle> }) => {
   const shown = useRef(stamp);
 
   useImperativeHandle(ref, () => {
+    // Keeps what it says, out of sight: clearing it would lay out and paint
+    // the stamp again, holding up the card just as it takes off.
+    const hide = () => {
+      if (element.current) element.current.style.opacity = "0";
+    };
     const show = ({ action, progress, armed }: StampAim) => {
+      if (!action) {
+        hide();
+        return;
+      }
       if (element.current) {
-        element.current.style.opacity = action
-          ? String(MIN_OPACITY + progress * (1 - MIN_OPACITY))
-          : "0";
+        element.current.style.opacity = String(
+          MIN_OPACITY + progress * (1 - MIN_OPACITY),
+        );
       }
       if (action !== shown.current.action || armed !== shown.current.armed) {
         shown.current = { action, armed };
-        setStamp(shown.current);
+        // Rendered at once, so the opacity never shows the last label.
+        flushSync(() => setStamp(shown.current));
       }
     };
-    return { show, hide: () => show({ ...AT_REST, progress: 0 }) };
+    return { show, hide };
   }, []);
 
   return (
