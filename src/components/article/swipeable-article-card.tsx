@@ -3,11 +3,15 @@
 import ArticleCard from "@/components/article/article-card";
 import { dismiss, restore } from "@/components/article/dismiss-button";
 import {
+  COME_BACK,
   EXIT_DISTANCE,
-  EXIT_MS,
+  flyOffMotion,
+  type Motion,
+  move,
   readNow,
+  type Release,
   sidewaysAimOf,
-  SPRING_BACK_MS,
+  springBackFrom,
 } from "@/components/article/swipe/swipe";
 import type { StampHandle } from "@/components/article/swipe/swipe-stamp";
 import { useSwipe } from "@/components/article/swipe/use-swipe";
@@ -38,15 +42,41 @@ const SWIPES_LEFT = {
 } as const;
 
 /**
- * Where the card stands: at rest in the list, flying off while its article
- * changes, or away once the change is done, until the list shows it.
+ * Where the card stands: at rest in the list, out and back for Read Now,
+ * flying off while its article changes, or away once the change is done,
+ * until the list shows it.
  */
 type Phase =
   | { kind: "rest" }
+  | { kind: "reading" }
   | { kind: "leaving" }
   | { kind: "away"; from: ArticleStatus };
 
 const AT_REST: Phase = { kind: "rest" };
+
+/** The cards closing their gap right now. */
+let collapsing = 0;
+
+/**
+ * Keeps the page from scrolling to hold still what it is anchored to while
+ * cards close their gaps. The browser anchors to the first card it sees, so
+ * once a card has flown off, to the card below it, and would scroll the page
+ * to hold that card still as the gap closes: the cards above would slide down
+ * instead of those below sliding up. Returns what lets the page anchor again.
+ */
+const holdScroll = () => {
+  if (collapsing++ === 0) document.body.style.overflowAnchor = "none";
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    if (--collapsing === 0) document.body.style.overflowAnchor = "";
+  };
+};
+
+/** Where a card flies off to, left or right. */
+const offScreen = (side: -1 | 1) =>
+  `translate3d(${side * window.innerWidth * EXIT_DISTANCE}px, 0, 0)`;
 
 /**
  * Closes the gap a card leaves in a list that spaces its rows with `gap`,
@@ -109,19 +139,20 @@ const SwipeableArticleCard = ({
 }: SwipeableArticleCardProps) => {
   const row = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>(AT_REST);
-  // Whether the card has started closing its gap since it was swiped away.
-  const collapsing = useRef(false);
+  // Lets the page anchor its scroll again, while the card closes its gap.
+  const releaseScroll = useRef<(() => void) | null>(null);
   const leftAction = isInInbox(article.status) ? "dismiss" : "restore";
 
+  useEffect(() => () => releaseScroll.current?.(), []);
+
   /** Brings the card back to rest, reopening its gap if it had closed. */
-  const springBack = () => {
+  const springBack = (motion: Motion = COME_BACK) => {
     stamp.current?.hide();
-    collapsing.current = false;
-    if (row.current) {
-      row.current.style.transition = `transform ${SPRING_BACK_MS}ms ease-out`;
-      row.current.style.transform = "";
-      uncollapse(row.current);
-    }
+    releaseScroll.current?.();
+    releaseScroll.current = null;
+    if (!row.current) return;
+    move(row.current, "", motion);
+    uncollapse(row.current);
   };
 
   const comeBack = () => {
@@ -130,23 +161,40 @@ const SwipeableArticleCard = ({
     onReturn();
   };
 
-  const swipeLeft = async () => {
+  /**
+   * Flies the card off to `side` from where the drag left it, at the
+   * finger's speed, and resolves once it is gone.
+   */
+  const flyOff = (side: -1 | 1, { dx, vx }: Release) => {
+    stamp.current?.hide();
+    const distance = Math.max(0, window.innerWidth * EXIT_DISTANCE - side * dx);
+    const motion = flyOffMotion(distance, side * vx);
+    return row.current
+      ? move(row.current, offScreen(side), motion)
+      : Promise.resolve();
+  };
+
+  /** Read Now: opens the source as the card flies off right and comes back. */
+  const swipeRight = async (release: Release) => {
+    setPhase({ kind: "reading" });
+    readNow(article);
+    await flyOff(1, release);
+    springBack();
+    setPhase(AT_REST);
+  };
+
+  const swipeLeft = async (release: Release) => {
     const from = article.status;
     const { action, failureVerb } = SWIPES_LEFT[leftAction];
     setPhase({ kind: "leaving" });
     onLeave();
-    stamp.current?.hide();
-    if (row.current) {
-      row.current.style.transition = `transform ${EXIT_MS}ms ease-in`;
-      row.current.style.transform = `translate3d(${-window.innerWidth * EXIT_DISTANCE}px, 0, 0)`;
-    }
 
     const [succeeded] = await Promise.all([
       action(article).then(
         () => true,
         () => false,
       ),
-      new Promise((resolve) => setTimeout(resolve, EXIT_MS)),
+      flyOff(-1, release),
     ]);
     if (succeeded) {
       setPhase({ kind: "away", from });
@@ -178,13 +226,15 @@ const SwipeableArticleCard = ({
     },
     onRelease: (drag) => {
       const aim = sidewaysAimOf(drag);
-      if (aim.armed && aim.direction === "left") swipeLeft();
-      else {
-        if (aim.armed && aim.direction === "right") readNow(article);
-        springBack();
+      if (aim.armed && aim.direction === "left") swipeLeft(drag);
+      else if (aim.armed && aim.direction === "right") {
+        swipeRight(drag);
+      } else {
+        // The card moves only sideways, whatever the finger did.
+        springBack(springBackFrom({ ...drag, dy: 0, vy: 0 }));
       }
     },
-    onCancel: springBack,
+    onCancel: () => springBack(),
   });
 
   const settle = useEffectEvent(comeBack);
@@ -197,12 +247,15 @@ const SwipeableArticleCard = ({
     if (phase.kind !== "away") return;
 
     if (unlisted) {
-      if (row.current && !collapsing.current) collapse(row.current);
-      collapsing.current = true;
+      if (row.current && !releaseScroll.current) {
+        releaseScroll.current = holdScroll();
+        collapse(row.current);
+      }
       const timer = setTimeout(() => forget(), COLLAPSE_MS);
       return () => clearTimeout(timer);
     }
-    const shown = collapsing.current || article.status !== phase.from;
+    const shown =
+      releaseScroll.current !== null || article.status !== phase.from;
     const timer = setTimeout(() => settle(), shown ? 0 : SETTLE_MS);
     return () => clearTimeout(timer);
   }, [phase, unlisted, article.status]);

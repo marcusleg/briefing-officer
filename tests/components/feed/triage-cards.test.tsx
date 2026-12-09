@@ -142,7 +142,8 @@ describe("TriageCards", () => {
     render(<TriageCards articles={[first, second]} />);
 
     drag(screen.getByText("Lead of First article"), 200);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(topCard().style.transform).toMatch(/^translate3d\(\d/);
+    await waitFor(() => expect(topCard().style.transform).toBe(""));
 
     expect(open).toHaveBeenCalledWith(
       "https://example.com/1",
