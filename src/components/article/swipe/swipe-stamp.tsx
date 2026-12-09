@@ -1,13 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import {
-  BookmarkIcon,
-  BookOpenIcon,
-  CheckIcon,
-  ThumbsDownIcon,
-  Undo2Icon,
-} from "lucide-react";
+import { BookOpenIcon, CheckIcon, Undo2Icon } from "lucide-react";
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -15,15 +9,13 @@ import { flushSync } from "react-dom";
 const STAMPS = {
   dismiss: { label: "Dismiss", Icon: CheckIcon },
   restore: { label: "Restore", Icon: Undo2Icon },
-  readLater: { label: "Read Later", Icon: BookmarkIcon },
-  notInterested: { label: "Not Interested", Icon: ThumbsDownIcon },
   readNow: { label: "Read Now", Icon: BookOpenIcon },
 } as const;
 
-export type StampAction = keyof typeof STAMPS;
+type StampAction = keyof typeof STAMPS;
 
 /** What a release now would do, as far as the drag has got. */
-export interface StampAim {
+interface StampAim {
   /** The action aimed at, if any. */
   action: StampAction | null;
   /** 0 at rest, 1 once a release would commit on distance alone. */

@@ -2,31 +2,29 @@
 
 import {
   type Drag,
-  horizontalVelocityOf,
   type Sample,
-  verticalVelocityOf,
+  velocityOf,
 } from "@/components/article/swipe/swipe";
-import { type PointerEvent, type RefObject, useEffect, useRef } from "react";
+import { type PointerEvent, useEffect, useRef } from "react";
 
-/** A drag in progress: where it started and the latest pointer positions. */
+/** A drag in progress: where it started and the finger's latest positions. */
 interface TrackedDrag extends Drag {
-  start: Sample;
+  startX: number;
   samples: Sample[];
   /** Whether the drag holds the pointer, once it has moved far enough. */
   captured: boolean;
 }
 
 /**
- * The pointer positions a drag keeps, enough to cover the velocity window
+ * The finger positions a drag keeps, enough to cover the velocity window
  * at any pointer event rate a phone reports.
  */
 const KEPT_SAMPLES = 10;
 
 /**
- * How far a finger moves before the drag takes it. A tap that never gets this
- * far keeps its click on whatever it pressed: a captured pointer would send
- * the click to the element holding the handlers instead. A mouse is taken at
- * once, or a quick drag off the card would let go where the card never hears.
+ * How far sideways a finger moves before the drag takes it. A tap that never
+ * gets this far keeps its click on whatever it pressed: a captured pointer
+ * would send the click to the element holding the handlers instead.
  */
 const CAPTURE_DISTANCE = 10;
 
@@ -39,30 +37,39 @@ const STILL_MS = 32;
 /** Presses on these work as they would anywhere, and never start a drag. */
 const INTERACTIVE = "button, a, input, textarea, select, [role='button']";
 
+const sampleOf = (event: PointerEvent): Sample => ({
+  t: event.timeStamp,
+  x: event.clientX,
+});
+
 interface SwipeOptions {
-  /** Whether this press may start a drag, past the checks every swipe makes. */
-  canStart: (event: PointerEvent<HTMLElement>) => boolean;
-  onStart?: () => void;
+  /** Whether a press may start a drag now. */
+  canStart: () => boolean;
+  onStart: () => void;
   /** Paints the drag so far, at most once per animation frame. */
   onDrag: (drag: Drag) => void;
   /**
-   * The pointer lifted: the drag is over. `drag` holds the speed at release,
+   * The finger lifted: the drag is over. `drag` holds the speed at release,
    * for the card to carry on from.
    */
   onRelease: (drag: Drag) => void;
-  /** The browser took the pointer, to scroll for instance. */
+  /** The browser took the finger, to scroll for instance. */
   onCancel: () => void;
 }
 
 /**
- * Follows a drag of `card` by its pointer handlers, which go on the card or an
- * element around it. Presses on the card's buttons and links, and on portals
- * such as popovers that React bubbles through it, never start one.
+ * Follows a finger dragging a card sideways, by the pointer handlers it
+ * returns for the card. A mouse never drags it. Presses on the card's buttons
+ * and links, and on portals such as popovers that React bubbles through it,
+ * never start a drag.
  */
-export const useSwipe = (
-  card: RefObject<HTMLElement | null>,
-  { canStart, onStart, onDrag, onRelease, onCancel }: SwipeOptions,
-) => {
+export const useSwipe = ({
+  canStart,
+  onStart,
+  onDrag,
+  onRelease,
+  onCancel,
+}: SwipeOptions) => {
   const tracked = useRef<TrackedDrag | null>(null);
   const frame = useRef<number | null>(null);
 
@@ -88,49 +95,39 @@ export const useSwipe = (
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     const target = event.target as Element;
     if (
+      event.pointerType !== "touch" ||
       !event.isPrimary ||
-      event.button !== 0 ||
-      !card.current ||
       !event.currentTarget.contains(target) ||
       target.closest(INTERACTIVE) ||
-      !canStart(event)
+      !canStart()
     ) {
       return;
     }
 
-    const rect = card.current.getBoundingClientRect();
-    const start = { t: event.timeStamp, x: event.clientX, y: event.clientY };
+    const start = sampleOf(event);
     tracked.current = {
-      start,
+      startX: start.x,
       samples: [start],
-      width: rect.width,
-      height: rect.height,
+      width: event.currentTarget.getBoundingClientRect().width,
       dx: 0,
-      dy: 0,
       vx: 0,
-      vy: 0,
-      captured: event.pointerType !== "touch",
+      captured: false,
     };
-    if (tracked.current.captured) {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    onStart?.();
+    onStart();
   };
 
   const follow = (drag: TrackedDrag, sample: Sample) => {
     drag.samples = [...drag.samples.slice(-KEPT_SAMPLES), sample];
-    drag.dx = sample.x - drag.start.x;
-    drag.dy = sample.y - drag.start.y;
-    drag.vx = horizontalVelocityOf(drag.samples);
-    drag.vy = verticalVelocityOf(drag.samples);
+    drag.dx = sample.x - drag.startX;
+    drag.vx = velocityOf(drag.samples);
   };
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const drag = tracked.current;
     if (!drag) return;
 
-    follow(drag, { t: event.timeStamp, x: event.clientX, y: event.clientY });
-    if (!drag.captured && Math.hypot(drag.dx, drag.dy) > CAPTURE_DISTANCE) {
+    follow(drag, sampleOf(event));
+    if (!drag.captured && Math.abs(drag.dx) > CAPTURE_DISTANCE) {
       // Keeps the moves coming once the finger leaves the card.
       event.currentTarget.setPointerCapture(event.pointerId);
       drag.captured = true;
@@ -146,13 +143,9 @@ export const useSwipe = (
 
     // A lift where the finger last moved, right after, keeps the speed it
     // had; one after a pause, or somewhere else, counts as a move.
-    const sample = { t: event.timeStamp, x: event.clientX, y: event.clientY };
+    const sample = sampleOf(event);
     const last = drag.samples[drag.samples.length - 1];
-    if (
-      sample.x !== last.x ||
-      sample.y !== last.y ||
-      sample.t - last.t > STILL_MS
-    ) {
+    if (sample.x !== last.x || sample.t - last.t > STILL_MS) {
       follow(drag, sample);
     }
     // Paints where the finger lifted, so the card leaves from there.

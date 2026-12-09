@@ -223,8 +223,7 @@ const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
               stamp={stamp}
               unlisted={unlisted}
               onLeave={() => keep(article, row)}
-              onReturn={() => forget(article.id)}
-              onGone={() => forget(article.id)}
+              onSettled={() => forget(article.id)}
               onClick={index === undefined ? undefined : () => selectAt(index)}
               selected={index !== undefined && index === selectedIndex}
             />

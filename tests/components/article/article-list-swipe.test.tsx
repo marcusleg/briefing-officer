@@ -54,8 +54,7 @@ beforeAll(() => {
   globalThis.PointerEvent = PointerEventStub as typeof PointerEvent;
   Element.prototype.setPointerCapture = vi.fn();
   // A phone-sized card: a swipe commits past 120 px.
-  Element.prototype.getBoundingClientRect = () =>
-    ({ width: 400, height: 300 }) as DOMRect;
+  Element.prototype.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
 });
 
 afterEach(() => {
@@ -249,6 +248,16 @@ describe("ArticleList swipes", () => {
     render(<ArticleList articles={[article(1)]} />);
 
     drag(screen.getByText("Lead 1"), -200, "mouse");
+    await settle();
+
+    expect(dismissArticle).not.toHaveBeenCalled();
+    expect(cardOf(1).style.transform).toBe("");
+  });
+
+  it("never starts a swipe from a link on the card", async () => {
+    render(<ArticleList articles={[article(1)]} />);
+
+    drag(screen.getByRole("link", { name: "Feed" }), -200);
     await settle();
 
     expect(dismissArticle).not.toHaveBeenCalled();
