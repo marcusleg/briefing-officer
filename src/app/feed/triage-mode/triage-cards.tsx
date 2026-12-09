@@ -11,11 +11,15 @@ import {
 import {
   type AimDirection,
   aimOf,
+  COME_BACK,
   type Drag,
   EXIT_DISTANCE,
-  EXIT_MS,
+  flyOffMotion,
+  type Motion,
+  move,
   readNow,
-  SPRING_BACK_MS,
+  type Release,
+  springBackFrom,
   type SwipeDirection,
   tiltOf,
 } from "@/components/article/swipe/swipe";
@@ -67,23 +71,41 @@ const UPCOMING_SCALE = 0.96;
 const upcomingTransform = (progress = 0) =>
   `translate3d(0, ${(1 - progress) * UPCOMING_OFFSET}px, 0) scale(${UPCOMING_SCALE + progress * (1 - UPCOMING_SCALE)})`;
 
+const AT_REST: Release = { dx: 0, dy: 0, vx: 0, vy: 0 };
+
 /**
- * Where a leaving card flies to. Up or down it travels the screen's height
- * plus its own, so even a card taller than the screen leaves it entirely.
+ * Where a card leaving from `release` flies to, and how. Up or down it
+ * travels the screen's height plus its own, so even a card taller than the
+ * screen leaves it entirely.
  */
-const exitTransform = (
-  exit: SwipeDirection,
-  dx: number,
-  dy: number,
+const exitOf = (
+  exit: AimDirection,
+  { dx, dy, vx, vy }: Release,
   height: number,
-) => {
+): { transform: string; motion: Motion } => {
+  const across = window.innerWidth * EXIT_DISTANCE;
+  const along = window.innerHeight + height;
   switch (exit) {
     case "left":
-      return `translate3d(${-window.innerWidth * EXIT_DISTANCE}px, ${dy}px, 0) rotate(${-EXIT_TILT}deg)`;
+      return {
+        transform: `translate3d(${-across}px, ${dy}px, 0) rotate(${-EXIT_TILT}deg)`,
+        motion: flyOffMotion(across + dx, -vx),
+      };
+    case "right":
+      return {
+        transform: `translate3d(${across}px, ${dy}px, 0) rotate(${EXIT_TILT}deg)`,
+        motion: flyOffMotion(across - dx, vx),
+      };
     case "up":
-      return `translate3d(${dx}px, ${-(window.innerHeight + height)}px, 0)`;
+      return {
+        transform: `translate3d(${dx}px, ${-along}px, 0)`,
+        motion: flyOffMotion(along + dy, -vy),
+      };
     case "down":
-      return `translate3d(${dx}px, ${window.innerHeight + height}px, 0)`;
+      return {
+        transform: `translate3d(${dx}px, ${along}px, 0)`,
+        motion: flyOffMotion(along - dy, vy),
+      };
   }
 };
 
@@ -172,38 +194,36 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   };
 
   /** Eases both cards back to where they rest. */
-  const springBack = () => {
-    const transition = `transform ${SPRING_BACK_MS}ms ease-out`;
-    if (topCard.current) {
-      topCard.current.style.transition = transition;
-      topCard.current.style.transform = "";
-    }
+  const springBack = (motion: Motion = COME_BACK) => {
+    if (topCard.current) move(topCard.current, "", motion);
     if (upcomingCard.current) {
-      upcomingCard.current.style.transition = transition;
-      upcomingCard.current.style.transform = upcomingTransform();
+      move(upcomingCard.current, upcomingTransform(), motion);
     }
     stamp.current?.hide();
   };
 
   /**
-   * Flies the top card off, from where `drag` left it, and brings the next
-   * one forward.
+   * Flies the top card off, from where `release` left it and at its speed,
+   * and brings the next one forward unless the card is coming back. Resolves
+   * once the card is gone.
    */
-  const flyOff = (exit: SwipeDirection, drag?: Drag) => {
+  const flyOff = (exit: AimDirection, release: Release = AT_REST) => {
     stamp.current?.hide();
-    if (topCard.current) {
-      topCard.current.style.transition = `transform ${EXIT_MS}ms ease-in`;
-      topCard.current.style.transform = exitTransform(
-        exit,
-        drag?.dx ?? 0,
-        drag?.dy ?? 0,
-        topCard.current.offsetHeight,
-      );
-    }
+    const { transform, motion } = exitOf(
+      exit,
+      release,
+      topCard.current?.offsetHeight ?? 0,
+    );
+    const gone = topCard.current
+      ? move(topCard.current, transform, motion)
+      : Promise.resolve();
     if (upcomingCard.current) {
-      upcomingCard.current.style.transition = `transform ${EXIT_MS}ms ease-out`;
-      upcomingCard.current.style.transform = upcomingTransform(1);
+      move(upcomingCard.current, upcomingTransform(exit === "right" ? 0 : 1), {
+        duration: motion.duration,
+        easing: "ease-out",
+      });
     }
+    return gone;
   };
 
   /**
@@ -213,12 +233,12 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
   const leave = async (
     exit: SwipeDirection,
     action?: { run: () => Promise<void>; failureVerb: string },
-    drag?: Drag,
+    release?: Release,
   ) => {
     const article = current;
     if (!article || leaving.current) return;
     leaving.current = true;
-    flyOff(exit, drag);
+    const gone = flyOff(exit, release);
 
     const succeeded = action
       ? action.run().then(
@@ -226,7 +246,7 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
           () => false,
         )
       : Promise.resolve(true);
-    await new Promise((resolve) => setTimeout(resolve, EXIT_MS));
+    await gone;
 
     leaving.current = false;
     setGone((previous) => new Map(previous).set(article.id, "listed"));
@@ -243,6 +263,17 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
       setTop(article);
       toast.error(`An error occurred ${action?.failureVerb} the article.`);
     }
+  };
+
+  /** Read Now: opens the source as the card flies off and comes back. */
+  const swipeRight = async (drag: Drag) => {
+    const article = current;
+    if (!article || leaving.current) return;
+    leaving.current = true;
+    readNow(article);
+    await flyOff("right", drag);
+    springBack();
+    leaving.current = false;
   };
 
   const swipe = (direction: Exclude<SwipeDirection, "down">, drag: Drag) => {
@@ -325,17 +356,16 @@ const TriageCards = ({ articles }: { articles: ListedArticle[] }) => {
     onRelease: (drag) => {
       const aim = aimOf(drag);
       if (!aim.armed || !aim.direction) {
-        springBack();
+        springBack(springBackFrom(drag));
       } else if (aim.direction === "right") {
-        if (current) readNow(current);
-        springBack();
+        swipeRight(drag);
       } else if (aim.direction === "down") {
         swipeDown(drag);
       } else {
         swipe(aim.direction, drag);
       }
     },
-    onCancel: springBack,
+    onCancel: () => springBack(),
   });
 
   return (

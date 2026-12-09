@@ -42,7 +42,10 @@ export interface Aim {
 
 export const VELOCITY_WINDOW_MS = 80;
 
-/** How long a card takes to fly off, and to spring back to rest. */
+/**
+ * How long a card takes to fly off, and to spring back to rest. A card
+ * released fast takes less.
+ */
 export const EXIT_MS = 220;
 export const SPRING_BACK_MS = 200;
 
@@ -141,3 +144,102 @@ export const tiltOf = ({ dx, width }: Pick<Drag, "dx" | "width">) =>
   width > 0
     ? Math.max(-MAX_TILT, Math.min(MAX_TILT, (dx / width) * TILT_PER_WIDTH))
     : 0;
+
+/** Where the drag left a card, and how fast it was moving. */
+export type Release = Pick<Drag, "dx" | "dy" | "vx" | "vy">;
+
+/** How a card moves from where it stands: a CSS transition. */
+export interface Motion {
+  duration: number;
+  easing: string;
+}
+
+/**
+ * How a card comes back to rest from where no finger left it: from off
+ * screen after Read Now, or once the browser took the pointer to scroll.
+ */
+export const COME_BACK: Motion = { duration: 260, easing: "ease-out" };
+
+/** The shortest a released card takes to reach where it goes. */
+const MIN_MOTION_MS = 60;
+
+/**
+ * The most a card springing back overshoots the other way, as the ratio of
+ * its release speed to the speed that would bring it back in
+ * {@link SPRING_BACK_MS}: a fast flick away from rest that didn't commit.
+ */
+const MAX_OUTWARD_SLOPE = 4;
+
+/**
+ * An easing whose speed starts at `start` and ends at `end` times the
+ * transition's average speed. Its control points sit at a third and two
+ * thirds of the time, so progress is a polynomial of time and its slopes at
+ * the ends are exactly `start` and `end`. When `start` and `end` average 1,
+ * the speed changes evenly in between.
+ */
+const easingFrom = (start: number, end: number) =>
+  `cubic-bezier(0.333, ${round(start / 3)}, 0.667, ${round(1 - end / 3)})`;
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/**
+ * Flies a released card `distance` pixels off screen, leaving at `speed`, its
+ * release speed toward where it goes in pixels per millisecond. A slow card
+ * speeds up as it goes; one released faster than it would leave in
+ * {@link EXIT_MS} keeps its speed and leaves sooner.
+ */
+export const flyOffMotion = (distance: number, speed: number): Motion => {
+  const toward = Math.max(0, speed);
+  const duration =
+    toward * EXIT_MS > distance
+      ? Math.max(MIN_MOTION_MS, distance / toward)
+      : EXIT_MS;
+  const start = distance > 0 ? Math.min(2, (toward * duration) / distance) : 0;
+  return { duration, easing: easingFrom(start, 2 - start) };
+};
+
+/**
+ * Springs a released card back to rest, `distance` pixels away, starting at
+ * `speed`, its release speed toward rest in pixels per millisecond, and coming
+ * to a stop there. A card released moving away from rest carries on a little
+ * before it turns back; one released fast toward rest arrives sooner.
+ */
+export const springBackMotion = (distance: number, speed: number): Motion => {
+  if (distance < 1) return { duration: SPRING_BACK_MS, easing: "ease-out" };
+  const duration =
+    speed * SPRING_BACK_MS > 2 * distance
+      ? Math.max(MIN_MOTION_MS, (2 * distance) / speed)
+      : SPRING_BACK_MS;
+  const start = Math.max(
+    -MAX_OUTWARD_SLOPE,
+    Math.min(2, (speed * duration) / distance),
+  );
+  return { duration, easing: easingFrom(start, 0) };
+};
+
+/**
+ * How a card released at `release` springs back to rest: from the finger's
+ * speed toward rest, along the straight line there.
+ */
+export const springBackFrom = ({ dx, dy, vx, vy }: Release) => {
+  const distance = Math.hypot(dx, dy);
+  const towardRest = distance > 0 ? -(vx * dx + vy * dy) / distance : 0;
+  return springBackMotion(distance, towardRest);
+};
+
+/**
+ * Moves `element` to `transform` by `motion`, starting from where it stands
+ * now, even if the browser has not painted that yet. Resolves once it has
+ * arrived.
+ */
+export const move = (
+  element: HTMLElement,
+  transform: string,
+  { duration, easing }: Motion,
+) => {
+  // Settles the current transform as the start of the transition.
+  void getComputedStyle(element).transform;
+  element.style.transition = `transform ${duration}ms ${easing}`;
+  element.style.transform = transform;
+  return new Promise<void>((resolve) => setTimeout(resolve, duration));
+};

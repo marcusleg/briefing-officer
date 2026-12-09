@@ -1,6 +1,9 @@
 import {
   aimOf,
+  flyOffMotion,
   horizontalVelocityOf,
+  type Motion,
+  springBackMotion,
   tiltOf,
   verticalVelocityOf,
 } from "@/components/article/swipe/swipe";
@@ -104,5 +107,74 @@ describe("verticalVelocityOf", () => {
     ];
 
     expect(verticalVelocityOf(samples)).toBe(-0.5);
+  });
+});
+
+/**
+ * The speeds a motion over `distance` pixels starts and ends at, in pixels
+ * per millisecond, read off its cubic-bezier easing.
+ */
+const speedsOf = ({ duration, easing }: Motion, distance: number) => {
+  const [x1, y1, x2, y2] = easing
+    .slice(easing.indexOf("(") + 1, -1)
+    .split(",")
+    .map(Number);
+  const average = distance / duration;
+  return {
+    start: (y1 / x1) * average,
+    end: ((1 - y2) / (1 - x2)) * average,
+  };
+};
+
+describe("flyOffMotion", () => {
+  it("leaves a card at the speed it was released at", () => {
+    const motion = flyOffMotion(440, 1);
+
+    expect(motion.duration).toBe(220);
+    expect(speedsOf(motion, 440).start).toBeCloseTo(1, 2);
+    expect(speedsOf(motion, 440).end).toBeCloseTo(3, 1);
+  });
+
+  it("speeds up a card released still", () => {
+    const motion = flyOffMotion(400, 0);
+
+    expect(motion.duration).toBe(220);
+    expect(speedsOf(motion, 400).start).toBe(0);
+  });
+
+  it("keeps the speed of a card released fast, and leaves sooner", () => {
+    const motion = flyOffMotion(400, 4);
+
+    expect(motion.duration).toBe(100);
+    expect(speedsOf(motion, 400).start).toBeCloseTo(4, 1);
+    expect(speedsOf(motion, 400).end).toBeCloseTo(4, 1);
+  });
+
+  it("never turns back a card released moving away from where it goes", () => {
+    expect(speedsOf(flyOffMotion(400, -1), 400).start).toBe(0);
+  });
+});
+
+describe("springBackMotion", () => {
+  it("starts at the release speed and comes to a stop at rest", () => {
+    const motion = springBackMotion(100, 0.25);
+
+    expect(motion.duration).toBe(200);
+    expect(speedsOf(motion, 100).start).toBeCloseTo(0.25, 2);
+    expect(speedsOf(motion, 100).end).toBe(0);
+  });
+
+  it("brings a card released fast toward rest back sooner", () => {
+    const motion = springBackMotion(100, 2);
+
+    expect(motion.duration).toBe(100);
+    expect(speedsOf(motion, 100).start).toBeCloseTo(2, 1);
+  });
+
+  it("carries a card released moving away a little further first", () => {
+    const motion = springBackMotion(100, -0.25);
+
+    expect(speedsOf(motion, 100).start).toBeCloseTo(-0.25, 2);
+    expect(speedsOf(springBackMotion(20, -5), 20).start).toBeCloseTo(-0.4, 1);
   });
 });

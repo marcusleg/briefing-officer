@@ -157,7 +157,7 @@ describe("ArticleList swipes", () => {
     expect(cardOf(1).style.transform).toBe("");
   });
 
-  it("opens the source on a swipe right and keeps the article as it is", async () => {
+  it("opens the source on a swipe right, flies the card off and brings it back", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(<ArticleList articles={[article(1)]} />);
 
@@ -168,9 +168,25 @@ describe("ArticleList swipes", () => {
       "_blank",
       "noopener,noreferrer",
     );
-    expect(cardOf(1).style.transform).toBe("");
+    expect(cardOf(1).style.transform).toMatch(/^translate3d\(\d/);
+    await waitFor(() => expect(cardOf(1).style.transform).toBe(""));
+    expect(cardOf(1).style.height).toBe("");
     expect(dismissArticle).not.toHaveBeenCalled();
     open.mockRestore();
+  });
+
+  it("keeps the page from scrolling to its anchor while a card closes its gap", async () => {
+    const { rerender } = render(
+      <ArticleList articles={[article(1), article(2)]} />,
+    );
+
+    drag(screen.getByText("Lead 1"), -200);
+    rerender(<ArticleList articles={[article(2)]} />);
+    await waitFor(() => expect(cardOf(1).style.height).toBe("0px"));
+    expect(document.body.style.overflowAnchor).toBe("none");
+
+    await waitFor(() => expect(screen.queryByText("Lead 1")).toBeNull());
+    expect(document.body.style.overflowAnchor).toBe("");
   });
 
   it("never swipes with a mouse", async () => {

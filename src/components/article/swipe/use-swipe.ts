@@ -30,6 +30,12 @@ const KEPT_SAMPLES = 10;
  */
 const CAPTURE_DISTANCE = 10;
 
+/**
+ * A finger lifted where it last moved, longer ago than this, had stopped: its
+ * release counts toward the drag's speed, which then falls toward 0.
+ */
+const STILL_MS = 32;
+
 /** Presses on these work as they would anywhere, and never start a drag. */
 const INTERACTIVE = "button, a, input, textarea, select, [role='button']";
 
@@ -39,7 +45,10 @@ interface SwipeOptions {
   onStart?: () => void;
   /** Paints the drag so far, at most once per animation frame. */
   onDrag: (drag: Drag) => void;
-  /** The pointer lifted: the drag is over. */
+  /**
+   * The pointer lifted: the drag is over. `drag` holds the speed at release,
+   * for the card to carry on from.
+   */
   onRelease: (drag: Drag) => void;
   /** The browser took the pointer, to scroll for instance. */
   onCancel: () => void;
@@ -108,16 +117,19 @@ export const useSwipe = (
     onStart?.();
   };
 
-  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    const drag = tracked.current;
-    if (!drag) return;
-
-    const sample = { t: event.timeStamp, x: event.clientX, y: event.clientY };
+  const follow = (drag: TrackedDrag, sample: Sample) => {
     drag.samples = [...drag.samples.slice(-KEPT_SAMPLES), sample];
     drag.dx = sample.x - drag.start.x;
     drag.dy = sample.y - drag.start.y;
     drag.vx = horizontalVelocityOf(drag.samples);
     drag.vy = verticalVelocityOf(drag.samples);
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    const drag = tracked.current;
+    if (!drag) return;
+
+    follow(drag, { t: event.timeStamp, x: event.clientX, y: event.clientY });
     if (!drag.captured && Math.hypot(drag.dx, drag.dy) > CAPTURE_DISTANCE) {
       // Keeps the moves coming once the finger leaves the card.
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -126,11 +138,25 @@ export const useSwipe = (
     if (frame.current === null) frame.current = requestAnimationFrame(paint);
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
     const drag = tracked.current;
     if (!drag) return;
     cancelFrame();
     tracked.current = null;
+
+    // A lift where the finger last moved, right after, keeps the speed it
+    // had; one after a pause, or somewhere else, counts as a move.
+    const sample = { t: event.timeStamp, x: event.clientX, y: event.clientY };
+    const last = drag.samples[drag.samples.length - 1];
+    if (
+      sample.x !== last.x ||
+      sample.y !== last.y ||
+      sample.t - last.t > STILL_MS
+    ) {
+      follow(drag, sample);
+    }
+    // Paints where the finger lifted, so the card leaves from there.
+    onDrag(drag);
     onRelease(drag);
   };
 
