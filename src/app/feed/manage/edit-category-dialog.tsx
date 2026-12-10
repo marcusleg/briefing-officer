@@ -9,28 +9,26 @@ import {
 } from "@/components/ui/dialog";
 import { FeedCategory } from "@/generated/prisma/client";
 
-interface AddCategoryDialogProps {
-  editCategory?: FeedCategory;
+interface EditCategoryDialogProps {
+  category: FeedCategory;
   open: boolean;
   setIsDialogOpen: (open: boolean) => void;
 }
 
-const AddCategoryDialog = ({
-  editCategory,
+const EditCategoryDialog = ({
+  category,
   open,
   setIsDialogOpen,
-}: AddCategoryDialogProps) => {
-  const dialogTitle = editCategory ? "Edit category" : "Add category";
-
+}: EditCategoryDialogProps) => {
   return (
     <Dialog open={open} onOpenChange={setIsDialogOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{dialogTitle}</DialogTitle>
+          <DialogTitle>Edit category</DialogTitle>
         </DialogHeader>
 
         <CategoryForm
-          editCategory={editCategory}
+          editCategory={category}
           onSubmitComplete={() => setIsDialogOpen(false)}
         />
       </DialogContent>
@@ -38,4 +36,4 @@ const AddCategoryDialog = ({
   );
 };
 
-export default AddCategoryDialog;
+export default EditCategoryDialog;

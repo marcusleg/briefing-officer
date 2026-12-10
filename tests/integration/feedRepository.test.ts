@@ -1,5 +1,7 @@
 import { FETCH_REFUSED_MESSAGE, guardedFetch } from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createCategory,
@@ -16,6 +18,7 @@ import {
   deleteFeed,
   getCategories,
   getFeedFilters,
+  listFeedsByCategory,
   refreshCategoryFeeds,
   refreshFeed,
   refreshFeeds,
@@ -227,6 +230,54 @@ describe("feedRepository.deleteFeed", () => {
 
     expect(await prisma.feed.count({ where: { id: feed.id } })).toBe(0);
     expect(await prisma.article.count({ where: { feedId: feed.id } })).toBe(0);
+  });
+
+  it("leaves the reader on the page and has it updated", async () => {
+    const feed = await createFeed({ userId });
+
+    await deleteFeed(userId, feed.id);
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/feed", "layout");
+  });
+});
+
+describe("feedRepository.listFeedsByCategory", () => {
+  const names = async () =>
+    (await listFeedsByCategory(userId)).map(({ category, feeds }) => [
+      category?.name ?? null,
+      feeds.map((feed) => feed.title),
+    ]);
+
+  it("sorts categories and feeds regardless of case, uncategorized last", async () => {
+    const zoo = await createCategory({ userId, name: "Zoo" });
+    await createCategory({ userId, name: "art" });
+    await createFeed({ userId, title: "beta", feedCategoryId: zoo.id });
+    await createFeed({ userId, title: "Gamma", feedCategoryId: zoo.id });
+    await createFeed({ userId, title: "Alpha", feedCategoryId: zoo.id });
+    await createFeed({ userId, title: "Loose" });
+
+    expect(await names()).toEqual([
+      ["art", []],
+      ["Zoo", ["Alpha", "beta", "Gamma"]],
+      [null, ["Loose"]],
+    ]);
+  });
+
+  it("leaves out the uncategorized group when every feed has a category", async () => {
+    const category = await createCategory({ userId, name: "News" });
+    await createFeed({ userId, title: "Daily", feedCategoryId: category.id });
+
+    expect(await names()).toEqual([["News", ["Daily"]]]);
+  });
+
+  it("lists nothing of another reader's", async () => {
+    const { id: otherId } = await createUser();
+    const theirs = await createCategory({ userId: otherId });
+    await createFeed({ userId: otherId, feedCategoryId: theirs.id });
+    await createFeed({ userId: otherId });
+
+    expect(await names()).toEqual([]);
   });
 });
 

@@ -9,9 +9,9 @@ interface FeedIconProps {
 }
 
 /**
- * The feed's icon in the sidebar, or a newspaper when it has none. The check
+ * The feed's icon, or a newspaper when it has none. The check
  * time in the URL changes whenever the icon may have, so the browser can keep
- * each version cached. A paused feed's icon is dimmed like its title.
+ * each version cached. A paused feed's icon is dimmed.
  */
 const FeedIcon = ({
   feedId,
@@ -22,7 +22,7 @@ const FeedIcon = ({
   const dimmed = paused && "opacity-50";
 
   if (!hasIcon || !iconCheckedAt) {
-    return <NewspaperIcon className={cn(dimmed)} />;
+    return <NewspaperIcon className={cn("size-4 shrink-0", dimmed)} />;
   }
 
   return (

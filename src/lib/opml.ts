@@ -1,3 +1,4 @@
+import { compareText } from "@/lib/utils";
 import type { AnyNode, Element } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 
@@ -143,9 +144,6 @@ const escapeXml = (value: string) =>
   value
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
     .replace(/[&<>"']/g, (character) => XML_ESCAPES[character]);
-
-const compareText = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { sensitivity: "base" });
 
 const byTitle = (a: OpmlExportFeed, b: OpmlExportFeed) =>
   compareText(a.title, b.title);

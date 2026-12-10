@@ -1,4 +1,4 @@
-import AddFeedFormDialogTrigger from "@/components/navigation/add-feed-form-dialog-trigger";
+import AddFeedFormDialogTrigger from "@/components/feed/add-feed-form-dialog-trigger";
 import { Button } from "@/components/ui/button";
 import {
   Empty,

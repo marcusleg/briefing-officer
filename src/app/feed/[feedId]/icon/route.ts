@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 /**
  * Serves a feed's icon to the reader who owns the feed. Icons come from
  * websites, so an SVG could carry script: `nosniff` and a sandboxing CSP keep
- * it inert when opened directly, and an <img> never runs it. The sidebar adds
+ * it inert when opened directly, and an <img> never runs it. `FeedIcon` adds
  * the icon's check time to the URL, so a new icon gets a new URL and the
  * response can be cached for as long as the lookup interval.
  */

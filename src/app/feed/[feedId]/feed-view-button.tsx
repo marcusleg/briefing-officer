@@ -26,12 +26,12 @@ const FeedViewButton = () => {
       <DropdownMenuTrigger
         render={<Button className="cursor-pointer" variant="outline" />}
       >
-        <Eye className="mr-2 size-4" />
+        <Eye />
         View
         {isOpen ? (
-          <ChevronDownIcon className="ml-2 size-4 rotate-180 transition-transform" />
+          <ChevronDownIcon className="rotate-180 transition-transform" />
         ) : (
-          <ChevronDownIcon className="ml-2 size-4 transition-transform" />
+          <ChevronDownIcon className="transition-transform" />
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">

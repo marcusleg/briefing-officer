@@ -47,12 +47,12 @@ const DismissOlderCategoryButton = ({
           />
         }
       >
-        <CheckIcon className="mr-2 size-4" />
+        <CheckIcon />
         Dismiss
         {isOpen ? (
-          <ChevronDownIcon className="ml-2 size-4 rotate-180 transition-transform" />
+          <ChevronDownIcon className="rotate-180 transition-transform" />
         ) : (
-          <ChevronDownIcon className="ml-2 size-4 transition-transform" />
+          <ChevronDownIcon className="transition-transform" />
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent>

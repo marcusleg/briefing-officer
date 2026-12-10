@@ -11,6 +11,7 @@ import {
   BookmarkIcon,
   FilterIcon,
   HistoryIcon,
+  ListIcon,
   MessageSquareTextIcon,
   NewspaperIcon,
   StarIcon,
@@ -38,6 +39,7 @@ const MainNavigation = async () => {
     },
     { href: "/feed/filtered", icon: FilterIcon, label: "Filtered" },
     { href: "/chat", icon: MessageSquareTextIcon, label: "Chat" },
+    { href: "/feed/manage", icon: ListIcon, label: "Manage Feeds" },
   ];
 
   return (

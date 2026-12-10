@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { FeedCategory } from "@/generated/prisma/client";
 import { LoaderCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 interface DeleteCategoryDialogProps {
@@ -27,7 +26,6 @@ const DeleteCategoryDialog = ({
   open,
   setIsDialogOpen,
 }: DeleteCategoryDialogProps) => {
-  const router = useRouter();
   const [deletionInProgress, setDeletionInProgress] = useState(false);
 
   const handleDelete = async () => {
@@ -35,8 +33,6 @@ const DeleteCategoryDialog = ({
     await deleteCategory(category.id);
     setDeletionInProgress(false);
     setIsDialogOpen(false);
-
-    router.push("/feed");
   };
 
   return (

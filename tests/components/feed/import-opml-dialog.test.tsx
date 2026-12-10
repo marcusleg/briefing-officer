@@ -1,5 +1,5 @@
 import { importOpml } from "@/app/feed/actions";
-import ImportOpmlDialog from "@/components/navigation/import-opml-dialog";
+import ImportOpmlDialog from "@/app/feed/manage/import-opml-dialog";
 import type { OpmlImportResult } from "@/lib/opml";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,7 +14,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// Stands in for the user menu, which owns the open state in the app.
+// Stands in for ManageFeedsActions, which owns the open state in the app.
 const Harness = () => {
   const [open, setOpen] = useState(false);
   return (

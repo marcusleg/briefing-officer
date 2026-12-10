@@ -8,7 +8,7 @@ import { headers } from "next/headers";
 export const GET = async () => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    // The sidebar anchor has `download`, so the browser saves whatever comes
+    // The Export OPML link has `download`, so the browser saves whatever comes
     // back — a one-line explanation instead of an empty file.
     return new Response("Sign in to export your feeds.", {
       status: 401,

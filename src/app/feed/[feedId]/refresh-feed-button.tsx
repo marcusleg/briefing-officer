@@ -33,17 +33,18 @@ const RefreshFeedButton = ({ feedId }: RefreshFeedButtonProps) => {
 
   return (
     <Button
+      aria-label="Refresh"
       className="cursor-pointer"
       disabled={refreshInProgress}
       onClick={handleClick}
+      size="icon"
       variant="outline"
     >
       {refreshInProgress ? (
-        <LoaderCircle className="mr-2 size-4 animate-spin" />
+        <LoaderCircle className="animate-spin" />
       ) : (
-        <RotateCw className="mr-2 size-4" />
+        <RotateCw />
       )}
-      Refresh
     </Button>
   );
 };

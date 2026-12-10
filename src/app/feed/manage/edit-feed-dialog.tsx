@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Feed } from "@/generated/prisma/client";
 
-interface RenameFeedMenuItemProps {
+interface EditFeedDialogProps {
   feed: Feed;
   open: boolean;
   setIsDialogOpen: (open: boolean) => void;
@@ -19,7 +19,7 @@ const EditFeedDialog = ({
   feed,
   open,
   setIsDialogOpen,
-}: RenameFeedMenuItemProps) => {
+}: EditFeedDialogProps) => {
   return (
     <Dialog open={open} onOpenChange={setIsDialogOpen}>
       <DialogContent>
