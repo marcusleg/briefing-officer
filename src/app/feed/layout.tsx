@@ -11,7 +11,7 @@ export default async function MyFeedsLayout({
     <SidebarProvider>
       <LeftNavigation />
 
-      <div className="w-full">
+      <div className="w-full min-w-0">
         <LiveUpdates>{children}</LiveUpdates>
       </div>
     </SidebarProvider>

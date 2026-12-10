@@ -1,4 +1,3 @@
-import AddNavActions from "@/components/navigation/add-nav-actions";
 import AppSidebarMenuButton from "@/components/navigation/app-sidebar-menu-button";
 import FeedIcon from "@/components/navigation/feed-icon";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +6,6 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenuItem,
-  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
@@ -93,12 +91,6 @@ const FeedNavigation = async () => {
             {menuItems(category.feeds)}
           </React.Fragment>
         ))}
-      </SidebarGroupContent>
-
-      <SidebarSeparator />
-
-      <SidebarGroupContent>
-        <AddNavActions />
       </SidebarGroupContent>
     </SidebarGroup>
   );

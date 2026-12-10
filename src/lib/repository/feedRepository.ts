@@ -12,9 +12,9 @@ import {
 } from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
 import { CategorySchema, FeedSchema } from "@/lib/repository/feedSchema";
+import { compareText } from "@/lib/utils";
 import { parseFeed } from "htmlparser2";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 /**
  * The reader's feeds, categories and keyword filters.
@@ -145,7 +145,6 @@ export const deleteFeed = async (userId: string, feedId: number) => {
   await prisma.feed.delete({ where: { id: feedId, userId } });
 
   revalidatePath("/feed", "layout");
-  redirect("/");
 };
 
 /**
@@ -258,6 +257,38 @@ export const getCategories = async (userId: string) =>
     where: { userId },
     orderBy: { name: "asc" },
   });
+
+/**
+ * All of the reader's feeds, sorted by title within their categories. The
+ * categories come in alphabetical order, those without feeds included, and
+ * then the feeds without a category, if there are any.
+ */
+export const listFeedsByCategory = async (userId: string) => {
+  const categories = await getCategories(userId);
+  const feeds = await prisma.feed.findMany({
+    where: { userId },
+    // Only whether an icon exists, not its bytes.
+    include: { icon: { select: { feedId: true } } },
+  });
+
+  // Sorted here because SQLite puts every capital before "a".
+  categories.sort((a, b) => compareText(a.name, b.name));
+  feeds.sort((a, b) => compareText(a.title, b.title));
+
+  const feedsIn = (categoryId: number | null) =>
+    feeds.filter((feed) => feed.feedCategoryId === categoryId);
+  const uncategorized = feedsIn(null);
+
+  return [
+    ...categories.map((category) => ({
+      category,
+      feeds: feedsIn(category.id),
+    })),
+    ...(uncategorized.length > 0
+      ? [{ category: null, feeds: uncategorized }]
+      : []),
+  ];
+};
 
 export const createCategory = async (
   userId: string,

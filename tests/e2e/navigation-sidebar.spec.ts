@@ -16,6 +16,10 @@ import { expect, test } from "./fixtures";
     linkText: "Filtered",
     expectedUrl: "/feed/filtered",
   },
+  {
+    linkText: "Manage Feeds",
+    expectedUrl: "/feed/manage",
+  },
 ].forEach(({ linkText, expectedUrl }) => {
   test(`navigation item ${linkText}`, async ({ page }) => {
     await page.goto("/feed");

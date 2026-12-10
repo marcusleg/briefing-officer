@@ -1,6 +1,4 @@
-import DeleteFeedButton from "@/app/feed/[feedId]/delete-feed-button";
 import DismissOlderButton from "@/app/feed/[feedId]/dismiss-older-button";
-import EditFeedButton from "@/app/feed/[feedId]/edit-feed-button";
 import FeedViewButton from "@/app/feed/[feedId]/feed-view-button";
 import { feedViewFor } from "@/app/feed/[feedId]/feed-views";
 import NoDismissedArticles from "@/app/feed/[feedId]/no-dismissed-articles";
@@ -65,13 +63,11 @@ const FeedById = async (props: FeedByIdProps) => {
 
         <div className="flex flex-row flex-wrap items-center gap-2">
           <FeedViewButton />
-          <RefreshFeedButton feedId={feedId} />
           <DismissOlderButton
             disabled={view === "filtered" || articles.length === 0}
             feedId={feedId}
           />
-          <EditFeedButton feed={feed} />
-          <DeleteFeedButton feed={feed} />
+          <RefreshFeedButton feedId={feedId} />
         </div>
       </div>
 
