@@ -8,6 +8,7 @@ import ToggleReadLaterButton from "@/components/article/toggle-read-later-button
 import ToggleStarredButton from "@/components/article/toggle-starred-button";
 import VisitButton from "@/components/article/visit-button";
 import type { Prisma } from "@/generated/prisma/client";
+import { cn } from "@/lib/utils";
 import { ClockIcon } from "lucide-react";
 import readingTime from "reading-time";
 
@@ -76,6 +77,15 @@ const LabelledActions = ({
   </>
 );
 
+/**
+ * Below 390 px the three labeled buttons of an article card don't fit their row
+ * with icons, so they drop the icons and tighten their padding. `has-[>svg]`
+ * matches the hidden icon too, so it needs its own padding override. The text
+ * summary page has only two buttons, which fit with their icons.
+ */
+const COMPACT_LABELED_ACTIONS =
+  "max-[390px]:has-[>svg]:px-2 max-[390px]:[&_svg]:hidden";
+
 const ArticleCardActions = (props: ArticleCardActionsProps) => {
   const articleReadingTime = props.article.scrape
     ? readingTime(props.article.scrape.textContent)
@@ -96,7 +106,10 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
       <div className="flex w-full gap-2 md:hidden">
         <LabelledActions
           article={props.article}
-          className="flex-1 cursor-pointer justify-center text-sm"
+          className={cn(
+            "flex-1 cursor-pointer justify-center text-sm",
+            props.currentPage !== "text-summary" && COMPACT_LABELED_ACTIONS,
+          )}
           currentPage={props.currentPage}
           onAfterDismiss={props.onAfterDismiss}
         />
