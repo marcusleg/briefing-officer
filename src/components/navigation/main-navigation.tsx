@@ -1,3 +1,4 @@
+import { SidebarTopManageLink } from "@/components/feed-management-prototype/sidebar";
 import AppSidebarMenuButton from "@/components/navigation/app-sidebar-menu-button";
 import {
   SidebarGroup,
@@ -52,6 +53,7 @@ const MainNavigation = async () => {
             {link.badge && <SidebarMenuBadge>{link.badge}</SidebarMenuBadge>}
           </SidebarMenuItem>
         ))}
+        <SidebarTopManageLink />
       </SidebarGroupContent>
     </SidebarGroup>
   );

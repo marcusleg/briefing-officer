@@ -6,6 +6,7 @@ import FeedTitle from "@/app/feed/feed-title";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
 import ArticleList from "@/components/article/article-list";
+import PrototypeHeading from "@/components/feed-management-prototype/heading";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
 import { listArticles } from "@/lib/repository/articleRepository";
@@ -43,21 +44,27 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
         page={category.name}
       />
 
-      <div className="flex flex-col gap-2 xl:flex-row">
-        <FeedTitle title={category.name} articleCount={articles.length} />
+      <PrototypeHeading
+        category={category}
+        articleCount={articles.length}
+        today={
+          <div className="flex flex-col gap-2 xl:flex-row">
+            <FeedTitle title={category.name} articleCount={articles.length} />
 
-        <div className="grow" />
+            <div className="grow" />
 
-        <div className="flex flex-row flex-wrap items-center gap-2">
-          <RefreshCategoryButton categoryId={categoryId} />
-          <DismissOlderCategoryButton
-            disabled={articles.length === 0}
-            categoryId={categoryId}
-          />
-          <EditCategoryButton category={category} />
-          <DeleteCategoryButton category={category} />
-        </div>
-      </div>
+            <div className="flex flex-row flex-wrap items-center gap-2">
+              <RefreshCategoryButton categoryId={categoryId} />
+              <DismissOlderCategoryButton
+                disabled={articles.length === 0}
+                categoryId={categoryId}
+              />
+              <EditCategoryButton category={category} />
+              <DeleteCategoryButton category={category} />
+            </div>
+          </div>
+        }
+      />
 
       {articles.length > 0 ? (
         <ArticleList

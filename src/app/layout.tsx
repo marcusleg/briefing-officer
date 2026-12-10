@@ -1,8 +1,10 @@
+import { VariantProvider } from "@/components/feed-management-prototype/variant";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { cookies } from "next/headers";
 import "../app/globals.css";
 
 export const metadata: Metadata = {
@@ -27,6 +29,8 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const variant = (await cookies()).get("feed-management-variant")?.value;
+
   return (
     <html lang="en" suppressHydrationWarning>
       <body
@@ -42,7 +46,9 @@ export default async function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <main className="p-4">{children}</main>
+          <VariantProvider initial={variant ?? "now"}>
+            <main className="p-4">{children}</main>
+          </VariantProvider>
 
           <Toaster richColors />
         </ThemeProvider>

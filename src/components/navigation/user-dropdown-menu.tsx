@@ -1,5 +1,6 @@
 "use client";
 
+import { useVariant } from "@/components/feed-management-prototype/variant";
 import ImportOpmlDialog from "@/components/navigation/import-opml-dialog";
 import {
   DropdownMenu,
@@ -28,6 +29,8 @@ interface UserDropdownMenuProps {
 
 const UserDropdownMenu = ({ userName }: UserDropdownMenuProps) => {
   const router = useRouter();
+  const variant = useVariant();
+  const showOpml = variant === "now" || variant === "menu";
   const [importOpen, setImportOpen] = useState(false);
 
   const handleSignOut = () => {
@@ -54,26 +57,30 @@ const UserDropdownMenu = ({ userName }: UserDropdownMenuProps) => {
             <span>Settings</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {/* Moving feeds in or out is a once-per-account affair, so it lives
+          {showOpml && (
+            <>
+              {/* Moving feeds in or out is a once-per-account affair, so it lives
               with the account rather than taking permanent rows in the feed
               list. */}
-          <DropdownMenuItem
-            onClick={() => setImportOpen(true)}
-            className="cursor-pointer"
-          >
-            <UploadIcon />
-            <span>Import OPML</span>
-          </DropdownMenuItem>
-          {/* A plain link: the route handler sets Content-Disposition, so the
+              <DropdownMenuItem
+                onClick={() => setImportOpen(true)}
+                className="cursor-pointer"
+              >
+                <UploadIcon />
+                <span>Import OPML</span>
+              </DropdownMenuItem>
+              {/* A plain link: the route handler sets Content-Disposition, so the
               browser downloads rather than navigates. */}
-          <DropdownMenuItem
-            className="cursor-pointer"
-            render={<a href="/api/opml" download="briefing-officer.opml" />}
-          >
-            <DownloadIcon />
-            <span>Export OPML</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="cursor-pointer"
+                render={<a href="/api/opml" download="briefing-officer.opml" />}
+              >
+                <DownloadIcon />
+                <span>Export OPML</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer">
             <LogOutIcon />
             <span>Sign out</span>

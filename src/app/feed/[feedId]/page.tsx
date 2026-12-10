@@ -12,6 +12,7 @@ import FeedTitle from "@/app/feed/feed-title";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
 import ArticleList from "@/components/article/article-list";
 import ArticlePager from "@/components/article/article-pager";
+import PrototypeHeading from "@/components/feed-management-prototype/heading";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
 import {
@@ -54,26 +55,32 @@ const FeedById = async (props: FeedByIdProps) => {
         page={feed.title}
       />
 
-      <div className="flex flex-col gap-2 xl:flex-row">
-        <FeedTitle
-          title={feed.title}
-          articleCount={total}
-          lastUpdated={feed.lastFetched}
-        />
+      <PrototypeHeading
+        feed={feed}
+        articleCount={total}
+        today={
+          <div className="flex flex-col gap-2 xl:flex-row">
+            <FeedTitle
+              title={feed.title}
+              articleCount={total}
+              lastUpdated={feed.lastFetched}
+            />
 
-        <div className="grow" />
+            <div className="grow" />
 
-        <div className="flex flex-row flex-wrap items-center gap-2">
-          <FeedViewButton />
-          <RefreshFeedButton feedId={feedId} />
-          <DismissOlderButton
-            disabled={view === "filtered" || articles.length === 0}
-            feedId={feedId}
-          />
-          <EditFeedButton feed={feed} />
-          <DeleteFeedButton feed={feed} />
-        </div>
-      </div>
+            <div className="flex flex-row flex-wrap items-center gap-2">
+              <FeedViewButton />
+              <RefreshFeedButton feedId={feedId} />
+              <DismissOlderButton
+                disabled={view === "filtered" || articles.length === 0}
+                feedId={feedId}
+              />
+              <EditFeedButton feed={feed} />
+              <DeleteFeedButton feed={feed} />
+            </div>
+          </div>
+        }
+      />
 
       <div className="flex flex-col gap-4">
         {articles.length > 0 ? (

@@ -1,4 +1,7 @@
-import AddNavActions from "@/components/navigation/add-nav-actions";
+import {
+  SidebarFeedActions,
+  SidebarFeedsHeader,
+} from "@/components/feed-management-prototype/sidebar";
 import AppSidebarMenuButton from "@/components/navigation/app-sidebar-menu-button";
 import FeedIcon from "@/components/navigation/feed-icon";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +10,6 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenuItem,
-  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
@@ -73,6 +75,7 @@ const FeedNavigation = async () => {
 
   return (
     <SidebarGroup>
+      <SidebarFeedsHeader />
       {uncategorizedFeeds.length > 0 && (
         <>
           <SidebarGroupLabel>Uncategorized</SidebarGroupLabel>
@@ -95,11 +98,7 @@ const FeedNavigation = async () => {
         ))}
       </SidebarGroupContent>
 
-      <SidebarSeparator />
-
-      <SidebarGroupContent>
-        <AddNavActions />
-      </SidebarGroupContent>
+      <SidebarFeedActions />
     </SidebarGroup>
   );
 };
