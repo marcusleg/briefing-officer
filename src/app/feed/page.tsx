@@ -17,7 +17,13 @@ const MyFeeds = async () => {
     where: { userId },
   });
   if (feedCount === 0) {
-    return <NoFeedsMessage />;
+    return (
+      <div className="flex flex-col gap-4">
+        <TopNavigation page="Feeds" />
+
+        <NoFeedsMessage />
+      </div>
+    );
   }
 
   const { lastFetched } = await prisma.feed.findFirstOrThrow({

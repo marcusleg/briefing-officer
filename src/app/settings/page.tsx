@@ -5,6 +5,7 @@ import ProfileForm from "@/app/settings/profile-form";
 import SessionList, { type SessionSummary } from "@/app/settings/session-list";
 import SignInAgain from "@/app/settings/sign-in-again";
 import SingleSignOn from "@/app/settings/single-sign-on";
+import TopNavigation from "@/components/navigation/top-navigation";
 import {
   Card,
   CardContent,
@@ -79,76 +80,80 @@ export default async function SettingsPage({
   );
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <div className="flex flex-col gap-4">
+      <TopNavigation page="Settings" />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ProfileForm name={session.user.name} email={session.user.email} />
-        </CardContent>
-      </Card>
+      <div className="mx-auto w-full max-w-2xl space-y-6">
+        <h1 className="text-2xl font-bold">Settings</h1>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Password</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {hasPassword ? (
-            <PasswordForm />
-          ) : (
-            <CardDescription>
-              {`You sign in with ${genericOAuthProviderName}, so your account has no password.`}
-            </CardDescription>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Only readers who can use SSO, or already have, need to see it. */}
-      {(isGenericOAuthEnabled || ssoAccount) && (
         <Card>
           <CardHeader>
-            <CardTitle>Single sign-on</CardTitle>
+            <CardTitle>Profile</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ProfileForm name={session.user.name} email={session.user.email} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Password</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {hasPassword ? (
+              <PasswordForm />
+            ) : (
+              <CardDescription>
+                {`You sign in with ${genericOAuthProviderName}, so your account has no password.`}
+              </CardDescription>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Only readers who can use SSO, or already have, need to see it. */}
+        {(isGenericOAuthEnabled || ssoAccount) && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Single sign-on</CardTitle>
+              <CardDescription>
+                {`Sign in with your ${genericOAuthProviderName} account instead of a password.`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <SingleSignOn
+                account={
+                  ssoAccount && {
+                    id: ssoAccount.id,
+                    createdAt: new Date(ssoAccount.createdAt),
+                  }
+                }
+                canDisconnect={hasPassword}
+                providerName={genericOAuthProviderName}
+                linkError={linkError}
+              />
+            </CardContent>
+          </Card>
+        )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Sessions</CardTitle>
             <CardDescription>
-              {`Sign in with your ${genericOAuthProviderName} account instead of a password.`}
+              Devices where you&apos;re signed in.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <SingleSignOn
-              account={
-                ssoAccount && {
-                  id: ssoAccount.id,
-                  createdAt: new Date(ssoAccount.createdAt),
-                }
-              }
-              canDisconnect={hasPassword}
-              providerName={genericOAuthProviderName}
-              linkError={linkError}
-            />
+            {sessions ? (
+              <SessionList
+                sessions={sessions}
+                currentSessionId={session.session.id}
+              />
+            ) : (
+              <SignInAgain />
+            )}
           </CardContent>
         </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Sessions</CardTitle>
-          <CardDescription>
-            Devices where you&apos;re signed in.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {sessions ? (
-            <SessionList
-              sessions={sessions}
-              currentSessionId={session.session.id}
-            />
-          ) : (
-            <SignInAgain />
-          )}
-        </CardContent>
-      </Card>
+      </div>
     </div>
   );
 }

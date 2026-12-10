@@ -1,6 +1,7 @@
 import prisma from "@/lib/prismaClient";
-import { isValidElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { elements } from "../helpers/elements";
 import { createArticle, createFeed, createUser } from "../helpers/factories";
 
 vi.mock("@/lib/auth", () => ({
@@ -13,21 +14,6 @@ vi.mock("next/headers", () => ({
 import TextSummary from "@/app/feed/[feedId]/article/[articleId]/text-summary/page";
 import Chat from "@/components/chat/chat";
 import { auth } from "@/lib/auth";
-
-/** Every element in a rendered tree, without rendering client components. */
-const elements = (node: ReactNode): React.ReactElement[] => {
-  if (Array.isArray(node)) {
-    return node.flatMap(elements);
-  }
-  if (!isValidElement<{ children?: ReactNode; header?: ReactNode }>(node)) {
-    return [];
-  }
-  return [
-    node,
-    ...elements(node.props.children),
-    ...elements(node.props.header),
-  ];
-};
 
 const text = (node: ReactNode): string =>
   elements(node)
