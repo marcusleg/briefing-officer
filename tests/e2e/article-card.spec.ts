@@ -39,47 +39,11 @@ test.describe("article card", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
     test("does not overflow the viewport", async ({ page }) => {
-      const workerId = test.info().parallelIndex;
-      const user = await prisma.user.findFirstOrThrow({
-        where: { email: `e2e-worker-${workerId}@example.com` },
-      });
-
-      const feed = await prisma.feed.upsert({
-        where: {
-          userId_link: {
-            userId: user.id,
-            link: `https://example.com/overflow-feed-${workerId}`,
-          },
-        },
-        create: {
-          userId: user.id,
-          title: "Overflow Feed",
-          link: `https://example.com/overflow-feed-${workerId}`,
-          lastFetched: new Date(),
-        },
-        update: {},
-      });
-
-      const articleLink = `https://example.com/overflow-article-${workerId}`;
-      await prisma.article.deleteMany({
-        where: { userId: user.id, feedId: feed.id, link: articleLink },
-      });
-      const article = await prisma.article.create({
-        data: {
-          userId: user.id,
-          feedId: feed.id,
-          title: "Linux kernel 7.2 removes the strncpy() API",
-          link: articleLink,
-          publicationDate: new Date(),
-          scrape: {
-            create: {
-              textContent: LEAD_WITH_NONBREAKING_RUN,
-              author: "Test Author",
-            },
-          },
-          lead: { create: { text: LEAD_WITH_NONBREAKING_RUN } },
-        },
-      });
+      const { feed, article } = await createArticle(
+        test.info().parallelIndex,
+        "overflow",
+        "UNREAD",
+      );
 
       await page.goto(`/feed/${feed.id}`);
 
@@ -104,4 +68,123 @@ test.describe("article card", () => {
       await prisma.article.delete({ where: { id: article.id } });
     });
   });
+
+  test.describe("footer buttons on narrow phones", () => {
+    for (const width of [320, 344, 360, 375, 389]) {
+      for (const [status, label] of [
+        ["UNREAD", "Dismiss"],
+        ["DISMISSED", "Restore"],
+      ] as const) {
+        test(`${label} fits at ${width} px`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 844 });
+          const { feed, article } = await createArticle(
+            test.info().parallelIndex,
+            `footer-${width}-${status}`,
+            status,
+          );
+
+          await page.goto(
+            `/feed/${feed.id}${status === "UNREAD" ? "" : "?show=dismissed"}`,
+          );
+
+          const card = page.locator('[data-slot="card"]').first();
+          await expect(card).toBeVisible();
+
+          // The labeled row: Dismiss or Restore, Summarize and Read.
+          const buttons = [
+            card.getByRole("button", { name: label }),
+            card.getByRole("link", { name: "Text summary" }),
+            card.getByRole("link", { name: "Read", exact: true }),
+          ];
+          const boxes = [];
+          for (const button of buttons) {
+            await expect(button).toBeVisible();
+            await expect(button.locator("svg")).toBeHidden();
+            boxes.push((await button.boundingBox())!);
+          }
+
+          // All three share one row.
+          for (const box of boxes) {
+            expect(box.y).toBeCloseTo(boxes[0].y, 0);
+          }
+
+          // Every button lies within the footer's padding.
+          const footer = card.locator('[data-slot="card-footer"]');
+          const footerBox = (await footer.boundingBox())!;
+          const footerPadding = await footer.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return {
+              left: parseFloat(style.paddingLeft),
+              right: parseFloat(style.paddingRight),
+            };
+          });
+          for (const box of boxes) {
+            expect(box.x).toBeGreaterThanOrEqual(
+              footerBox.x + footerPadding.left - 1,
+            );
+            expect(box.x + box.width).toBeLessThanOrEqual(
+              footerBox.x + footerBox.width - footerPadding.right + 1,
+            );
+          }
+
+          // `window.innerWidth` grows with an overflowing page in mobile
+          // emulation, so compare against the configured viewport width.
+          const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+          }));
+          expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+          expect(scrollWidth).toBeLessThanOrEqual(width);
+
+          await prisma.article.delete({ where: { id: article.id } });
+        });
+      }
+    }
+  });
 });
+
+async function createArticle(
+  workerId: number,
+  name: string,
+  status: "UNREAD" | "DISMISSED",
+) {
+  const user = await prisma.user.findFirstOrThrow({
+    where: { email: `e2e-worker-${workerId}@example.com` },
+  });
+
+  const feedLink = `https://example.com/${name}-feed-${workerId}`;
+  const feed = await prisma.feed.upsert({
+    where: { userId_link: { userId: user.id, link: feedLink } },
+    create: {
+      userId: user.id,
+      title: "Footer Feed",
+      link: feedLink,
+      lastFetched: new Date(),
+    },
+    update: {},
+  });
+
+  const articleLink = `https://example.com/${name}-article-${workerId}`;
+  await prisma.article.deleteMany({
+    where: { userId: user.id, feedId: feed.id, link: articleLink },
+  });
+  const article = await prisma.article.create({
+    data: {
+      userId: user.id,
+      feedId: feed.id,
+      status,
+      title: "Linux kernel 7.2 removes the strncpy() API",
+      link: articleLink,
+      publicationDate: new Date(),
+      scrape: {
+        create: {
+          textContent: LEAD_WITH_NONBREAKING_RUN,
+          author: "Test Author",
+        },
+      },
+      lead: { create: { text: LEAD_WITH_NONBREAKING_RUN } },
+    },
+  });
+
+  return { feed, article };
+}
