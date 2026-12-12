@@ -6,14 +6,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { countArticles } from "@/lib/repository/articleRepository";
-import { getUserId } from "@/lib/repository/userRepository";
 import { CheckCircle } from "lucide-react";
 
-const NoUnreadArticles = async () => {
-  const userId = await getUserId();
-  const readLaterCount = await countArticles(userId, "readLater");
+interface NoUnreadArticlesProps {
+  /** How many Read Later articles the list below this message holds. */
+  readLaterCount: number;
+}
 
+const NoUnreadArticles = ({ readLaterCount }: NoUnreadArticlesProps) => {
   return (
     <Empty>
       <EmptyHeader>
@@ -31,7 +31,7 @@ const NoUnreadArticles = async () => {
           <span className="block">
             {readLaterCount === 1
               ? "The article you saved for later is waiting below."
-              : "The articles you saved for later are waiting below."}
+              : `The ${readLaterCount} articles you saved for later are waiting below.`}
           </span>
         )}
 

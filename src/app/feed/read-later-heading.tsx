@@ -1,9 +1,13 @@
-import FeedTitle from "@/app/feed/feed-title";
+import SectionHeading from "@/app/feed/section-heading";
+
+interface ReadLaterHeadingProps {
+  count: number;
+}
 
 /** Separates an inbox list's Read Later articles from its unread ones. */
-const ReadLaterHeading = () => (
+const ReadLaterHeading = ({ count }: ReadLaterHeadingProps) => (
   <div className="mt-6">
-    <FeedTitle title="Read Later" />
+    <SectionHeading title="Read Later" count={count} />
   </div>
 );
 

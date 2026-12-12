@@ -113,6 +113,7 @@ const expected: Record<Exclude<ArticleView, "all">, string[]> = {
     "later old",
     "later new",
   ],
+  unread: ["unread new", "unread starred", "unread old"],
   readLater: ["later old", "later new"],
   starred: ["unread starred", "dismissed starred"],
   filtered: ["filtered last", "filtered first"],
@@ -155,7 +156,7 @@ interface PagedFixture {
 const minute = (n: number) => new Date(Date.UTC(2027, 0, 1, 0, n));
 
 const pagedFixtures: Record<
-  Exclude<ArticleView, "inbox" | "readLater">,
+  Exclude<ArticleView, "inbox" | "unread" | "readLater">,
   PagedFixture
 > = {
   starred: {
@@ -359,6 +360,17 @@ describe("narrowed to a feed or category", () => {
       expect(articles.map((article) => article.title)).toEqual(titles);
     },
   );
+
+  it("counts each of the reader's feeds' unread articles", async () => {
+    const counts = await countArticlesByFeed(userId, "unread");
+
+    expect(counts).toEqual(
+      new Map([
+        [feedId, expected.unread.length],
+        [otherFeedId, expected.unread.length],
+      ]),
+    );
+  });
 
   it("counts each of the reader's feeds' inbox", async () => {
     const counts = await countArticlesByFeed(userId, "inbox");

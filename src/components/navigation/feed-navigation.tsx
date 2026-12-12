@@ -26,8 +26,9 @@ type ListedFeed = Prisma.FeedGetPayload<{
 const FeedNavigation = async () => {
   const userId = await getUserId();
 
-  // Each badge counts the articles the feed's page lists by default.
-  const inboxCounts = await countArticlesByFeed(userId, "inbox");
+  // Each badge counts only unread articles, so it tells the reader what is
+  // new; Read Later has its own badge in the main links.
+  const unreadCounts = await countArticlesByFeed(userId, "unread");
 
   const uncategorizedFeeds = await prisma.feed.findMany({
     orderBy: { title: "asc" },
@@ -47,7 +48,7 @@ const FeedNavigation = async () => {
 
   const menuItems = (feeds: ListedFeed[]) =>
     feeds.map((feed) => {
-      const inboxCount = inboxCounts.get(feed.id) ?? 0;
+      const unreadCount = unreadCounts.get(feed.id) ?? 0;
       return (
         <SidebarMenuItem key={feed.id}>
           <AppSidebarMenuButton href={`/feed/${feed.id}`}>
@@ -63,7 +64,9 @@ const FeedNavigation = async () => {
               {feed.title}
               {!feed.autoRefresh && <span className="sr-only"> (paused)</span>}
             </span>
-            {inboxCount > 0 && <Badge variant="secondary">{inboxCount}</Badge>}
+            {unreadCount > 0 && (
+              <Badge variant="secondary">{unreadCount}</Badge>
+            )}
           </AppSidebarMenuButton>
         </SidebarMenuItem>
       );

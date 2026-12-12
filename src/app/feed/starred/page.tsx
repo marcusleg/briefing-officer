@@ -30,7 +30,7 @@ const StarredPage = async (props: StarredPageProps) => {
         page="Starred"
       />
 
-      <FeedTitle title="Starred" articleCount={total} />
+      <FeedTitle title="Starred" count={total} />
 
       <div className="flex flex-col gap-4">
         {articles.length > 0 ? (

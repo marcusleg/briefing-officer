@@ -4,6 +4,7 @@ import type {
   SearchArticlesOutput,
   SetArticleStatusOutput,
 } from "@/lib/ai/chat/articleTools";
+import { articleCount } from "@/lib/utils";
 import type { DeepPartial } from "ai";
 import { z } from "zod";
 
@@ -28,10 +29,6 @@ export type ArticleReference = z.infer<typeof articleReference>;
 
 const asReference = (value: unknown): ArticleReference | undefined =>
   articleReference.safeParse(value).data;
-
-/** "1 article", "3 articles". */
-export const articleCount = (count: number) =>
-  count === 1 ? "1 article" : `${count} articles`;
 
 interface StatusTarget {
   /** What the input schema tells the model this status does. */

@@ -29,7 +29,7 @@ const HistoryPage = async (props: HistoryPageProps) => {
         page="History"
       />
 
-      <FeedTitle title="History" articleCount={total} />
+      <FeedTitle title="History" count={total} />
 
       <div className="flex flex-col gap-4">
         <ArticleList key={JSON.stringify(page)} articles={articles} />
