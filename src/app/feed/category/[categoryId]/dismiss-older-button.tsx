@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { articleCount } from "@/lib/utils";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -29,7 +30,7 @@ const DismissOlderCategoryButton = ({
         categoryId,
         days,
       );
-      toast.message(`${count} articles dismissed.`);
+      toast.message(`${articleCount(count)} dismissed.`);
     } catch (error) {
       toast.error("An error occurred dismissing articles.");
     }

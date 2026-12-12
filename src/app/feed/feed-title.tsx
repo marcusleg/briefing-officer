@@ -1,14 +1,15 @@
 import IntlRelativeTime from "@/components/intl-relative-time";
+import { articleCount } from "@/lib/utils";
 
 interface FeedTitleProps {
   title: string;
   /** Omit for a heading that does not show a count. */
-  articleCount?: number;
+  count?: number;
   lastUpdated?: Date;
 }
 
-const FeedTitle = ({ title, articleCount, lastUpdated }: FeedTitleProps) => {
-  const hasCount = articleCount !== undefined;
+const FeedTitle = ({ title, count, lastUpdated }: FeedTitleProps) => {
+  const hasCount = count !== undefined;
 
   return (
     <div>
@@ -17,7 +18,7 @@ const FeedTitle = ({ title, articleCount, lastUpdated }: FeedTitleProps) => {
       </h2>
       {(hasCount || lastUpdated) && (
         <div className="text-muted-foreground mt-2 flex items-center gap-2 text-sm">
-          {hasCount && <span>{articleCount} articles</span>}
+          {hasCount && <span>{articleCount(count)}</span>}
           {lastUpdated && (
             <>
               {hasCount && <span>•</span>}

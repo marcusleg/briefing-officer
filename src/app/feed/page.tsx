@@ -4,6 +4,7 @@ import NoFeedsMessage from "@/app/feed/no-feeds-message";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
+import SectionHeading from "@/app/feed/section-heading";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
@@ -36,6 +37,7 @@ const MyFeeds = async () => {
   const unreadCount = articles.filter(
     (article) => article.status === "UNREAD",
   ).length;
+  const readLaterCount = articles.length - unreadCount;
 
   return (
     <div className="flex flex-col gap-4">
@@ -43,26 +45,29 @@ const MyFeeds = async () => {
 
       <Dashboard />
 
-      <div className="flex flex-col items-center gap-2 xl:flex-row">
-        {unreadCount > 0 && (
-          <FeedTitle
-            title="Your Latest Reads"
-            articleCount={unreadCount}
-            lastUpdated={lastFetched}
-          />
-        )}
+      <div className="flex flex-col gap-2 xl:flex-row">
+        <FeedTitle title="All Feeds" lastUpdated={lastFetched} />
 
         <div className="grow" />
 
-        <RefreshAllFeedsButton />
+        <div className="flex flex-row items-center gap-2">
+          <RefreshAllFeedsButton />
+        </div>
       </div>
 
-      {unreadCount === 0 && <NoUnreadArticles />}
+      <SectionHeading
+        title="Unread"
+        count={unreadCount > 0 ? unreadCount : undefined}
+      />
+
+      {unreadCount === 0 && (
+        <NoUnreadArticles readLaterCount={readLaterCount} />
+      )}
 
       {articles.length > 0 && (
         <ArticleList
           articles={articles}
-          readLaterHeading={<ReadLaterHeading />}
+          readLaterHeading={<ReadLaterHeading count={readLaterCount} />}
         />
       )}
     </div>

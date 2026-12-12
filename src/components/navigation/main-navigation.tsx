@@ -5,6 +5,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { countArticles } from "@/lib/repository/articleRepository";
 import { getNumberOfUnreadArticles } from "@/lib/repository/statsRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import {
@@ -19,7 +20,9 @@ import {
 
 const MainNavigation = async () => {
   const userId = await getUserId();
-  const numberOfUnreadArticles = await getNumberOfUnreadArticles(userId);
+  const [numberOfUnreadArticles, numberOfReadLaterArticles] = await Promise.all(
+    [getNumberOfUnreadArticles(userId), countArticles(userId, "readLater")],
+  );
 
   const links = [
     {
@@ -28,9 +31,13 @@ const MainNavigation = async () => {
       label: "All Feeds",
       badge: numberOfUnreadArticles > 0 ? numberOfUnreadArticles : undefined,
     },
-    // No badge: Read Later is a backlog, and only the unread count above tells
-    // the reader that something new arrived.
-    { href: "/feed/read-later", icon: BookmarkIcon, label: "Read Later" },
+    {
+      href: "/feed/read-later",
+      icon: BookmarkIcon,
+      label: "Read Later",
+      badge:
+        numberOfReadLaterArticles > 0 ? numberOfReadLaterArticles : undefined,
+    },
     { href: "/feed/history", icon: HistoryIcon, label: "History" },
     {
       href: "/feed/starred",

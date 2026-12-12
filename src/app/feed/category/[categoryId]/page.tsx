@@ -3,6 +3,7 @@ import RefreshCategoryButton from "@/app/feed/category/[categoryId]/refresh-cate
 import FeedTitle from "@/app/feed/feed-title";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
+import SectionHeading from "@/app/feed/section-heading";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
@@ -33,6 +34,10 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
   const { articles } = await listArticles(userId, "inbox", {
     scope: { categoryId },
   });
+  const unreadCount = articles.filter(
+    (article) => article.status === "UNREAD",
+  ).length;
+  const readLaterCount = articles.length - unreadCount;
 
   return (
     <div className="flex flex-col gap-4">
@@ -42,7 +47,7 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
       />
 
       <div className="flex flex-col gap-2 xl:flex-row">
-        <FeedTitle title={category.name} articleCount={articles.length} />
+        <FeedTitle title={category.name} />
 
         <div className="grow" />
 
@@ -55,13 +60,20 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
         </div>
       </div>
 
-      {articles.length > 0 ? (
+      <SectionHeading
+        title="Unread"
+        count={unreadCount > 0 ? unreadCount : undefined}
+      />
+
+      {unreadCount === 0 && (
+        <NoUnreadArticles readLaterCount={readLaterCount} />
+      )}
+
+      {articles.length > 0 && (
         <ArticleList
           articles={articles}
-          readLaterHeading={<ReadLaterHeading />}
+          readLaterHeading={<ReadLaterHeading count={readLaterCount} />}
         />
-      ) : (
-        <NoUnreadArticles />
       )}
     </div>
   );

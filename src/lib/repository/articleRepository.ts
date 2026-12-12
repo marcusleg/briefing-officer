@@ -68,6 +68,7 @@ const readLater: Segment = {
  */
 const wholeViews = {
   inbox: [unread, readLater],
+  unread: [unread],
   readLater: [readLater],
 } satisfies Record<string, Segment[]>;
 

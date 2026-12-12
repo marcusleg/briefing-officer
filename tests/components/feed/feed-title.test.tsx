@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("FeedTitle", () => {
   it("shows the article count when given one", () => {
-    render(<FeedTitle title="History" articleCount={3} />);
+    render(<FeedTitle title="History" count={3} />);
 
     expect(screen.getByText("3 articles")).toBeInTheDocument();
   });

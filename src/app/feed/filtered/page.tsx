@@ -30,7 +30,7 @@ const FilteredPage = async (props: FilteredPageProps) => {
         page="Filtered"
       />
 
-      <FeedTitle title="Filtered" articleCount={total} />
+      <FeedTitle title="Filtered" count={total} />
 
       <div className="flex flex-col gap-4">
         {articles.length > 0 ? (

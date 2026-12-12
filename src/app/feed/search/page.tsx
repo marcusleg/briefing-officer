@@ -22,7 +22,7 @@ const ArticleSearchResultsPage = async ({
         page="Search Results"
       />
 
-      <FeedTitle title="Search Results" articleCount={articles.length} />
+      <FeedTitle title="Search Results" count={articles.length} />
 
       {/* A new query is a new list: without the key the mounted list would
           hold every result behind "Show N new articles". */}

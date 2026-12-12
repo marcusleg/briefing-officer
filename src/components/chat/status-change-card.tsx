@@ -3,9 +3,10 @@
 import { loadArticlesForStatusChange } from "@/app/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { articleCount, statusChangeWording } from "@/lib/ai/chat/toolRegistry";
+import { statusChangeWording } from "@/lib/ai/chat/toolRegistry";
 import type { ChatUIMessage } from "@/lib/ai/chat/tools";
 import type { StatusChangeArticle } from "@/lib/repository/chatRepository";
+import { articleCount } from "@/lib/utils";
 import { useEffect, useState } from "react";
 
 export type StatusChangePart = Extract<
