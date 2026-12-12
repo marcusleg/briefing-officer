@@ -1,5 +1,80 @@
 # Changelog
 
+## [0.24.0](https://github.com/marcusleg/briefing-officer/compare/v0.23.0...v0.24.0) (2026-12-12)
+
+### ⚠ Breaking Changes
+
+- Briefing Officer now refuses to fetch feeds, OPML entries and articles whose
+  address resolves into a private, loopback or otherwise non-public network.
+  Feeds on such hosts stop refreshing until you allow their networks with
+  `FETCH_DENIED_NETWORKS` (Helm: `fetchDeniedNetworks`); see "Denied networks"
+  in the README. These fetches now connect directly and ignore `HTTP_PROXY`
+  and `HTTPS_PROXY`. With the Helm chart's NetworkPolicy enabled, its default
+  egress exceptions now cover the same ranges.
+  ([#914](https://github.com/marcusleg/briefing-officer/pull/914), closes
+  [#887](https://github.com/marcusleg/briefing-officer/issues/887))
+- Archived articles are called Starred again, with a Star button on article
+  cards. Bookmarks to `/feed/archived` no longer open; Starred is at
+  `/feed/starred`.
+  ([#916](https://github.com/marcusleg/briefing-officer/pull/916),
+  [#925](https://github.com/marcusleg/briefing-officer/pull/925))
+
+### Features
+
+- Manage feeds and categories on the new Manage Feeds page in the sidebar: add,
+  edit, pause and delete them, and import or export OPML. Feed and category
+  pages keep only reading actions.
+  ([#978](https://github.com/marcusleg/briefing-officer/pull/978), closes
+  [#949](https://github.com/marcusleg/briefing-officer/issues/949))
+- On a phone or tablet, swipe an article card left to dismiss or restore it,
+  or right to open its source. The cards below slide up to close the gap.
+  ([#967](https://github.com/marcusleg/briefing-officer/pull/967),
+  [#971](https://github.com/marcusleg/briefing-officer/pull/971),
+  [#974](https://github.com/marcusleg/briefing-officer/pull/974),
+  [#975](https://github.com/marcusleg/briefing-officer/pull/975), closes
+  [#970](https://github.com/marcusleg/briefing-officer/issues/970))
+- Each feed in the sidebar shows its website's icon. Icons are fetched by the
+  server, so your browser never contacts the sites; after the upgrade every
+  feed is looked up once.
+  ([#919](https://github.com/marcusleg/briefing-officer/pull/919))
+- Unread and Read Later articles are counted separately: feed badges count
+  only unread articles, Read Later gets its own badge, and a feed's page shows
+  Unread and Read Later headings with their counts. All Feeds is titled
+  "All Feeds".
+  ([#937](https://github.com/marcusleg/briefing-officer/pull/937),
+  [#979](https://github.com/marcusleg/briefing-officer/pull/979), closes
+  [#930](https://github.com/marcusleg/briefing-officer/issues/930))
+- Voice Mode shows a full-page disc that moves with your voice and the answer's,
+  and answers spoken questions sooner. Spoken answers list the articles they
+  draw on at the end instead of reading out headlines.
+  ([#920](https://github.com/marcusleg/briefing-officer/pull/920),
+  [#922](https://github.com/marcusleg/briefing-officer/pull/922),
+  [#951](https://github.com/marcusleg/briefing-officer/pull/951))
+- The chat can find articles in a feed or category by name, even a misspelled
+  one.
+  ([#915](https://github.com/marcusleg/briefing-officer/pull/915))
+- In article lists, `v` opens the source without dismissing the article, `l`
+  saves it for later, and `x` marks it Not Interested.
+  ([#938](https://github.com/marcusleg/briefing-officer/pull/938), closes
+  [#931](https://github.com/marcusleg/briefing-officer/issues/931))
+
+### Bug Fixes
+
+- After being sent to sign in, you return to the page you asked for. A
+  session that has ended now sends you to sign in instead of showing a blank
+  page or an error.
+  ([#939](https://github.com/marcusleg/briefing-officer/pull/939),
+  [#948](https://github.com/marcusleg/briefing-officer/pull/948), closes
+  [#941](https://github.com/marcusleg/briefing-officer/issues/941))
+- On phones, the menu button now shows on the feeds page without feeds and on
+  Settings, and article card buttons fit on narrow screens.
+  ([#976](https://github.com/marcusleg/briefing-officer/pull/976),
+  [#977](https://github.com/marcusleg/briefing-officer/pull/977), closes
+  [#921](https://github.com/marcusleg/briefing-officer/issues/921),
+  [#943](https://github.com/marcusleg/briefing-officer/issues/943))
+- The browser tab shows the gradient brand mark instead of the old icon.
+  ([#917](https://github.com/marcusleg/briefing-officer/pull/917))
+
 ## [0.23.0](https://github.com/marcusleg/briefing-officer/compare/v0.22.0...v0.23.0) (2026-12-02)
 
 ### Features
