@@ -106,6 +106,7 @@ One provider must be configured.
 | `ANTHROPIC_API_KEY`          | Anthropic API key.                                                                                                                                                          |
 | `ANTHROPIC_MODEL`            | Anthropic model name.                                                                                                                                                       |
 | `OPENAI_BASE_URL`            | Optional base URL for OpenAI-compatible API. Defaults to `https://api.openai.com/v1` if not set.                                                                            |
+| `OPENAI_API`                 | API used with the OpenAI provider: `responses` or `chat` (Chat Completions). Defaults to `chat` with `OPENAI_BASE_URL` set and to `responses` without it.                   |
 | `OPENAI_API_KEY`             | API key for OpenAI or OpenAI-compatible provider.                                                                                                                           |
 | `OPENAI_MODEL`               | Model name for OpenAI or OpenAI-compatible provider.                                                                                                                        |
 
@@ -116,6 +117,12 @@ recognize the model or deployment name, and the system prompt is sent with the
 and model, an unsupported level is replaced by the nearest supported one,
 dropped with a warning, or rejected by the API. A model that cannot reason at
 all may reject any level other than `provider-default`.
+
+Set `OPENAI_API=responses` for GPT-6 models behind Azure OpenAI or Amazon
+Bedrock, reached through `OPENAI_BASE_URL`, that reject tools combined with
+reasoning over Chat Completions. It has no effect on the `AZURE_OPENAI_*`
+provider. `chat` stays the default for a custom base URL because some
+OpenAI-compatible gateways don't implement the Responses API.
 
 ### Text-to-Speech
 
