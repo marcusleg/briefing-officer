@@ -60,11 +60,11 @@ does not start until the secret exists.
 
 The AI provider variables are:
 
-| Provider     | Variables                                                                          |
-| ------------ | ---------------------------------------------------------------------------------- |
-| Anthropic    | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`                                             |
-| Azure OpenAI | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_RESOURCE_NAME`, `AZURE_OPENAI_MODEL`         |
-| OpenAI       | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` (defaults to OpenAI's own API) |
+| Provider     | Variables                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| Anthropic    | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`                                                           |
+| Azure OpenAI | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_RESOURCE_NAME`, `AZURE_OPENAI_MODEL`                       |
+| OpenAI       | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` (defaults to OpenAI's own API), `OPENAI_API` |
 
 Other settings such as `FEED_REFRESH_INTERVAL_MINUTES`, `LOG_LEVEL` or single
 sign-on (`AUTH_GENERIC_OAUTH_*`) are not chart values. Set them through `env`,
