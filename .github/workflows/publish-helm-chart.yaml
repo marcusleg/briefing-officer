@@ -1,0 +1,50 @@
+name: Publish Helm Chart
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish-helm-chart:
+    name: Publish Helm Chart
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      # Lets cosign obtain a Sigstore certificate for this workflow's identity.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Package and Push Helm Chart
+        id: push
+        # An explicit bash shell adds pipefail, so a failing helm push fails
+        # with its own error rather than at the digest check.
+        shell: bash
+        env:
+          CHART_REPO: oci://ghcr.io/${{ github.repository }}/charts
+        run: |
+          helm package helm-chart/
+          helm push briefing-officer-*.tgz "$CHART_REPO/" 2>&1 | tee push.log
+          digest=$(sed -n 's/^Digest: //p' push.log)
+          if [[ -z "$digest" ]]; then
+            echo "::error::helm push printed no digest"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Sign Helm Chart
+        env:
+          CHART_REF: ghcr.io/${{ github.repository }}/charts/briefing-officer
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$CHART_REF@$DIGEST"

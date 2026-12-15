@@ -14,11 +14,13 @@ workflows:
         - 'docker/build-push-action@v7.4.0'
         - 'docker/login-action@v4.8.0'
         - 'docker/metadata-action@v6.2.0'
+        - 'sigstore/cosign-installer@v4.1.4'
     '.github/workflows/dependabot-auto-merge.yaml':
         - 'dependabot/fetch-metadata@v3.1.0'
-    '.github/workflows/publish-helm-chart.yaml.yml':
+    '.github/workflows/publish-helm-chart.yaml':
         - 'actions/checkout@v7.0.1'
         - 'docker/login-action@v4.8.0'
+        - 'sigstore/cosign-installer@v4.1.4'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -60,6 +62,11 @@ dependencies:
         commit: 'sha1-73e46992e05b19abd31f2f3c20e0e7370d762115'
         owner_id: 21320719
         repo_id: 262289747
+    'sigstore/cosign-installer@v4.1.4':
+        ref: 'v4.1.4'
+        commit: 'sha1-881c63bd87e38389154debd8331404ce7ca8a3ab'
+        owner_id: 71096353
+        repo_id: 351211695
     'wyrihaximus/github-action-helm3@v4.0.2':
         ref: 'v4.0.2'
         commit: 'sha1-e3894d973c282349e3d41d3347767f2b2545b583'

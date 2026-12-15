@@ -49,6 +49,30 @@ docker run -it --rm \
 To deploy to Kubernetes, use the Helm chart. See
 [helm-chart/README.md](./helm-chart/README.md) for installation and its values.
 
+### Verifying the Image
+
+The workflow that builds each image signs it with
+[cosign](https://docs.sigstore.dev/cosign/), using a short-lived certificate
+for the workflow's identity instead of a long-lived key. Images released after
+0.24.0 are signed; earlier ones are not. To check that a release image was
+built by this repository from its release tag, with cosign 3 or newer:
+
+```bash
+VERSION=0.25.0
+cosign verify "ghcr.io/marcusleg/briefing-officer:$VERSION" \
+  --certificate-identity "https://github.com/marcusleg/briefing-officer/.github/workflows/container-image.yaml@refs/tags/v$VERSION" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+`unstable` images, built from `main`, are signed with
+`@refs/heads/main` in place of the tag.
+
+`cosign verify` checks the image a tag points to at that moment, and tags move:
+`unstable` with every push to `main`, `latest` with every release. To run
+exactly the image you verified, deploy it by the `docker-manifest-digest` in
+the command's output:
+`ghcr.io/marcusleg/briefing-officer@sha256:<digest>`.
+
 ## Configuration
 
 ### Application
