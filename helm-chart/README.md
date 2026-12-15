@@ -48,6 +48,32 @@ The secret's name is the release's full name: the release name when it already
 contains `briefing-officer`, otherwise `<release>-briefing-officer`. The pod
 does not start until the secret exists.
 
+## Verifying
+
+Releases after 0.24.0 sign both the chart and the container image with
+[cosign](https://docs.sigstore.dev/cosign/). Each signature names the workflow
+that pushed the artifact and the release tag it ran on. To check a release,
+with cosign 3 or newer:
+
+```sh
+VERSION=0.25.0
+ISSUER=https://token.actions.githubusercontent.com
+WORKFLOWS=https://github.com/marcusleg/briefing-officer/.github/workflows
+
+cosign verify \
+  "ghcr.io/marcusleg/briefing-officer/charts/briefing-officer:$VERSION" \
+  --certificate-identity "$WORKFLOWS/publish-helm-chart.yaml@refs/tags/v$VERSION" \
+  --certificate-oidc-issuer "$ISSUER"
+
+cosign verify "ghcr.io/marcusleg/briefing-officer:$VERSION" \
+  --certificate-identity "$WORKFLOWS/container-image.yaml@refs/tags/v$VERSION" \
+  --certificate-oidc-issuer "$ISSUER"
+```
+
+Install with `--version "$VERSION"` so Helm installs the chart you verified. To
+pin the image as well, set `image.tag` to `<version>@sha256:<digest>`, with the
+`docker-manifest-digest` from the image's `cosign verify` output.
+
 ## Configuration
 
 ### Required settings
