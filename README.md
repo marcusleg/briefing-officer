@@ -14,24 +14,23 @@ AI briefings on your favorite news feeds.
 
 ## Features
 
-- News reader with RSS and Atom support.
-- Import and export your feed list as OPML.
-- Two kinds of AI writing per article:
-  - **Lead**: A single paragraph on what the article reports, dense enough to
-    stand on its own, capped at 80 words.
-  - **Text Summary**: A bullet-point list of 5–12 concise sentences with the
-    article's key facts or takeaways, written in a chat about the article, where
-    you can go on to ask about it, and that can be read aloud.
-- Chat with your articles: ask questions in plain language and get answers drawn
-  only from your own feeds, with links to the articles' sources. Answers can be
-  read aloud.
-- Leads and text summaries are written in the language of the article itself.
-- Save articles for later with "Read Later", or keep them for good with "Star".
-- Support for multiple AI providers (OpenAI, Azure OpenAI, Anthropic, and any
-  OpenAI-compatible API).
-- Separate accounts for every reader on one instance.
-- Dark mode.
-- Mobile friendly design.
+- 📰 News reader for RSS and Atom feeds, sorted into categories, with OPML import
+  and export.
+- ✍️ AI writing for every article:
+  - **Lead**: one paragraph of at most 80 words on what the article reports.
+  - **Text Summary**: 5–12 bullet points with the article's key facts or
+    takeaways.
+- 🎯 Keyword filters: tell each feed what you're interested in and what not, and
+  the AI keeps the rest out of your way.
+- 💬 Chat with your articles: ask in plain language and get answers drawn only from
+  your own feeds, with links to their sources.
+- 🎙️ Voice Mode: talk to the chat hands-free and hear the answers read aloud.
+- 🔖 Save articles with "Read Later", or keep them for good with "Star".
+- 📊 A dashboard of your reading activity, filtered articles and token usage.
+- ⌨️ Keyboard shortcuts on desktop, swipe gestures on mobile.
+- 🤖 Works with OpenAI, Azure OpenAI, Anthropic, and any OpenAI-compatible API.
+- 👥 Separate accounts for every reader, with optional single sign-on.
+- 🌙 Dark mode and a mobile-friendly design.
 
 ## Getting Started
 
