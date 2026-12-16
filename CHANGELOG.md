@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.25.0](https://github.com/marcusleg/briefing-officer/compare/v0.24.0...v0.25.0) (2026-12-16)
+
+### Features
+
+- Set `OPENAI_API` to `responses` or `chat` to choose which API the OpenAI
+  provider uses. This lets GPT-6 models behind Azure OpenAI or Amazon Bedrock
+  that reject tools with reasoning over Chat Completions work through
+  `OPENAI_BASE_URL`; left unset, nothing changes.
+  ([#982](https://github.com/marcusleg/briefing-officer/pull/982), closes
+  [#981](https://github.com/marcusleg/briefing-officer/issues/981))
+- The container image and the Helm chart are now signed with cosign, starting
+  with this release. Check that one was built by this repository from its
+  release tag with `cosign verify`; see "Verifying the Image" in the README.
+  ([#983](https://github.com/marcusleg/briefing-officer/pull/983))
+
 ## [0.24.0](https://github.com/marcusleg/briefing-officer/compare/v0.23.0...v0.24.0) (2026-12-12)
 
 ### ⚠ Breaking Changes
