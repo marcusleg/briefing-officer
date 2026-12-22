@@ -29,8 +29,8 @@ A **verdict comment** is a PR comment whose last line is exactly
 `Verdict:`. Up to **3 review rounds** per PR, one per verdict comment. Each
 round:
 
-1. **Sync**: `git fetch`, rebase onto `origin/<default-branch>`, rerun the
-   checks `AGENTS.md` requires and `git push --force-with-lease`.
+1. **Sync**: `git fetch`, rebase onto `origin/<default-branch>` and
+   `git push --force-with-lease`; CI runs the checks.
 2. **Request a review**, noting the time (`date -u +%FT%TZ`):
    - Round 1: start the reviewer with the Agent tool: `subagent_type`
      `general-purpose`, `effort` `high`, and `model` `fable` when you run on
@@ -65,9 +65,9 @@ nit resolved.
   doc line, name, type or small readability edit.
 - **Answer** the others in one PR comment, one line each: why not now.
 
-The fixes get no new review: rerun the checks and
-`git push --force-with-lease`. A fix that turns out to change behavior goes
-back to step 1 for another round.
+The fixes get no new review: `git push --force-with-lease` and let CI run
+the checks. A fix that turns out to change behavior goes back to step 1 for
+another round.
 
 Done when the PR is approved and every nit is fixed or answered, with the
 fixes pushed.

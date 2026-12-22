@@ -23,11 +23,11 @@ and wait.
 
 1. Read the issue: `gh issue view <n> --comments`.
 2. Set up the worktree as `AGENTS.md` describes, then implement the issue.
-3. Run every check `AGENTS.md` requires; all pass.
-4. Push and open a PR against the default branch. The body starts with
+3. Push and open a PR against the default branch. The body starts with
    `Closes #<n>`.
 
-Done when the PR is open and its checks pass locally.
+Done when the PR is open and its CI checks pass
+(`gh pr checks <pr> --watch`).
 
 ## 2. Review
 
@@ -40,10 +40,10 @@ Done when the PR is approved and its nits are resolved.
 ## 3. Merge
 
 1. `git fetch` and rebase onto `origin/<default-branch>` again. If the rebase
-   or the checks needed code changes, push and run another review round: a
-   later round of the review loop's Review rounds, counted toward the PR's 3
-   rounds. Once the reviewer approves, come back to this step. A clean rebase
-   pushes without a new review.
+   needed code changes, push and run another review round: a later round of
+   the review loop's Review rounds, counted toward the PR's 3 rounds. Once the
+   reviewer approves, come back to this step. A clean rebase pushes without a
+   new review.
 2. Wait for CI: `gh pr checks <pr> --watch`. A failure needs a code fix,
    which goes back to a review round the same way.
 3. Merge with the repository's method:
