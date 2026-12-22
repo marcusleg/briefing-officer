@@ -22,3 +22,6 @@ overrides:
   # @better-auth/kysely-adapter imports DEFAULT_MIGRATION_TABLE from "kysely",
   # which 0.29 no longer exports.
   kysely: ^0.28.17
+  # prisma 7.10.1 pins mysql2 3.24.4, which is open to SQL injection under the
+  # NO_BACKSLASH_ESCAPES SQL mode (GHSA-f763-mv98-7rv9).
+  mysql2: ^3.25.0
