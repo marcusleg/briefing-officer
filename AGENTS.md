@@ -47,7 +47,8 @@ A Husky pre-commit hook runs `eslint --fix` and Prettier on staged files. Never
 bypass it or CI (`--no-verify`, `gh pr merge --admin`, disabling a job); fix the
 underlying issue.
 
-Before pushing, run the checks CI requires:
+CI runs these checks on every push that changes code (anything outside
+`docs/`, `.claude/`, `helm-chart/` and Markdown files):
 
 ```bash
 pnpm format:check
@@ -57,10 +58,12 @@ pnpm test
 pnpm build
 ```
 
-CI skips these when the branch changes only `docs/`, `.claude/`, `helm-chart/`
-or Markdown files, so you can skip them too.
+Running them locally is a judgment call. Run them when you want fast feedback
+while developing, such as iterating on a failing check. When you only need the
+quality gate, push and wait for CI with `gh pr checks --watch`.
 
-CI also requires these when you touch the files they cover:
+CI also checks these when you touch the files they cover. `pnpm helm:readme`
+and `gh actions-lock` write files you commit, so run them locally:
 
 - `helm-chart/`: it must render with
   `helm template briefing-officer helm-chart`. After changing `values.yaml`,
