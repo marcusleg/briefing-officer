@@ -28,7 +28,7 @@ import { applyFilterDecision } from "@/lib/triage";
  *   a denied network, at once: a retry would be refused as well.
  * - A Lead that can't be written fails the step, so its job is retried.
  * - The filter decision is filed before the Lead is stored, so the inbox never
- *   shows an article it is about to drop.
+ *   shows the Lead of an article it is about to drop.
  * - A filter decision only lands on an article that is still Unread: the
  *   Reader may have triaged it while the Lead was being written, or before a
  *   retry ran.
@@ -169,7 +169,8 @@ export const ingestArticle = async (
   }
 
   // Read once the scrape is over: it gives the Article Text, and nothing is
-  // written, or billed, for an article deleted meanwhile.
+  // written, or billed, for an article deleted meanwhile. A failed scrape fails
+  // the step only after this, so that such an article is not retried.
   const article = await prisma.article.findUnique({
     where: { id: articleId },
     include: { feed: { include: { filters: true } }, scrape: true },

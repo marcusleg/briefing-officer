@@ -825,7 +825,7 @@ describe("the filter decision at Ingest", () => {
     });
   });
 
-  it("files the decision before it stores the Lead, so the inbox never shows an article it is about to drop", async () => {
+  it("files the decision before it stores the Lead, so the inbox never shows the Lead of an article it is about to drop", async () => {
     await filteredBy("INTEREST", "databases");
     const article = await listedArticle("/excluded");
     writing(decision(true, "Off topic."));
