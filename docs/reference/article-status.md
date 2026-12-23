@@ -71,18 +71,24 @@ calls the server action, shows the toast with its Undo, and shows an error
 toast when the server refuses. Read now only opens the source. So an action
 behaves the same whichever input chose it.
 
-Not interested goes through the same module. On a card or a text summary page,
-its button and `x` share one `useNotInterested`, which marks the article and
-opens the keyword suggestions, in a popover or on phones in a bottom sheet, with
-the Undo in them instead of in a toast. Choosing it again while they are open
-closes them. Until then the button stays, even once the page shows the article
-as `FILTERED`.
+Not interested goes through the same module. A card's button and `x` share one
+`useNotInterested`; the button on the text summary page, which has no `x`, has
+its own. It marks the article and opens the keyword suggestions, in a popover or
+on phones in a bottom sheet, with the Undo in them instead of in a toast.
+Choosing it again while they are open closes them. Until then the button stays,
+even once the page shows the article as `FILTERED`.
 
 Undo does not apply an inverse. Each action returns the status the article held
 before, as the server found it, and undo hands that back, so undoing a dismiss
 on a `READ_LATER` article returns it to `READ_LATER`, and undoing Read Later on
 a `DISMISSED` article returns it to `DISMISSED`. Undoing a restore of a
 `FILTERED` article puts it back with the reason it still holds.
+
+Undo of Not interested never hands back `FILTERED`. The server reports that when
+the article was already filtered and the page does not show it yet; undo then
+returns the article to the status it held before the reader's first marking or,
+without one, to the status the page shows. It does the latter too when pressed
+before the server has answered.
 
 Every action of the reader's that writes, except Not interested, revalidates
 `/feed` as a layout, which covers every list a status change or a star can
