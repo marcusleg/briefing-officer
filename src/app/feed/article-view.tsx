@@ -20,27 +20,27 @@ import { getUserId } from "@/lib/repository/userRepository";
  * results of a search.
  *
  * `scope` narrows a view to one of the reader's own feeds or categories;
- * without it, the view holds the articles of all their feeds. `page` is the
- * page request as it appears in the page's URL; the inbox and Read Later are
- * listed in full whatever it says.
+ * without it, the view holds the articles of all their feeds. Only a feed has
+ * a view of all its articles. `page` is the page request as it appears in the
+ * page's URL; the inbox and Read Later are listed in full whatever it says.
  */
 type ArticleViewProps =
   | { view: "inbox"; scope?: ArticleScope; page?: PageRequest }
   | {
-      view: "readLater" | "history" | "filtered" | "all";
+      view: "readLater" | "history" | "filtered";
       scope?: { feedId: number };
       page?: PageRequest;
     }
+  | { view: "all"; scope: { feedId: number }; page?: PageRequest }
   | { view: "starred"; scope?: undefined; page?: PageRequest }
   | { view: "search"; query: string; scope?: undefined; page?: undefined };
 
 /** The page titles of the views that head their own page. */
-const pageTitles: Record<Exclude<ListedView, "inbox">, string> = {
+const pageTitles: Record<Exclude<ListedView, "inbox" | "all">, string> = {
   readLater: "Read Later",
   starred: "Starred",
   history: "History",
   filtered: "Filtered",
-  all: "All articles",
   search: "Search Results",
 };
 
@@ -74,6 +74,7 @@ const ArticleView = async (props: ArticleViewProps) => {
       : 0;
   /** How many articles the first heading counts, across all pages. */
   const count = total - readLaterCount;
+  const nothingUnderFirstHeading = articles.length === readLaterCount;
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,7 +87,7 @@ const ArticleView = async (props: ArticleViewProps) => {
         <FeedTitle title={pageTitles[view]} count={count} />
       )}
 
-      {articles.length === readLaterCount && (
+      {nothingUnderFirstHeading && (
         <EmptyArticleView
           view={view}
           feedId={scope && "feedId" in scope ? scope.feedId : undefined}
