@@ -35,7 +35,7 @@ jobs:
           CHART_REPO: oci://ghcr.io/${{ github.repository }}/charts
         run: |
           helm package helm-chart/
-          helm push briefing-officer-*.tgz "$CHART_REPO/" 2>&1 | tee push.log
+          helm push briefing-officer-*.tgz "$CHART_REPO" 2>&1 | tee push.log
           digest=$(sed -n 's/^Digest: //p' push.log)
           if [[ -z "$digest" ]]; then
             echo "::error::helm push printed no digest"
