@@ -4,23 +4,24 @@ import NoDismissedArticles from "@/app/feed/[feedId]/no-dismissed-articles";
 import NoFilteredArticles from "@/app/feed/[feedId]/no-filtered-articles";
 import NoReadLaterArticles from "@/app/feed/[feedId]/no-read-later-articles";
 import NoUnreadArticles from "@/app/feed/[feedId]/no-unread-articles";
+import ArticleView from "@/app/feed/article-view";
 import DismissOlderButton from "@/app/feed/dismiss-older-button";
 import FeedTitle from "@/app/feed/feed-title";
-import ReadLaterHeading from "@/app/feed/read-later-heading";
 import RefreshButton from "@/app/feed/refresh-button";
 import SectionHeading from "@/app/feed/section-heading";
 import ArticleList from "@/components/article/article-list";
 import ArticlePager from "@/components/article/article-pager";
 import TopNavigation from "@/components/navigation/top-navigation";
+import type { Feed } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
 import {
   countArticles,
   listArticles,
+  type ArticleView as ArticleViewName,
   type PageRequest,
 } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 
 interface FeedByIdProps {
   params: Promise<{ feedId: string }>;
@@ -43,32 +44,11 @@ const FeedById = async (props: FeedByIdProps) => {
     notFound();
   }
 
-  const { articles, total, older, newer } = await listArticles(userId, view, {
-    scope: { feedId },
-    page,
-  });
-  const unreadCount = articles.filter(
-    (article) => article.status === "UNREAD",
-  ).length;
   // Dismiss older acts on unread articles, so only the views that list them
   // offer it.
   const canDismiss =
     (view === "inbox" || view === "all") &&
     (await countArticles(userId, "unread", { feedId })) > 0;
-  const viewLabel = feedViewOptions.find(
-    (option) => option.view === view,
-  )?.label;
-
-  const list = (readLaterHeading?: ReactNode) => (
-    <>
-      <ArticleList
-        key={`${view} ${JSON.stringify(page)}`}
-        articles={articles}
-        readLaterHeading={readLaterHeading}
-      />
-      <ArticlePager older={older} newer={newer} />
-    </>
-  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -90,35 +70,60 @@ const FeedById = async (props: FeedByIdProps) => {
       </div>
 
       {view === "inbox" ? (
-        <div className="flex flex-col gap-4">
-          <SectionHeading
-            title="Unread"
-            count={unreadCount > 0 ? unreadCount : undefined}
-          />
-          {unreadCount === 0 && <NoUnreadArticles feed={feed} />}
-          {articles.length > 0 &&
-            list(<ReadLaterHeading count={articles.length - unreadCount} />)}
-        </div>
+        <ArticleView view={view} scope={{ feedId }} page={page} />
       ) : (
-        <div className="flex flex-col gap-4">
-          {viewLabel && (
-            <SectionHeading
-              title={viewLabel}
-              count={total > 0 ? total : undefined}
-            />
-          )}
-          {articles.length > 0 ? (
-            list()
-          ) : view === "readLater" ? (
-            <NoReadLaterArticles feed={feed} />
-          ) : view === "history" ? (
-            <NoDismissedArticles feed={feed} />
-          ) : view === "filtered" ? (
-            <NoFilteredArticles feed={feed} />
-          ) : (
-            <NoUnreadArticles feed={feed} />
-          )}
-        </div>
+        <FeedViewArticles feed={feed} view={view} page={page} />
+      )}
+    </div>
+  );
+};
+
+interface FeedViewArticlesProps {
+  feed: Feed;
+  view: Exclude<ArticleViewName, "inbox">;
+  page: PageRequest;
+}
+
+/** The list part of the feed's page in a view other than the inbox. */
+const FeedViewArticles = async ({
+  feed,
+  view,
+  page,
+}: FeedViewArticlesProps) => {
+  const userId = await getUserId();
+
+  const { articles, total, older, newer } = await listArticles(userId, view, {
+    scope: { feedId: feed.id },
+    page,
+  });
+  const viewLabel = feedViewOptions.find(
+    (option) => option.view === view,
+  )?.label;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {viewLabel && (
+        <SectionHeading
+          title={viewLabel}
+          count={total > 0 ? total : undefined}
+        />
+      )}
+      {articles.length > 0 ? (
+        <>
+          <ArticleList
+            key={`${view} ${JSON.stringify(page)}`}
+            articles={articles}
+          />
+          <ArticlePager older={older} newer={newer} />
+        </>
+      ) : view === "readLater" ? (
+        <NoReadLaterArticles feed={feed} />
+      ) : view === "history" ? (
+        <NoDismissedArticles feed={feed} />
+      ) : view === "filtered" ? (
+        <NoFilteredArticles feed={feed} />
+      ) : (
+        <NoUnreadArticles feed={feed} />
       )}
     </div>
   );

@@ -1,13 +1,10 @@
+import ArticleView from "@/app/feed/article-view";
 import DismissOlderButton from "@/app/feed/dismiss-older-button";
 import FeedTitle from "@/app/feed/feed-title";
-import NoUnreadArticles from "@/app/feed/no-unread-articles";
-import ReadLaterHeading from "@/app/feed/read-later-heading";
 import RefreshButton from "@/app/feed/refresh-button";
-import SectionHeading from "@/app/feed/section-heading";
-import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
-import { listArticles } from "@/lib/repository/articleRepository";
+import { countArticles } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
@@ -31,13 +28,9 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
     return notFound();
   }
 
-  const { articles } = await listArticles(userId, "inbox", {
-    scope: { categoryId },
-  });
-  const unreadCount = articles.filter(
-    (article) => article.status === "UNREAD",
-  ).length;
-  const readLaterCount = articles.length - unreadCount;
+  // Dismiss older acts on unread articles.
+  const canDismiss =
+    (await countArticles(userId, "unread", { categoryId })) > 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -52,29 +45,12 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
         <div className="grow" />
 
         <div className="flex flex-row flex-wrap items-center gap-2">
-          <DismissOlderButton
-            disabled={unreadCount === 0}
-            scope={{ categoryId }}
-          />
+          <DismissOlderButton disabled={!canDismiss} scope={{ categoryId }} />
           <RefreshButton scope={{ categoryId }} />
         </div>
       </div>
 
-      <SectionHeading
-        title="Unread"
-        count={unreadCount > 0 ? unreadCount : undefined}
-      />
-
-      {unreadCount === 0 && (
-        <NoUnreadArticles readLaterCount={readLaterCount} />
-      )}
-
-      {articles.length > 0 && (
-        <ArticleList
-          articles={articles}
-          readLaterHeading={<ReadLaterHeading count={readLaterCount} />}
-        />
-      )}
+      <ArticleView view="inbox" scope={{ categoryId }} />
     </div>
   );
 };
