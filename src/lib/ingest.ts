@@ -86,11 +86,14 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
   //
   // The former link alone does not say it is the same article: an entry points
   // rel="related" or rel="via" at another article on purpose, and that article
-  // may be stored. The title has to match as well, read through the same
-  // mapping, since a title stored before the upgrade keeps the control
-  // characters that mapping now resolves. A title the publisher edited
-  // meanwhile fails the test, which stores the entry again -- the behavior
-  // without the move at all.
+  // may be stored. The title has to match as well. A title the publisher
+  // edited meanwhile fails the test, which stores the entry again -- the
+  // behavior without the move at all.
+  //
+  // The stored title is read through the Windows-1252 mapping so that a title
+  // holding the control characters themselves still matches, as one stored by
+  // a build of this application that had the parser upgrade but not the
+  // mapping does.
   for (const item of readResult.items) {
     if (!item.formerLink || titleByKnownLink.has(item.link)) continue;
 

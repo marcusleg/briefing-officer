@@ -42,8 +42,8 @@ const collapseWhitespace = (value: string) => value.replace(/\s+/g, " ").trim();
 // Metadata read from the second parse, and the lookup keys both sides are
 // matched on, go through this: the parser leaves the punctuation publishers
 // write as numeric references 128 to 159 as invisible control characters. The
-// title and description are mapped where they are reported; a link is
-// reported as the feed writes it.
+// title and description are mapped where they are reported, while `link` and
+// `formerLink` are reported as the feed writes them.
 const feedText = (value: string) =>
   collapseWhitespace(restoreWindows1252(value));
 
