@@ -142,8 +142,9 @@ const fetchAndParseArticle = async (articleLink: string) => {
 
 /**
  * Fetches the article's Source, extracts its Article Text and byline, and
- * stores them as the article's Scrape, replacing an earlier one. Throws, and
- * stores nothing, when the Source can't be fetched or yields no text.
+ * stores them. Scraping an article again replaces its text, and its byline when
+ * the Source still has one. Throws, and stores nothing, when the Source can't be
+ * fetched or yields no text.
  */
 export const scrapeArticle = async (articleId: number, articleLink: string) => {
   const parsedArticle = await fetchAndParseArticle(articleLink);
