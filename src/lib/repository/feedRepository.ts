@@ -10,7 +10,7 @@ import {
   FetchRefusedError,
 } from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
-import { readFeed } from "@/lib/readFeed";
+import { readFeed, type ReadFeed } from "@/lib/readFeed";
 import { CategorySchema, FeedSchema } from "@/lib/repository/feedSchema";
 import { compareText } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
@@ -97,7 +97,7 @@ export const createFeed = async (
 ): Promise<SaveFeedResult> => {
   await ensureOwnCategory(feed.feedCategoryId, userId);
 
-  let readResult: Awaited<ReturnType<typeof readFeed>>;
+  let readResult: ReadFeed | null;
   try {
     readResult = await readFeed(feed.link);
   } catch (error) {
