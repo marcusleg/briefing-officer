@@ -100,17 +100,13 @@ const emptyStates: Record<
       ? `No ${feed.title} articles have been filtered or marked as not interesting.`
       : "Nothing has been held back from you yet — neither by your interest profiles nor by your own Not interested calls.",
   }),
+  // Only a feed has this view, so there is always one to name.
   all: ({ feed }) => ({
     icon: NewspaperIcon,
     title: "No articles yet",
-    description: feed
-      ? `There are no ${feed.title} articles to show.`
-      : "There are no articles to show.",
+    description: `There are no ${feed!.title} articles to show.`,
     content: (
-      <Footnote>
-        New articles will appear here as{" "}
-        {feed ? "this feed updates" : "your feeds update"}
-      </Footnote>
+      <Footnote>New articles will appear here as this feed updates</Footnote>
     ),
   }),
   search: () => ({
