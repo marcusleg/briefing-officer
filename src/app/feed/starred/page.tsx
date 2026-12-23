@@ -1,54 +1,20 @@
-import ArticleList from "@/components/article/article-list";
-import ArticlePager from "@/components/article/article-pager";
+import ArticleView from "@/app/feed/article-view";
 import TopNavigation from "@/components/navigation/top-navigation";
-import Typography from "@/components/ui/typography";
-import {
-  listArticles,
-  type PageRequest,
-} from "@/lib/repository/articleRepository";
-import { getUserId } from "@/lib/repository/userRepository";
-import FeedTitle from "../feed-title";
+import type { PageRequest } from "@/lib/repository/articleRepository";
 
 interface StarredPageProps {
   searchParams: Promise<PageRequest>;
 }
 
-const StarredPage = async (props: StarredPageProps) => {
-  const page = await props.searchParams;
-  const userId = await getUserId();
+const StarredPage = async ({ searchParams }: StarredPageProps) => (
+  <div className="flex flex-col gap-4">
+    <TopNavigation
+      segments={[{ name: "Feeds", href: "/feed" }]}
+      page="Starred"
+    />
 
-  const { articles, total, older, newer } = await listArticles(
-    userId,
-    "starred",
-    { page },
-  );
-
-  return (
-    <div className="flex flex-col gap-4">
-      <TopNavigation
-        segments={[{ name: "Feeds", href: "/feed" }]}
-        page="Starred"
-      />
-
-      <FeedTitle title="Starred" count={total} />
-
-      <div className="flex flex-col gap-4">
-        {articles.length > 0 ? (
-          <>
-            <ArticleList key={JSON.stringify(page)} articles={articles} />
-            <ArticlePager older={older} newer={newer} />
-          </>
-        ) : (
-          <Typography
-            variant="p"
-            className="text-muted-foreground my-8 text-center text-lg"
-          >
-            You haven&apos;t starred any articles yet.
-          </Typography>
-        )}
-      </div>
-    </div>
-  );
-};
+    <ArticleView view="starred" page={await searchParams} />
+  </div>
+);
 
 export default StarredPage;
