@@ -1,0 +1,218 @@
+import { Prisma } from "@/generated/prisma/client";
+import { writeLead } from "@/lib/ai/lead";
+import { keywordsOfKind } from "@/lib/feedFilters";
+import { enqueueMany } from "@/lib/jobs/jobRepository";
+import logger from "@/lib/logger";
+import prisma from "@/lib/prismaClient";
+import { readFeed } from "@/lib/readFeed";
+import { scrapeArticle } from "@/lib/scraper";
+import { indexArticle } from "@/lib/search/articleIndexing";
+import { applyFilterDecision } from "@/lib/triage";
+
+/**
+ * Ingest: how an article enters a Reader's feed and gets its Lead and filter
+ * decision. It takes two steps, each run by a job: `ingestFeed` for a
+ * REFRESH_FEED job and `ingestArticle` for each PROCESS_ARTICLE job the first
+ * one queues.
+ *
+ * The rules live here so both steps keep them:
+ *
+ * - An article is ingested once. Only an article its feed lists for the first
+ *   time is queued; one already known only gets its comments link and byline
+ *   brought up to date.
+ * - The Source is scraped once. A run that finds the Article Text stored, as a
+ *   retry does, writes the Lead from it.
+ * - An article whose Source can't be scraped still gets a Lead, written from
+ *   its title alone.
+ * - A Lead that can't be written fails the step, so its job is retried.
+ * - The filter decision is filed before the Lead is stored, so the inbox never
+ *   shows an article it is about to drop.
+ * - A filter decision only lands on an article that is still Unread: the
+ *   Reader may have triaged it while the Lead was being written, or before a
+ *   retry ran.
+ * - A failure of the search index does not fail the step: a retry would write,
+ *   and bill, another Lead. The next `syncSearchIndex` adds what is missing.
+ * - An article deleted along the way ends its step quietly: nothing is stored
+ *   for it, and there is no Reader to notify.
+ */
+
+const isRecordNotFound = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === "P2025";
+
+/**
+ * Reads the feed, stores the articles it lists and queues a PROCESS_ARTICLE job
+ * for each one that is new. Resolves to the id of the Reader whose feed it is,
+ * or to null when the feed no longer exists. Throws, leaving the feed's last
+ * fetch time as it was, when the feed can't be read.
+ */
+export const ingestFeed = async (feedId: number): Promise<string | null> => {
+  const feed = await prisma.feed.findUnique({ where: { id: feedId } });
+  if (!feed) {
+    logger.info({ feedId }, "Skipping refresh: feed no longer exists.");
+    return null;
+  }
+  const loggedFeed = { id: feed.id, title: feed.title, link: feed.link };
+
+  logger.debug({ feedId, feedTitle: feed.title }, "Refreshing feed.");
+
+  const readResult = await readFeed(feed.link);
+  if (!readResult) {
+    logger.error({ feed: loggedFeed }, "Unable to parse feed.");
+    throw new Error("Unable to parse feed.");
+  }
+
+  const knownLinks = new Set(
+    (
+      await prisma.article.findMany({
+        where: { feedId: feed.id, userId: feed.userId },
+        select: { link: true },
+      })
+    ).map((article) => article.link),
+  );
+
+  const upserts = await Promise.allSettled(
+    readResult.items.map((item) =>
+      prisma.article.upsert({
+        where: {
+          userId_feedId_link: {
+            userId: feed.userId,
+            feedId: feed.id,
+            link: item.link,
+          },
+        },
+        create: { ...item, feedId: feed.id, userId: feed.userId },
+        update: { commentsLink: item.commentsLink, author: item.author },
+      }),
+    ),
+  );
+
+  const newArticleIds = upserts
+    .filter((upsert) => upsert.status === "fulfilled")
+    .map((upsert) => upsert.value)
+    .filter((article) => !knownLinks.has(article.link))
+    .map((article) => article.id);
+
+  await enqueueMany("PROCESS_ARTICLE", newArticleIds);
+
+  await prisma.feed.update({
+    where: { id: feed.id },
+    data: { lastFetched: new Date() },
+  });
+
+  logger.info(
+    { feed: loggedFeed, numberOfNewArticles: newArticleIds.length },
+    "Feed refreshed. New articles queued for processing.",
+  );
+
+  return feed.userId;
+};
+
+const articleGone = (articleId: number) => {
+  logger.info({ articleId }, "Skipping article: it no longer exists.");
+  return null;
+};
+
+/**
+ * Scrapes the article's Source, has its Lead written together with the filter
+ * decision, stores both with the article's language and adds the article to the
+ * search index. Resolves to the id of the Reader whose article it is, or to
+ * null when the article no longer exists. Throws when the Lead can't be
+ * written.
+ */
+export const ingestArticle = async (
+  articleId: number,
+): Promise<string | null> => {
+  const listed = await prisma.article.findUnique({
+    where: { id: articleId },
+    select: {
+      title: true,
+      link: true,
+      scrape: { select: { articleId: true } },
+    },
+  });
+  if (!listed) {
+    return articleGone(articleId);
+  }
+
+  if (!listed.scrape) {
+    try {
+      await scrapeArticle(articleId, listed.link);
+    } catch (error) {
+      logger.error(
+        {
+          err: error,
+          article: { id: articleId, title: listed.title, link: listed.link },
+        },
+        "Failed to scrape article.",
+      );
+    }
+  }
+
+  // Read once the scrape is over: it gives the Article Text, and nothing is
+  // written, or billed, for an article deleted meanwhile.
+  const article = await prisma.article.findUnique({
+    where: { id: articleId },
+    include: { feed: { include: { filters: true } }, scrape: true },
+  });
+  if (!article) {
+    return articleGone(articleId);
+  }
+
+  const { lead, language, exclusionReason } = await writeLead({
+    userId: article.userId,
+    articleId,
+    title: article.title,
+    text: article.scrape?.textContent ?? "",
+    interests: keywordsOfKind(article.feed.filters, "INTEREST"),
+    disinterests: keywordsOfKind(article.feed.filters, "DISINTEREST"),
+  });
+
+  const appliedFilter =
+    exclusionReason !== null &&
+    (await applyFilterDecision(article.userId, articleId, exclusionReason));
+
+  try {
+    // One nested write, so the language cannot drift out of step with the lead
+    // it was determined alongside.
+    await prisma.article.update({
+      where: { id: articleId },
+      data: {
+        language,
+        lead: {
+          upsert: {
+            create: { text: lead },
+            update: { text: lead },
+          },
+        },
+      },
+    });
+  } catch (error) {
+    if (isRecordNotFound(error)) {
+      return articleGone(articleId);
+    }
+    throw error;
+  }
+
+  logger.info(
+    {
+      articleId,
+      feedId: article.feedId,
+      language,
+      filtered: exclusionReason !== null,
+      appliedFilter,
+    },
+    "AI lead stored.",
+  );
+
+  try {
+    await indexArticle(articleId);
+  } catch (error) {
+    logger.error(
+      { err: error, article: { id: articleId } },
+      "Failed to index article for search.",
+    );
+  }
+
+  return article.userId;
+};

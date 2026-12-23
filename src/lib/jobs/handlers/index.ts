@@ -1,7 +1,6 @@
 import { JobKind } from "@/generated/prisma/client";
+import { ingestArticle, ingestFeed } from "@/lib/ingest";
 import { fetchFeedIconJob } from "@/lib/jobs/handlers/fetchFeedIconJob";
-import { processArticleJob } from "@/lib/jobs/handlers/processArticleJob";
-import { refreshFeedJob } from "@/lib/jobs/handlers/refreshFeedJob";
 
 /**
  * Resolves to the id of the user whose open pages should update, or null when
@@ -10,7 +9,8 @@ import { refreshFeedJob } from "@/lib/jobs/handlers/refreshFeedJob";
 export type JobHandler = (targetId: number) => Promise<string | null>;
 
 export const handlers: Record<JobKind, JobHandler> = {
-  REFRESH_FEED: refreshFeedJob,
-  PROCESS_ARTICLE: processArticleJob,
+  // Ingest reports the Reader whose feed or article it was: the one to notify.
+  REFRESH_FEED: ingestFeed,
+  PROCESS_ARTICLE: ingestArticle,
   FETCH_FEED_ICON: fetchFeedIconJob,
 };
