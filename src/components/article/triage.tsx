@@ -282,7 +282,7 @@ const hide = (opening: Opening | null) => {
  */
 export const useNotInterested = (article: CardArticle): NotInterested => {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [opening, setOpening] = useState<Opening | null>(null);
   // What Undo gives back: the status the page shows, until the server reports
   // the one the article held. FILTERED on the page is the marking itself.
   const [shownStatus, setShownStatus] = useState(article.status);
@@ -295,17 +295,17 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
     status: "generating",
   });
   const [added, setAdded] = useState<string[]>([]);
-  const offered = open || article.status !== "FILTERED";
+  const offered = opening !== null || article.status !== "FILTERED";
 
-  const close = (opening = current) => {
-    if (hide(opening)) router.refresh();
+  const close = (closing: Opening | null) => {
+    if (hide(closing)) router.refresh();
   };
 
   const mark = async () => {
     hide(current);
-    const opening = { hide: () => setOpen(false) };
-    current = opening;
-    setOpen(true);
+    const opened = { hide: () => setOpening(null) };
+    current = opened;
+    setOpening(opened);
     setSuggestions({ status: "generating" });
     setAdded([]);
 
@@ -317,7 +317,7 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
     } catch {
       toast.error("An error occurred marking the article as not interested.");
       // By now the reader may have closed these suggestions or opened others.
-      close(opening);
+      close(opened);
       return;
     }
 
@@ -333,16 +333,15 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
 
   return {
     offered,
-    open,
+    open: opening !== null,
     suggestions,
     added,
     choose: async () => {
-      if (open) close();
+      if (opening) close(opening);
       else if (offered) await mark();
     },
-    close: () => close(),
+    close: () => close(opening),
     undo: async () => {
-      const opening = current;
       const undone = await undo(() =>
         undoArticleStatusChange(article.id, previousStatus),
       );
