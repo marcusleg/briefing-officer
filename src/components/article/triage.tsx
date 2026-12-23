@@ -15,7 +15,7 @@ import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService
 import { isInInbox } from "@/lib/article";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 /**
@@ -283,9 +283,14 @@ const hide = (opening: Opening | null) => {
 export const useNotInterested = (article: CardArticle): NotInterested => {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  // What Undo gives back. A promise, so an Undo clicked before the server has
-  // reported the status waits for it.
-  const previousStatus = useRef(Promise.resolve(article.status));
+  // What Undo gives back: the status the page shows, until the server reports
+  // the one the article held. FILTERED on the page is the marking itself.
+  const [shownStatus, setShownStatus] = useState(article.status);
+  const [previousStatus, setPreviousStatus] = useState(article.status);
+  if (article.status !== shownStatus) {
+    setShownStatus(article.status);
+    if (article.status !== "FILTERED") setPreviousStatus(article.status);
+  }
   const [suggestions, setSuggestions] = useState<KeywordSuggestions>({
     status: "generating",
   });
@@ -304,17 +309,11 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
     setSuggestions({ status: "generating" });
     setAdded([]);
 
-    const marking = markArticleAsNotInteresting(article.id);
-    // The list may not show yet that the article was marked before. The server
-    // then reports it filtered, and what it held before that marking stands.
-    const earlier = previousStatus.current;
-    previousStatus.current = marking.then(
-      (status) => (status === "FILTERED" ? earlier : status),
-      () => earlier,
-    );
-
     try {
-      await marking;
+      const reported = await markArticleAsNotInteresting(article.id);
+      // The page may not show yet that the article was marked before. The server
+      // then reports it filtered, and what it held before that marking stands.
+      if (reported !== "FILTERED") setPreviousStatus(reported);
     } catch {
       toast.error("An error occurred marking the article as not interested.");
       // By now the reader may have closed these suggestions or opened others.
@@ -344,8 +343,8 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
     close: () => close(),
     undo: async () => {
       const opening = current;
-      const undone = await undo(async () =>
-        undoArticleStatusChange(article.id, await previousStatus.current),
+      const undone = await undo(() =>
+        undoArticleStatusChange(article.id, previousStatus),
       );
       if (undone) hide(opening);
     },

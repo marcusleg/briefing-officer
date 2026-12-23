@@ -333,6 +333,66 @@ describe("Not Interested", () => {
     );
   });
 
+  describe("on an article whose status changed on the page", () => {
+    const savedForLater = { ...article, status: "READ_LATER" as const };
+
+    /** Shows the article unread first, then in Read Later. */
+    const listSaved = () => {
+      const { rerender } = list();
+      rerender(<ArticleList articles={[savedForLater]} />);
+    };
+
+    it("undoes at once to the status shown when the server has not answered", async () => {
+      vi.mocked(markArticleAsNotInteresting).mockReturnValue(
+        new Promise(() => {}),
+      );
+      listSaved();
+      await pressButton();
+
+      await userEvent.click(await chip("Undo"));
+
+      expect(undoArticleStatusChange).toHaveBeenCalledExactlyOnceWith(
+        1,
+        "READ_LATER",
+      );
+      // The server runs actions in turn, so an Undo sent after this would wait
+      // for the AI.
+      expect(suggestFilterKeywords).not.toHaveBeenCalled();
+      await expectClosed();
+    });
+
+    it("undoes to the status shown when the article was filtered elsewhere", async () => {
+      vi.mocked(markArticleAsNotInteresting).mockResolvedValue("FILTERED");
+      listSaved();
+      await pressButton();
+      await chip("USB driver development");
+
+      await userEvent.click(await chip("Undo"));
+
+      expect(undoArticleStatusChange).toHaveBeenCalledExactlyOnceWith(
+        1,
+        "READ_LATER",
+      );
+    });
+  });
+
+  it("undoes to the status held when the list shows the article filtered", async () => {
+    vi.mocked(markArticleAsNotInteresting).mockResolvedValue("READ_LATER");
+    const { rerender } = list();
+    await pressButton();
+    await chip("USB driver development");
+    rerender(
+      <ArticleList articles={[{ ...article, status: "FILTERED" as const }]} />,
+    );
+
+    await userEvent.click(await chip("Undo"));
+
+    expect(undoArticleStatusChange).toHaveBeenCalledExactlyOnceWith(
+      1,
+      "READ_LATER",
+    );
+  });
+
   it("keeps the suggestions open when the server refuses the undo", async () => {
     vi.mocked(undoArticleStatusChange).mockRejectedValue(new Error("refused"));
     list();
