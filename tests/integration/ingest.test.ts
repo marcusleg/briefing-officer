@@ -192,6 +192,9 @@ const databaseRefuses = (write: string, when: string) =>
 const databaseAcceptsEveryWrite = () =>
   prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS refuse_write`);
 
+// Before each test too: a run killed midway leaves its trigger in the
+// worker's database file.
+beforeEach(databaseAcceptsEveryWrite);
 afterEach(databaseAcceptsEveryWrite);
 
 const queuedArticleIds = async () =>
