@@ -298,7 +298,7 @@ describe("opmlRepository.importOpml", () => {
 });
 
 describe("opmlRepository.exportOpml", () => {
-  it("groups the user's feeds by category with uncategorised feeds at body level", async () => {
+  it("groups the user's feeds by category with uncategorized feeds at body level", async () => {
     const tech = await createCategory({ userId, name: "Tech" });
     await createFeed({
       userId,
