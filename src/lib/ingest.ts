@@ -12,16 +12,15 @@ import { applyFilterDecision } from "@/lib/triage";
 /**
  * Ingest: how an article enters a Reader's feed and gets its Lead and filter
  * decision. It takes two steps, each run by a job: `ingestFeed` for a
- * REFRESH_FEED job and `ingestArticle` for each PROCESS_ARTICLE job the first
- * one queues.
+ * REFRESH_FEED job and `ingestArticle` for each PROCESS_ARTICLE job.
  *
  * The rules live here so both steps keep them:
  *
- * - An article is ingested once. Only an article its feed lists for the first
- *   time is queued; one already known only gets its comments link and byline
- *   brought up to date.
- * - The Source is scraped once. A run that finds the Article Text stored, as a
- *   retry does, writes the Lead from it.
+ * - A refresh queues an article once: only when its feed lists it for the first
+ *   time. One already known only gets its comments link and byline brought up
+ *   to date.
+ * - The Source is not scraped again once its Article Text is stored. A run
+ *   that finds it, as a retry does, writes the Lead from it.
  * - An article whose Source can't be scraped still gets a Lead, written from
  *   its title alone.
  * - A Lead that can't be written fails the step, so its job is retried.
@@ -119,7 +118,7 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
   return feed.userId;
 };
 
-const articleGone = (articleId: number) => {
+const skipGoneArticle = (articleId: number) => {
   logger.info({ articleId }, "Skipping article: it no longer exists.");
   return null;
 };
@@ -143,7 +142,7 @@ export const ingestArticle = async (
     },
   });
   if (!listed) {
-    return articleGone(articleId);
+    return skipGoneArticle(articleId);
   }
 
   if (!listed.scrape) {
@@ -167,7 +166,7 @@ export const ingestArticle = async (
     include: { feed: { include: { filters: true } }, scrape: true },
   });
   if (!article) {
-    return articleGone(articleId);
+    return skipGoneArticle(articleId);
   }
 
   const { lead, language, exclusionReason } = await writeLead({
@@ -200,7 +199,7 @@ export const ingestArticle = async (
     });
   } catch (error) {
     if (isRecordNotFound(error)) {
-      return articleGone(articleId);
+      return skipGoneArticle(articleId);
     }
     throw error;
   }
