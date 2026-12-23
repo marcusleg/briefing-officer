@@ -1,6 +1,7 @@
 import { ARTICLE_RETENTION_DAYS } from "@/lib/constants";
 import logger from "@/lib/logger";
 import { guardedFetch } from "@/lib/network/fetchGuard";
+import { restoreWindows1252 } from "@/lib/xmlText";
 import type { AnyNode } from "domhandler";
 import { DomUtils, parseDocument, parseFeed } from "htmlparser2";
 
@@ -28,17 +29,21 @@ export type ReadFeed = {
 // link carrying stray whitespace still finds its match.
 const collapseWhitespace = (value: string) => value.replace(/\s+/g, " ").trim();
 
+// Every string a feed reports goes through this: the parser leaves the
+// punctuation publishers write as numeric references 128 to 159 as invisible
+// control characters.
+const feedText = (value: string) =>
+  collapseWhitespace(restoreWindows1252(value));
+
 // Reduces an element to the plain text it stands for. textContent() decodes
 // entities but returns CDATA verbatim, and publishers use CDATA to embed
 // markup — typically a link wrapped around the author's name — so a value that
 // still looks like markup is parsed once more.
 const elementText = (element: AnyNode): string => {
-  const text = collapseWhitespace(DomUtils.textContent(element));
+  const text = feedText(DomUtils.textContent(element));
   if (!text.includes("<")) return text;
 
-  return collapseWhitespace(
-    DomUtils.textContent(parseDocument(text, { xmlMode: true })),
-  );
+  return feedText(DomUtils.textContent(parseDocument(text, { xmlMode: true })));
 };
 
 // Direct children only, which is how htmlparser2 reads the same elements. An
@@ -122,7 +127,7 @@ const extractItemMetadata = (feedSource: string) => {
       firstChildText(item.children, "link") ?? atomLink(item.children);
     if (!link) continue;
 
-    metadataByItemLink.set(collapseWhitespace(link), {
+    metadataByItemLink.set(feedText(link), {
       commentsLink: firstChildText(item.children, "comments"),
       author: extractAuthor(item.children) ?? feedAuthor,
     });
@@ -160,16 +165,21 @@ export const readFeed = async (link: string): Promise<ReadFeed | null> => {
       continue;
     }
 
-    const metadata = metadataByItemLink.get(collapseWhitespace(item.link));
+    const metadata = metadataByItemLink.get(feedText(item.link));
     items.push({
-      title: item.title,
+      title: restoreWindows1252(item.title),
       link: item.link,
-      description: item.description || null,
+      description: item.description
+        ? restoreWindows1252(item.description)
+        : null,
       publicationDate: item.pubDate,
       commentsLink: metadata?.commentsLink ?? null,
       author: metadata?.author ?? null,
     });
   }
 
-  return { title: parsedFeed.title || null, items };
+  return {
+    title: parsedFeed.title ? restoreWindows1252(parsedFeed.title) : null,
+    items,
+  };
 };

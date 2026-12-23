@@ -1,3 +1,4 @@
+import { restoreWindows1252 } from "@/lib/xmlText";
 import { isTag, type AnyNode, type Element } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 
@@ -60,7 +61,9 @@ const attribute = (element: Element, name: string): string | undefined => {
   const key = Object.keys(element.attribs).find(
     (candidate) => candidate.toLowerCase() === wanted,
   );
-  return key === undefined ? undefined : element.attribs[key].trim();
+  return key === undefined
+    ? undefined
+    : restoreWindows1252(element.attribs[key]).trim();
 };
 
 const isOutline = (node: AnyNode): node is Element =>
