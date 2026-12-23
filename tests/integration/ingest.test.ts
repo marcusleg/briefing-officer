@@ -33,14 +33,16 @@ let baseUrl: string;
 let served: Map<string, { type: string; body: string }>;
 /** The paths requested, in order. */
 let requested: string[];
-/** Run when a path is requested, before it is answered. */
-let beforeAnswering: Map<string, () => Promise<unknown>>;
+/** What a test does when a path is requested, before the site answers it. */
+let midway: { path: string; act: () => Promise<unknown> } | undefined;
 
 beforeAll(async () => {
   server = createServer(async (request, response) => {
     const path = request.url ?? "";
     requested.push(path);
-    await beforeAnswering.get(path)?.();
+    if (path === midway?.path) {
+      await midway.act();
+    }
     if (path === "/unreachable.xml") {
       response.destroy();
       return;
@@ -161,7 +163,7 @@ let feedId: number;
 beforeEach(async () => {
   served = new Map();
   requested = [];
-  beforeAnswering = new Map();
+  midway = undefined;
   feedLists();
   userId = (await createUser()).id;
   feedId = (await createFeed({ userId, link: `${baseUrl}/feed.xml` })).id;
@@ -525,9 +527,10 @@ describe("ingestArticle", () => {
 
   it("writes no Lead for an article deleted while its Source was scraped", async () => {
     const article = await listedArticle("/deleted");
-    beforeAnswering.set("/deleted", () =>
-      prisma.article.delete({ where: { id: article.id } }),
-    );
+    midway = {
+      path: "/deleted",
+      act: () => prisma.article.delete({ where: { id: article.id } }),
+    };
     const model = writing(lead());
 
     expect(await ingestArticle(article.id)).toBeNull();
