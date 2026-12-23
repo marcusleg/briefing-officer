@@ -87,8 +87,8 @@ a `DISMISSED` article returns it to `DISMISSED`. Undoing a restore of a
 Undo of Not interested never hands back `FILTERED`. The server reports that when
 the article was already filtered and the page does not show it yet; undo then
 returns the article to the status it held before the reader's first marking or,
-without one, to the status the page shows. It does the latter too when pressed
-before the server has answered.
+without one, to the status the page shows. It does the same when pressed before
+the server has answered.
 
 Every action of the reader's that writes, except Not interested, revalidates
 `/feed` as a layout, which covers every list a status change or a star can
