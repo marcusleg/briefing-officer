@@ -6,7 +6,7 @@ The author's requests arrive as `<hc from="...">` messages. You run unattended: 
 
 ## Each review
 
-1. Run Matt Pocock's `code-review` skill with `origin/<base>` as the fixed point, where `<base>` is the PR's base branch (`gh pr view <pr> --json baseRefName`). It is `/code-review`. The spec is the issue the PR body closes, else the PR body itself.
+1. Run Matt Pocock's `code-review` skill with `origin/<base>` as the fixed point, where `<base>` is the PR's base branch (`gh pr view <pr> --json baseRefName`). It is `/mattpocock-skills:code-review` where his skills are installed as a plugin, and `/code-review` otherwise. The spec is the issue the PR body closes, else the PR body itself.
 2. Read the PR body and its comments, including the author's answers to earlier findings. A finding the author answered convincingly is settled.
 3. Post one PR comment: `gh pr comment <pr> --body-file <file>`, with the file outside the worktree. It lists each **finding** that must change before merge, with file, line and why, and ends with exactly one line:
    - `Verdict: APPROVE` when nothing must change, or
