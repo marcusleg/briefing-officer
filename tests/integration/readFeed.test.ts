@@ -108,6 +108,7 @@ describe("readFeed", () => {
           publicationDate: published,
           commentsLink: "https://example.com/1#comments",
           author: "Jane Doe",
+          formerLink: null,
         },
         {
           title: "Article 2",
@@ -116,6 +117,7 @@ describe("readFeed", () => {
           publicationDate: published,
           commentsLink: null,
           author: null,
+          formerLink: null,
         },
       ],
     });
@@ -136,6 +138,7 @@ describe("readFeed", () => {
           publicationDate: published,
           commentsLink: null,
           author: null,
+          formerLink: null,
         },
       ],
     });

@@ -13,6 +13,14 @@ export type FeedItem = {
   publicationDate: Date;
   commentsLink: string | null;
   author: string | null;
+  /**
+   * Where this article was stored before htmlparser2 12, which reads an Atom
+   * entry's link as its alternate link where earlier versions took the entry's
+   * first <link> whatever its rel. Null unless the two differ. Ingest moves an
+   * article found under it rather than storing the entry twice; once every
+   * feed has been refreshed on 12, nothing is found under it again.
+   */
+  formerLink: string | null;
 };
 
 export type ReadFeed = {
@@ -117,19 +125,30 @@ const extractItemMetadata = (feedSource: string) => {
 
   const metadataByItemLink = new Map<
     string,
-    { commentsLink: string | null; author: string | null }
+    {
+      commentsLink: string | null;
+      author: string | null;
+      formerLink: string | null;
+    }
   >();
   for (const item of items) {
     // RSS puts the target in the <link>'s text, Atom in the href attribute of
     // a self-closing <link>. Pick the same href htmlparser2 does, or the key
     // never matches the item it belongs to.
-    const link =
-      firstChildText(item.children, "link") ?? atomLink(item.children);
+    const text = firstChildText(item.children, "link");
+    const link = text ?? atomLink(item.children);
     if (!link) continue;
 
-    metadataByItemLink.set(feedText(link), {
+    // The rule htmlparser2 read this entry by before 12: the first <link>,
+    // whatever its rel.
+    const former =
+      text ?? childElements(item.children, "link")[0]?.attribs.href;
+    const key = feedText(link);
+
+    metadataByItemLink.set(key, {
       commentsLink: firstChildText(item.children, "comments"),
       author: extractAuthor(item.children) ?? feedAuthor,
+      formerLink: former && feedText(former) !== key ? feedText(former) : null,
     });
   }
 
@@ -175,6 +194,7 @@ export const readFeed = async (link: string): Promise<ReadFeed | null> => {
       publicationDate: item.pubDate,
       commentsLink: metadata?.commentsLink ?? null,
       author: metadata?.author ?? null,
+      formerLink: metadata?.formerLink ?? null,
     });
   }
 
