@@ -4,6 +4,7 @@
  * is read.
  */
 
+import { inert } from "@/lib/ai/inert";
 import { writeObject } from "@/lib/ai/writer";
 import { z } from "zod";
 
@@ -81,9 +82,9 @@ not a sentence. Write them in the same language as the summary below. Describe
 what the article is about, never the fact that the reader disliked it.${alreadyExcluded}${alreadyWanted}
 
 <article>
-<title>${title}</title>
+<title>${inert(title)}</title>
 <summary>
-${leadOrDescription}
+${inert(leadOrDescription)}
 </summary>
 </article>`;
 };

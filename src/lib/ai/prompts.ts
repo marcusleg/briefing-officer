@@ -1,6 +1,7 @@
 import { articlePath } from "@/lib/ai/chat/articlePath";
 import type { OpenedArticle } from "@/lib/ai/chat/articleTools";
 import { statusChangesInPrompt, toolNames } from "@/lib/ai/chat/toolRegistry";
+import { inert } from "@/lib/ai/inert";
 import { languageDisplayName } from "@/lib/language";
 
 /**
@@ -71,13 +72,6 @@ const SPOKEN_ANSWER_BLOCK = `
 <spoken_answer>
 The reader asked this question aloud, and your answer will be read aloud to them. Answer briefly, in a few plain sentences that sound natural when spoken, followed by the list of articles. Don't use tables, headings, bold text or any other list.
 </spoken_answer>`;
-
-/**
- * Makes feed-controlled text unable to open or close a tag, so an article
- * cannot end its `<current_article>` block early and continue as
- * instructions. A `<` that starts no tag, as in "a < b", stays.
- */
-const inert = (text: string) => text.replace(/<(?=\/?[a-z!?])/gi, "‹");
 
 /** A feed-controlled name on one line, so it cannot start a line of its own. */
 const inertName = (name: string) => inert(name.replace(/\s+/g, " ").trim());
