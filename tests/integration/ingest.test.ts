@@ -105,28 +105,39 @@ const item = (path: string, title: string, extra = "") => `
     ${extra}
   </item>`;
 
-/**
- * Makes the feed an Atom feed listing one entry that puts a rel="replies"
- * link ahead of the article's own, which htmlparser2 read as the entry's link
- * before 12.
- */
-const feedListsAtomEntryBehindReplies = (path: string, title: string) => {
+/** An Atom entry whose own link comes after the links in `before`. */
+const atomEntry = (path: string, title: string, before = "") => `
+  <entry>
+    <title>${title}</title>
+    ${before}
+    <link href="${baseUrl}${path}"/>
+    <id>${baseUrl}${path}</id>
+    <updated>${new Date().toISOString()}</updated>
+  </entry>`;
+
+/** Makes the feed an Atom feed listing these entries from now on. */
+const atomFeedLists = (...entries: string[]) => {
   served.set("/feed.xml", {
     type: "application/atom+xml",
     body: `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Example Blog</title>
   <link href="${baseUrl}"/>
-  <entry>
-    <title>${title}</title>
-    <link href="${baseUrl}${path}/replies" rel="replies"/>
-    <link href="${baseUrl}${path}"/>
-    <id>${baseUrl}${path}</id>
-    <updated>${new Date().toISOString()}</updated>
-  </entry>
+  ${entries.join("\n")}
 </feed>`,
   });
 };
+
+/**
+ * An entry that puts a rel="replies" link ahead of the article's own, which
+ * htmlparser2 read as the entry's link before 12.
+ */
+const entryBehindReplies = (path: string, title: string) =>
+  atomEntry(
+    path,
+    title,
+    `<link href="${baseUrl}${path}/replies" rel="replies"/>`,
+  );
 
 /** Makes the feed list these items from now on. */
 const feedLists = (...items: string[]) => {
@@ -391,7 +402,7 @@ describe("ingestFeed", () => {
   });
 
   it("moves an article stored under the link its entry was read by before, keeping its triage", async () => {
-    feedListsAtomEntryBehindReplies("/first", "First");
+    atomFeedLists(entryBehindReplies("/first", "First"));
     const stored = await createArticle({
       userId,
       feedId,
@@ -412,7 +423,7 @@ describe("ingestFeed", () => {
   });
 
   it("stores the entry once when nothing is held under its former link", async () => {
-    feedListsAtomEntryBehindReplies("/first", "First");
+    atomFeedLists(entryBehindReplies("/first", "First"));
 
     await ingestFeed(feedId);
 
@@ -420,6 +431,84 @@ describe("ingestFeed", () => {
     expect(first.link).toBe(`${baseUrl}/first`);
     expect(await prisma.article.count({ where: { feedId } })).toBe(1);
     expect(await queuedArticleIds()).toEqual([first.id]);
+  });
+
+  it("leaves an article alone when an entry only points another relation at it", async () => {
+    const related = await createArticle({
+      userId,
+      feedId,
+      title: "Related",
+      link: `${baseUrl}/related`,
+      status: "DISMISSED",
+    });
+    atomFeedLists(
+      atomEntry(
+        "/follow-up",
+        "Follow-up",
+        `<link href="${baseUrl}/related" rel="related"/>`,
+      ),
+    );
+
+    await ingestFeed(feedId);
+
+    expect(await storedByTitle("Related")).toMatchObject({
+      id: related.id,
+      link: `${baseUrl}/related`,
+      status: "DISMISSED",
+    });
+    const followUp = await storedByTitle("Follow-up");
+    expect(followUp.link).toBe(`${baseUrl}/follow-up`);
+    expect(await queuedArticleIds()).toEqual([followUp.id]);
+  });
+
+  it("moves an article stored under a former link carrying stray whitespace", async () => {
+    const stored = await createArticle({
+      userId,
+      feedId,
+      title: "First",
+      link: ` ${baseUrl}/first/replies `,
+      starred: true,
+    });
+    atomFeedLists(
+      atomEntry(
+        "/first",
+        "First",
+        `<link href=" ${baseUrl}/first/replies " rel="replies"/>`,
+      ),
+    );
+
+    await ingestFeed(feedId);
+
+    expect(await prisma.article.count({ where: { feedId } })).toBe(1);
+    expect(await storedByTitle("First")).toMatchObject({
+      id: stored.id,
+      link: `${baseUrl}/first`,
+    });
+  });
+
+  it("moves an article stored under a former link nested in the entry", async () => {
+    const stored = await createArticle({
+      userId,
+      feedId,
+      title: "First",
+      link: `${baseUrl}/source`,
+      status: "READ_LATER",
+    });
+    atomFeedLists(
+      atomEntry(
+        "/first",
+        "First",
+        `<source><link href="${baseUrl}/source"/></source>`,
+      ),
+    );
+
+    await ingestFeed(feedId);
+
+    expect(await prisma.article.count({ where: { feedId } })).toBe(1);
+    expect(await storedByTitle("First")).toMatchObject({
+      id: stored.id,
+      link: `${baseUrl}/first`,
+    });
   });
 
   it("brings the comments link and byline of an article it knows up to date", async () => {

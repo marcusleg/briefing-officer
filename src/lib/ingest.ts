@@ -9,6 +9,7 @@ import { readFeed } from "@/lib/readFeed";
 import { scrapeArticle } from "@/lib/scraper";
 import { indexArticle } from "@/lib/search/articleIndexing";
 import { applyFilterDecision } from "@/lib/triage";
+import { restoreWindows1252 } from "@/lib/xmlText";
 
 /**
  * Ingest: how an article enters a Reader's feed and gets its Lead and filter
@@ -20,8 +21,9 @@ import { applyFilterDecision } from "@/lib/triage";
  * - A refresh queues an article once: only while it is not known yet. One
  *   already known only gets its comments link and byline brought up to date.
  * - An article stored under the link an entry was read by before htmlparser2
- *   12 is moved to the link read now, before the refresh decides what is
- *   known. It is the same article, so it keeps its triage and its Lead.
+ *   12, and carrying that entry's title, is moved to the link read now before
+ *   the refresh decides what is known. It is the same article, so it keeps its
+ *   triage and its Lead.
  * - The Source is not scraped again once its Article Text is stored. A run
  *   that finds it, as a retry does, writes the Lead from it.
  * - A scrape that fails also fails the step, so its job is retried, and no Lead
@@ -67,22 +69,38 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
     throw new Error("Unable to parse feed.");
   }
 
-  const knownLinks = new Set(
+  const titleByKnownLink = new Map(
     (
       await prisma.article.findMany({
         where: { feedId: feed.id, userId: feed.userId },
-        select: { link: true },
+        select: { link: true, title: true },
       })
-    ).map((article) => article.link),
+    ).map((article) => [article.link, article.title]),
   );
 
-  // An article stored under the link htmlparser2 read before 12 is the same
-  // article, so move it to the link read now. Without this the upsert below
-  // does not recognize it and stores the entry a second time, leaving the
-  // Reader's triage on the first copy and billing a Lead for the second.
+  // An article stored under the link htmlparser2 read an entry by before 12 is
+  // that entry's article, so move it to the link read now. Without this the
+  // upsert below does not recognize it and stores the entry a second time,
+  // leaving the Reader's triage on the first copy and billing a Lead for the
+  // second.
+  //
+  // The former link alone does not say it is the same article: an entry points
+  // rel="related" or rel="via" at another article on purpose, and that article
+  // may be stored. The title has to match as well, read through the same
+  // mapping, since a title stored before the upgrade keeps the control
+  // characters that mapping now resolves. A title the publisher edited
+  // meanwhile fails the test, which stores the entry again -- the behavior
+  // without the move at all.
   for (const item of readResult.items) {
-    if (!item.formerLink) continue;
-    if (knownLinks.has(item.link) || !knownLinks.has(item.formerLink)) continue;
+    if (!item.formerLink || titleByKnownLink.has(item.link)) continue;
+
+    const storedTitle = titleByKnownLink.get(item.formerLink);
+    if (
+      storedTitle === undefined ||
+      restoreWindows1252(storedTitle) !== item.title
+    ) {
+      continue;
+    }
 
     await prisma.article.update({
       where: {
@@ -94,8 +112,8 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
       },
       data: { link: item.link },
     });
-    knownLinks.delete(item.formerLink);
-    knownLinks.add(item.link);
+    titleByKnownLink.delete(item.formerLink);
+    titleByKnownLink.set(item.link, storedTitle);
 
     logger.info(
       { feed: loggedFeed, from: item.formerLink, to: item.link },
@@ -134,7 +152,7 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
         },
         "Failed to store article.",
       );
-    } else if (!knownLinks.has(upsert.value.link)) {
+    } else if (!titleByKnownLink.has(upsert.value.link)) {
       newArticleIds.push(upsert.value.id);
     }
   });
