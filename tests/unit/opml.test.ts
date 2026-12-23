@@ -11,7 +11,7 @@ ${body}
 </opml>`;
 
 describe("parseOpml", () => {
-  it("reads a flat list of feeds as uncategorised entries", () => {
+  it("reads a flat list of feeds as uncategorized entries", () => {
     const { entries } = parseOpml(
       wrap(
         `<outline type="rss" text="One" title="One" xmlUrl="https://one.example/feed"/>
@@ -119,7 +119,7 @@ describe("parseOpml", () => {
 describe("buildOpml", () => {
   const createdAt = new Date(Date.UTC(2026, 8, 13, 10, 0, 0));
 
-  it("writes uncategorised feeds at body level and categories as nested outlines", () => {
+  it("writes uncategorized feeds at body level and categories as nested outlines", () => {
     const opml = buildOpml(
       "Briefing Officer feeds",
       [
