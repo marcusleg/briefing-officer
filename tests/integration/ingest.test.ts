@@ -30,22 +30,22 @@ import { answer, answering, promptOf } from "../helpers/languageModel";
 let server: Server;
 let baseUrl: string;
 /** What the site answers on each path. Any other path is a 404. */
-let served: Record<string, { type: string; body: string }>;
+let served: Map<string, { type: string; body: string }>;
 /** The paths requested, in order. */
 let requested: string[];
 /** Run when a path is requested, before it is answered. */
-let beforeAnswering: Record<string, () => Promise<unknown>>;
+let beforeAnswering: Map<string, () => Promise<unknown>>;
 
 beforeAll(async () => {
   server = createServer(async (request, response) => {
     const path = request.url ?? "";
     requested.push(path);
-    await beforeAnswering[path]?.();
+    await beforeAnswering.get(path)?.();
     if (path === "/unreachable.xml") {
       response.destroy();
       return;
     }
-    const page = served[path];
+    const page = served.get(path);
     if (!page) {
       response.writeHead(404).end();
       return;
@@ -78,12 +78,12 @@ const filler =
 
 /** Publishes an article's Source at the path, with `text` in its Article Text. */
 const publish = (path: string, title: string, text: string) => {
-  served[path] = {
+  served.set(path, {
     type: "text/html; charset=utf-8",
     body: `<!doctype html>
 <html><head><title>${title}</title></head>
 <body><article><h1>${title}</h1><p>${text}</p><p>${filler.repeat(20)}</p></article></body></html>`,
-  };
+  });
 };
 
 /** A feed item linking to the Source at the path. */
@@ -97,7 +97,7 @@ const item = (path: string, title: string, extra = "") => `
 
 /** Makes the feed list these items from now on. */
 const feedLists = (...items: string[]) => {
-  served["/feed.xml"] = {
+  served.set("/feed.xml", {
     type: "application/rss+xml",
     body: `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -108,7 +108,7 @@ const feedLists = (...items: string[]) => {
     ${items.join("\n")}
   </channel>
 </rss>`,
-  };
+  });
 };
 
 // What the model answers.
@@ -159,9 +159,9 @@ let userId: string;
 let feedId: number;
 
 beforeEach(async () => {
-  served = {};
+  served = new Map();
   requested = [];
-  beforeAnswering = {};
+  beforeAnswering = new Map();
   feedLists();
   userId = (await createUser()).id;
   feedId = (await createFeed({ userId, link: `${baseUrl}/feed.xml` })).id;
@@ -396,7 +396,7 @@ describe("ingestFeed", () => {
   });
 
   it("fails and keeps the last fetch time when the link serves no feed", async () => {
-    served["/feed.xml"] = { type: "text/html", body: "<p>Not a feed</p>" };
+    served.set("/feed.xml", { type: "text/html", body: "<p>Not a feed</p>" });
 
     await expect(ingestFeed(feedId)).rejects.toThrow("Unable to parse feed.");
 
@@ -525,8 +525,9 @@ describe("ingestArticle", () => {
 
   it("writes no Lead for an article deleted while its Source was scraped", async () => {
     const article = await listedArticle("/deleted");
-    beforeAnswering["/deleted"] = () =>
-      prisma.article.delete({ where: { id: article.id } });
+    beforeAnswering.set("/deleted", () =>
+      prisma.article.delete({ where: { id: article.id } }),
+    );
     const model = writing(lead());
 
     expect(await ingestArticle(article.id)).toBeNull();
