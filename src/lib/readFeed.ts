@@ -16,9 +16,11 @@ export type FeedItem = {
   /**
    * Where this article was stored before htmlparser2 12, which reads an Atom
    * entry's link as its alternate link where earlier versions took the entry's
-   * first <link> whatever its rel. Null unless the two differ. Ingest moves an
-   * article found under it rather than storing the entry twice; once every
-   * feed has been refreshed on 12, nothing is found under it again.
+   * first <link> at any depth, whatever its rel. Null unless the two differ.
+   *
+   * An entry points another relation at an unrelated article often enough —
+   * rel="related" and rel="via" are for exactly that — so this alone does not
+   * identify the article: Ingest moves one only when its title matches too.
    */
   formerLink: string | null;
 };
@@ -37,9 +39,11 @@ export type ReadFeed = {
 // link carrying stray whitespace still finds its match.
 const collapseWhitespace = (value: string) => value.replace(/\s+/g, " ").trim();
 
-// Every string a feed reports goes through this: the parser leaves the
-// punctuation publishers write as numeric references 128 to 159 as invisible
-// control characters.
+// Metadata read from the second parse, and the lookup keys both sides are
+// matched on, go through this: the parser leaves the punctuation publishers
+// write as numeric references 128 to 159 as invisible control characters. The
+// title and description are mapped where they are reported; a link is
+// reported as the feed writes it.
 const feedText = (value: string) =>
   collapseWhitespace(restoreWindows1252(value));
 
@@ -66,6 +70,11 @@ const firstChildText = (children: AnyNode[], tagName: string) => {
 
 // RFC 4287 also writes the alternate relation as this IANA URI.
 const ATOM_ALTERNATE = "http://www.iana.org/assignments/relation/alternate";
+
+// The rule htmlparser2 read an Atom entry by before 12: the first <link> at
+// any depth, which reaches one nested in a <source>, and its href as written.
+const formerAtomLink = (children: AnyNode[]) =>
+  DomUtils.getElementsByTagName("link", children, true, 1)[0]?.attribs.href;
 
 // The article an Atom entry points to: the first <link> whose rel is absent,
 // "alternate" or the IANA URI spelling it, else the first <link>. An entry
@@ -125,11 +134,7 @@ const extractItemMetadata = (feedSource: string) => {
 
   const metadataByItemLink = new Map<
     string,
-    {
-      commentsLink: string | null;
-      author: string | null;
-      formerLink: string | null;
-    }
+    Pick<FeedItem, "commentsLink" | "author" | "formerLink">
   >();
   for (const item of items) {
     // RSS puts the target in the <link>'s text, Atom in the href attribute of
@@ -139,16 +144,15 @@ const extractItemMetadata = (feedSource: string) => {
     const link = text ?? atomLink(item.children);
     if (!link) continue;
 
-    // The rule htmlparser2 read this entry by before 12: the first <link>,
-    // whatever its rel.
-    const former =
-      text ?? childElements(item.children, "link")[0]?.attribs.href;
+    const former = text ?? formerAtomLink(item.children);
     const key = feedText(link);
 
     metadataByItemLink.set(key, {
       commentsLink: firstChildText(item.children, "comments"),
       author: extractAuthor(item.children) ?? feedAuthor,
-      formerLink: former && feedText(former) !== key ? feedText(former) : null,
+      // Reported as the feed writes it, which is how it was stored, and
+      // compared in the form the keys are matched on.
+      formerLink: former && feedText(former) !== key ? former : null,
     });
   }
 
