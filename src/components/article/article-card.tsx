@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  dismissArticle,
-  markArticleAsUnread,
-} from "@/app/feed/article-actions";
 import ArticleCardActions from "@/components/article/article-card-actions";
 import ArticleMeta from "@/components/article/article-meta";
-import { saveForLater } from "@/components/article/toggle-read-later-button";
+import { triage } from "@/components/article/triage";
 import IntlRelativeTime from "@/components/intl-relative-time";
 import {
   Card,
@@ -44,7 +40,7 @@ const ArticleCard = (props: ArticleCardProps) => {
     }
   }, [props.selected]);
 
-  const createHotkeyHandler = (handler: () => Promise<void> | void) => () => {
+  const createHotkeyHandler = (handler: () => void) => () => {
     if (props.selected) {
       handler();
     }
@@ -62,16 +58,14 @@ const ArticleCard = (props: ArticleCardProps) => {
   useHotkeys(
     "v",
     createHotkeyHandler(() => {
-      window.open(props.article.link, "_blank");
+      triage(props.article, "readNow");
     }),
   );
 
   useHotkeys(
     "l",
-    createHotkeyHandler(async () => {
-      if (props.article.status !== "READ_LATER") {
-        await saveForLater(props.article);
-      }
+    createHotkeyHandler(() => {
+      triage(props.article, "saveForLater");
     }),
   );
 
@@ -95,12 +89,8 @@ const ArticleCard = (props: ArticleCardProps) => {
 
   useHotkeys(
     "m",
-    createHotkeyHandler(async () => {
-      if (isInInbox(props.article.status)) {
-        await dismissArticle(props.article.id);
-      } else {
-        await markArticleAsUnread(props.article.id);
-      }
+    createHotkeyHandler(() => {
+      triage(props.article, "dismissOrRestore");
     }),
   );
 

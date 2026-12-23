@@ -1,4 +1,4 @@
-import { starArticle, unstarArticle } from "@/app/feed/article-actions";
+import { triage, triageActionFor } from "@/components/article/triage";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -8,7 +8,8 @@ import {
 } from "@/components/ui/tooltip";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import { StarIcon } from "lucide-react";
-import { toast } from "sonner";
+
+const LABELS = { star: "Star", unstar: "Unstar" } as const;
 
 const ToggleStarredButton = ({
   article,
@@ -17,29 +18,7 @@ const ToggleStarredButton = ({
   article: CardArticle;
   variant?: "secondary" | "ghost";
 }) => {
-  const handleStarClick = async () => {
-    await starArticle(article.id);
-
-    toast("Article Starred", {
-      description: <span className="italic">{article.title}</span>,
-      action: {
-        label: "Undo",
-        onClick: async () => await unstarArticle(article.id),
-      },
-    });
-  };
-
-  const handleUnstarClick = async () => {
-    await unstarArticle(article.id);
-
-    toast("Article Unstarred", {
-      description: <span className="italic">{article.title}</span>,
-      action: {
-        label: "Undo",
-        onClick: async () => await starArticle(article.id),
-      },
-    });
-  };
+  const action = triageActionFor(article, "toggleStar");
 
   return (
     <TooltipProvider>
@@ -49,16 +28,17 @@ const ToggleStarredButton = ({
             <Button
               variant={variant}
               size="icon"
-              onClick={article.starred ? handleUnstarClick : handleStarClick}
+              onClick={() => triage(article, "toggleStar")}
               className="cursor-pointer"
+              aria-label={LABELS[action]}
             />
           }
         >
           <StarIcon
-            className={`size-4 ${article.starred ? "fill-current" : "fill-transparent"}`}
+            className={`size-4 ${action === "unstar" ? "fill-current" : "fill-transparent"}`}
           />
         </TooltipTrigger>
-        <TooltipContent>{article.starred ? "Unstar" : "Star"}</TooltipContent>
+        <TooltipContent>{LABELS[action]}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

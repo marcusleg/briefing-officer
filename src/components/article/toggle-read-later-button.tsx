@@ -1,8 +1,4 @@
-import {
-  markArticleAsReadLater,
-  markArticleAsUnread,
-  undoArticleStatusChange,
-} from "@/app/feed/article-actions";
+import { triage, triageActionFor } from "@/components/article/triage";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -12,20 +8,11 @@ import {
 } from "@/components/ui/tooltip";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import { BookmarkIcon } from "lucide-react";
-import { toast } from "sonner";
 
-/** Saves the article for later and offers an Undo, as the button and "l" do. */
-export const saveForLater = async (article: CardArticle) => {
-  const previous = await markArticleAsReadLater(article.id);
-
-  toast("Article Added To Read Later", {
-    description: <span className="italic">{article.title}</span>,
-    action: {
-      label: "Undo",
-      onClick: () => undoArticleStatusChange(article.id, previous),
-    },
-  });
-};
+const LABELS = {
+  saveForLater: "Read Later",
+  removeFromReadLater: "Remove from Read Later",
+} as const;
 
 const ToggleReadLaterButton = ({
   article,
@@ -34,19 +21,7 @@ const ToggleReadLaterButton = ({
   article: CardArticle;
   variant?: "secondary" | "ghost";
 }) => {
-  const isReadLater = article.status === "READ_LATER";
-
-  const handleRemoveFromReadLaterClick = async () => {
-    const previous = await markArticleAsUnread(article.id);
-
-    toast("Article Removed From Read Later", {
-      description: <span className="italic">{article.title}</span>,
-      action: {
-        label: "Undo",
-        onClick: () => undoArticleStatusChange(article.id, previous),
-      },
-    });
-  };
+  const action = triageActionFor(article, "toggleReadLater");
 
   return (
     <TooltipProvider>
@@ -56,23 +31,17 @@ const ToggleReadLaterButton = ({
             <Button
               variant={variant}
               size="icon"
-              onClick={
-                isReadLater
-                  ? handleRemoveFromReadLaterClick
-                  : () => saveForLater(article)
-              }
+              onClick={() => triage(article, "toggleReadLater")}
               className="cursor-pointer"
-              aria-label={isReadLater ? "Remove from Read Later" : "Read Later"}
+              aria-label={LABELS[action]}
             />
           }
         >
           <BookmarkIcon
-            className={`size-4 ${isReadLater ? "fill-current" : "fill-transparent"}`}
+            className={`size-4 ${action === "removeFromReadLater" ? "fill-current" : "fill-transparent"}`}
           />
         </TooltipTrigger>
-        <TooltipContent>
-          {isReadLater ? "Remove from Read Later" : "Read Later"}
-        </TooltipContent>
+        <TooltipContent>{LABELS[action]}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

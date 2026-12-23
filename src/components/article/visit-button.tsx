@@ -1,5 +1,6 @@
 "use client";
 
+import { readNowLink } from "@/components/article/triage";
 import { buttonVariants } from "@/components/ui/button";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
@@ -14,8 +15,7 @@ interface VisitButtonProps {
 const VisitButton = ({ article, className }: VisitButtonProps) => {
   return (
     <Link
-      href={article.link}
-      referrerPolicy="no-referrer"
+      {...readNowLink(article)}
       className={cn(
         buttonVariants({ variant: "secondary" }),
         className ?? "justify-start text-sm",

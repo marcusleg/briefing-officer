@@ -116,7 +116,8 @@ inbox and is kept at least until the reader dismisses it.
 _Avoid_: Bookmarked, parked
 
 **Read Now**:
-To open an article's **Source** to read it, leaving its status as it is.
+To open an article's **Source** in a new tab to read it, leaving its status as
+it is.
 _Avoid_: Open source, visit
 
 **Swipe**:
