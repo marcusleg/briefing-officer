@@ -97,8 +97,12 @@ describe("SpeechRequestWindow", () => {
   });
 
   it("looks ahead from the playing sentence when a later one is needed next", async () => {
-    const { requested, window } = createWindow(6);
+    const { requested, requests, window } = createWindow(6);
 
+    window.fill(2, 1);
+    expect(requested()).toEqual(["2", "3"]);
+
+    await requests[0].respond("two");
     window.fill(2, 1);
     expect(requested()).toEqual(["2", "3"]);
   });
