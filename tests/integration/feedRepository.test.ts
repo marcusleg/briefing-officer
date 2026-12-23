@@ -609,6 +609,17 @@ describe("feedRepository.removeFeedFilter", () => {
   });
 });
 
+describe("feedRepository keyword changes", () => {
+  it("refresh no list, whether a keyword is added or removed", async () => {
+    const feed = await createFeed({ userId });
+
+    await addFeedFilter(userId, feed.id, "DISINTEREST", "kernel");
+    await removeFeedFilter(userId, feed.id, "DISINTEREST", "kernel");
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
 describe("feedRepository ownership", () => {
   const feedInput = (feedCategoryId?: number) => ({
     title: "Title",

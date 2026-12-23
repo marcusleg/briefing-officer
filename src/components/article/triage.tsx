@@ -1,7 +1,9 @@
 "use client";
 
+import { addFeedFilter, removeFeedFilter } from "@/app/feed/actions";
 import {
   dismissArticle,
+  markArticleAsNotInteresting,
   markArticleAsReadLater,
   markArticleAsUnread,
   starArticle,
@@ -9,8 +11,11 @@ import {
   unstarArticle,
 } from "@/app/feed/article-actions";
 import type { ArticleStatus } from "@/generated/prisma/client";
+import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { isInInbox } from "@/lib/article";
 import type { CardArticle } from "@/lib/repository/articleRepository";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 
 /**
@@ -18,6 +23,9 @@ import { toast } from "sonner";
  * reader made; this module does the rest: which action that is for the
  * article as it stands, the call to the server, the toast with its Undo, and
  * the error toast when the server refuses.
+ *
+ * {@link triage} carries out every choice but Not Interested, which stays with
+ * the reader to teach the feed's filter: {@link useNotInterested}.
  */
 
 /** What an article needs to be triaged. */
@@ -127,11 +135,14 @@ const CHANGES: Record<Exclude<TriageAction, "readNow">, Change> = {
   },
 };
 
+/** Undoes a change and resolves to whether the server did. */
 const undo = async (revert: () => Promise<void>) => {
   try {
     await revert();
+    return true;
   } catch {
     toast.error("An error occurred undoing the change.");
+    return false;
   }
 };
 
@@ -196,4 +207,132 @@ export const triage = async <Choice extends TriageChoice>(
   if (action === null) return null;
 
   return (await carryOut(article, action)) ? action : null;
+};
+
+type KeywordSuggestions =
+  | { status: "generating" }
+  | { status: "ready"; suggestions: string[] }
+  | { status: "unavailable" };
+
+/** Not Interested on one article, and the keyword suggestions it opens. */
+export interface NotInterested {
+  /**
+   * Whether to offer the button. A filtered article has nothing left to mark,
+   * but keeps its button for as long as the suggestions are open.
+   */
+  offered: boolean;
+  /** Whether the keyword suggestions are open. */
+  open: boolean;
+  suggestions: KeywordSuggestions;
+  /** The keywords added to the feed's filter since the article was marked. */
+  added: string[];
+  /**
+   * What the button and `x` do: marks the article Not Interested and opens the
+   * suggestions or, when they are open, closes them. Never rejects.
+   */
+  choose: () => Promise<void>;
+  /** Closes the suggestions; the article stays filtered. */
+  close: () => void;
+  /**
+   * Gives the article back the status it held and closes the suggestions. The
+   * keywords added stay. Never rejects.
+   */
+  undo: () => Promise<void>;
+  /** Makes `next` the keywords added, in the feed's filter too. */
+  changeKeywords: (next: string[]) => Promise<void>;
+}
+
+/** Closes the suggestions opened last, if they still are. */
+let closeLastOpened = () => {};
+
+/**
+ * Not Interested for the article a card or a page shows. Call it once there
+ * and hand the result to every input, so they share one set of suggestions.
+ *
+ * When the article lists refresh: not when the article is marked, nor when a
+ * keyword is added or removed, but once the suggestions close. A refresh drops
+ * the filtered article from the inbox, and its card would take the open
+ * suggestions with it. The server actions behind these steps therefore
+ * revalidate nothing, and closing refreshes instead. Undo is the exception: its
+ * server action revalidates the lists, so it closes the suggestions without
+ * another refresh.
+ *
+ * Only one article's suggestions are open at a time. A click outside them has
+ * closed them already, but `x` on another article has not, so marking that one
+ * closes them. That skips the refresh, which would drop the other article too:
+ * the lists refresh once its suggestions close.
+ */
+export const useNotInterested = (article: CardArticle): NotInterested => {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [previousStatus, setPreviousStatus] = useState(article.status);
+  const [suggestions, setSuggestions] = useState<KeywordSuggestions>({
+    status: "generating",
+  });
+  const [added, setAdded] = useState<string[]>([]);
+  const offered = open || article.status !== "FILTERED";
+
+  const close = () => {
+    setOpen(false);
+    router.refresh();
+  };
+
+  const mark = async () => {
+    closeLastOpened();
+    closeLastOpened = () => setOpen(false);
+    setOpen(true);
+    // Holds until the server reports the status, for an Undo clicked sooner.
+    setPreviousStatus(article.status);
+    setSuggestions({ status: "generating" });
+    setAdded([]);
+
+    try {
+      setPreviousStatus(await markArticleAsNotInteresting(article.id));
+    } catch {
+      toast.error("An error occurred marking the article as not interested.");
+      close();
+      return;
+    }
+
+    try {
+      const generated = await suggestFilterKeywords(article.id);
+      setSuggestions({ status: "ready", suggestions: generated });
+    } catch {
+      // Not an error the reader has to act on: they can still type a keyword
+      // of their own, and the article is already filtered.
+      setSuggestions({ status: "unavailable" });
+    }
+  };
+
+  return {
+    offered,
+    open,
+    suggestions,
+    added,
+    choose: async () => {
+      if (open) close();
+      else if (offered) await mark();
+    },
+    close,
+    undo: async () => {
+      const undone = await undo(() =>
+        undoArticleStatusChange(article.id, previousStatus),
+      );
+      if (undone) setOpen(false);
+    },
+    changeKeywords: async (next) => {
+      const inserted = next.find((entry) => !added.includes(entry));
+      const removed = added.find((entry) => !next.includes(entry));
+
+      setAdded(next);
+
+      if (inserted) {
+        await addFeedFilter(article.feed.id, "DISINTEREST", inserted);
+      }
+
+      if (removed) {
+        await removeFeedFilter(article.feed.id, "DISINTEREST", removed);
+      }
+    },
+  };
 };

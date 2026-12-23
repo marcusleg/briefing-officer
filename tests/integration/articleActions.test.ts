@@ -89,6 +89,16 @@ describe("article actions", () => {
     expect(await refreshedBy(starArticle)).toEqual(byStatusChange);
     expect(await refreshedBy(unstarArticle)).toEqual(byStatusChange);
   });
+
+  it("refreshes no list for Not Interested, but does for its undo", async () => {
+    const article = await createArticle({ userId, feedId });
+
+    await markArticleAsNotInteresting(article.id);
+    expect(revalidatePath).not.toHaveBeenCalled();
+
+    await undoArticleStatusChange(article.id, "UNREAD");
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/feed", "layout");
+  });
 });
 
 describe("article actions ownership", () => {

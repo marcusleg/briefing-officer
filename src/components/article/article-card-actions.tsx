@@ -6,6 +6,7 @@ import NotInterestedButton from "@/components/article/not-interested-button";
 import TextSummaryButton from "@/components/article/text-summary-button";
 import ToggleReadLaterButton from "@/components/article/toggle-read-later-button";
 import ToggleStarredButton from "@/components/article/toggle-starred-button";
+import type { NotInterested } from "@/components/article/triage";
 import VisitButton from "@/components/article/visit-button";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ import { ClockIcon } from "lucide-react";
 
 interface ArticleCardActionsProps {
   article: CardArticle;
+  notInterested: NotInterested;
   /** The page rendering this row, so it can suppress its own entry. */
   currentPage?: "text-summary";
   onAfterDismiss?: () => void;
@@ -27,16 +29,24 @@ const ReadingTimeLabel = ({ readingTime }: { readingTime: string }) => (
 
 const IconActions = ({
   article,
+  notInterested,
+  suggestionsIn,
   variant,
 }: {
   article: CardArticle;
+  notInterested: NotInterested;
+  suggestionsIn: "sheet" | "popover";
   variant?: "ghost";
 }) => (
   <>
     <ToggleReadLaterButton article={article} variant={variant} />
     <ToggleStarredButton article={article} variant={variant} />
-    {article.status !== "FILTERED" && (
-      <NotInterestedButton article={article} variant={variant} />
+    {notInterested.offered && (
+      <NotInterestedButton
+        notInterested={notInterested}
+        suggestionsIn={suggestionsIn}
+        variant={variant}
+      />
     )}
     <CommentsButton article={article} variant={variant} />
   </>
@@ -84,7 +94,12 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
       <div className="flex w-full items-center gap-2 md:hidden">
         {readingTime && <ReadingTimeLabel readingTime={readingTime} />}
         <div className="grow" />
-        <IconActions article={props.article} variant="ghost" />
+        <IconActions
+          article={props.article}
+          notInterested={props.notInterested}
+          suggestionsIn="sheet"
+          variant="ghost"
+        />
       </div>
 
       {/* Mobile: row 2 — full-width labeled buttons */}
@@ -104,7 +119,11 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
       <div className="hidden md:flex md:w-full md:items-center md:gap-2">
         {readingTime && <ReadingTimeLabel readingTime={readingTime} />}
         <div className="grow" />
-        <IconActions article={props.article} />
+        <IconActions
+          article={props.article}
+          notInterested={props.notInterested}
+          suggestionsIn="popover"
+        />
         <LabelledActions
           article={props.article}
           className="cursor-pointer justify-start text-sm"

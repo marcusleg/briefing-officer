@@ -394,6 +394,9 @@ export const getFeedFilters = async (userId: string, feedId: number) => {
  * existing rows of the same kind is checked in JavaScript first — matching
  * how `dedupeKeywords` in feedFilters.ts already treats "Politics" and
  * "politics" as the same entry elsewhere in this feature.
+ *
+ * Revalidates nothing: `useNotInterested` in `@/components/article/triage` says
+ * when the lists refresh.
  */
 export const addFeedFilter = async (
   userId: string,
@@ -419,15 +422,9 @@ export const addFeedFilter = async (
     create: { feedId, kind, text },
     update: {},
   });
-
-  // Deliberately does not revalidate: the only caller keeps a popover open
-  // over the article that triggered this filter, so the reader can add more
-  // keywords or use Undo. Revalidating here would refresh the inbox list out
-  // from under it — the article drops out of the UNREAD query, its
-  // ArticleCard unmounts, and the popover vanishes mid-interaction. The
-  // caller revalidates itself once the popover closes instead.
 };
 
+/** Revalidates nothing, like {@link addFeedFilter}. */
 export const removeFeedFilter = async (
   userId: string,
   feedId: number,
@@ -437,8 +434,4 @@ export const removeFeedFilter = async (
   await getFeedOrThrow(userId, feedId);
 
   await prisma.feedFilter.deleteMany({ where: { feedId, kind, text } });
-
-  // Deliberately does not revalidate — same reasoning as addFeedFilter above:
-  // the only caller keeps a popover open over the affected article, and
-  // revalidating would unmount it mid-interaction.
 };
