@@ -207,6 +207,17 @@ describe.each([
 });
 
 describe("Not Interested", () => {
+  /** Leaves the first marking unanswered; returns what makes it a refusal. */
+  const refuseFirstMarkingLater = () => {
+    let refuse = () => {};
+    vi.mocked(markArticleAsNotInteresting).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        refuse = () => reject(new Error("refused"));
+      }),
+    );
+    return () => refuse();
+  };
+
   const listTwo = () =>
     render(
       <ArticleList articles={[article, { ...article, id: 2, title: "Two" }]} />,
@@ -269,17 +280,12 @@ describe("Not Interested", () => {
   });
 
   it("leaves the suggestions of another article alone when a refusal arrives late", async () => {
-    let refuse = (_: Error) => {};
-    vi.mocked(markArticleAsNotInteresting).mockReturnValueOnce(
-      new Promise((_, reject) => {
-        refuse = reject;
-      }),
-    );
+    const refuse = refuseFirstMarkingLater();
     listTwo();
     await pressX();
     await pressX();
 
-    refuse(new Error("refused"));
+    refuse();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
     await expectSuggestionsIn(popover());
@@ -292,19 +298,14 @@ describe("Not Interested", () => {
   });
 
   it("keeps the suggestions of a later marking when an earlier one is refused", async () => {
-    let refuse = (_: Error) => {};
-    vi.mocked(markArticleAsNotInteresting).mockReturnValueOnce(
-      new Promise((_, reject) => {
-        refuse = reject;
-      }),
-    );
+    const refuse = refuseFirstMarkingLater();
     list();
     await pressX();
     await userEvent.keyboard("x");
     await expectClosed();
     await userEvent.keyboard("x");
 
-    refuse(new Error("refused"));
+    refuse();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
     await expectSuggestionsIn(popover());
