@@ -25,6 +25,22 @@ describe("parseOpml", () => {
     ]);
   });
 
+  it("reads the punctuation behind numeric references 128 to 159", () => {
+    const { entries } = parseOpml(
+      wrap(
+        `<outline text="Jane&#146;s Blog" xmlUrl="https://one.example/feed"/>`,
+      ),
+    );
+
+    expect(entries).toEqual([
+      {
+        title: "Jane’s Blog",
+        xmlUrl: "https://one.example/feed",
+        category: null,
+      },
+    ]);
+  });
+
   it("uses the enclosing folder as the category", () => {
     const { entries } = parseOpml(
       wrap(

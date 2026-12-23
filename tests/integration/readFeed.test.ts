@@ -204,6 +204,25 @@ describe("readFeed", () => {
     ]);
   });
 
+  it("reads the punctuation behind numeric references 128 to 159", async () => {
+    const feed = await read(
+      rss(
+        `<item>
+          <title>It&#146;s 5&#150;6 &#x93;degrees&#x94;</title>
+          <link>https://example.com/1</link>
+          <description>Caf&#233;s open &#150; briefly</description>
+          <pubDate>${published.toUTCString()}</pubDate>
+          <author>Jane Doe &#150; editor</author>
+        </item>`,
+      ),
+    );
+
+    const [item] = feed!.items;
+    expect(item.title).toBe("It’s 5–6 “degrees”");
+    expect(item.description).toBe("Cafés open – briefly");
+    expect(item.author).toBe("Jane Doe – editor");
+  });
+
   it("takes the alternate link of an Atom entry that lists another first", async () => {
     const [item] = await readItems(
       atom(
