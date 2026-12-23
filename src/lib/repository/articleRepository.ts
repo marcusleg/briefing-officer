@@ -13,9 +13,9 @@ import readingTime from "reading-time";
  */
 
 /**
- * An article as its card and the buttons on it render it. All of it is sent to
- * the browser, so it says what they need to know about the Article Text and
- * never holds the text itself.
+ * An article as its card, its text summary page and the buttons on both render
+ * it. All of it is sent to the browser, so it says what they need to know about
+ * the Article Text and never holds the text itself.
  */
 export interface CardArticle {
   id: number;
@@ -33,7 +33,7 @@ export interface CardArticle {
   author: string | null;
   /** The lead's text, or null until it is written. */
   lead: string | null;
-  /** Whether there is any Article Text to write a lead or summary from. */
+  /** Whether there is any Article Text to write a lead or text summary from. */
   hasText: boolean;
   /** Such as "4 min read", or null when the article was never scraped. */
   readingTime: string | null;
