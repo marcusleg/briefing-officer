@@ -1,13 +1,11 @@
 import MainNavigation from "@/components/navigation/main-navigation";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { countArticles } from "@/lib/repository/articleRepository";
-import { getNumberOfUnreadArticles } from "@/lib/repository/statsRepository";
+import {
+  type ArticleView,
+  countArticles,
+} from "@/lib/repository/articleRepository";
 import { render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-
-vi.mock("@/lib/repository/statsRepository", () => ({
-  getNumberOfUnreadArticles: vi.fn().mockResolvedValue(0),
-}));
 
 vi.mock("@/lib/repository/articleRepository", () => ({
   countArticles: vi.fn().mockResolvedValue(0),
@@ -29,8 +27,15 @@ it("ends the main links with Manage Feeds, after Chat", async () => {
 });
 
 it("badges All Feeds with the unread count and Read Later with its own", async () => {
-  vi.mocked(getNumberOfUnreadArticles).mockResolvedValueOnce(5);
-  vi.mocked(countArticles).mockResolvedValueOnce(2);
+  const counts: Partial<Record<ArticleView, number>> = {
+    unread: 5,
+    readLater: 2,
+  };
+  const countView = async (_userId: string, view: ArticleView) =>
+    counts[view] ?? 0;
+  vi.mocked(countArticles)
+    .mockImplementationOnce(countView)
+    .mockImplementationOnce(countView);
 
   render(<SidebarProvider>{await MainNavigation()}</SidebarProvider>);
 
