@@ -268,6 +268,48 @@ describe("Not Interested", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it("leaves the suggestions of another article alone when a refusal arrives late", async () => {
+    let refuse = (_: Error) => {};
+    vi.mocked(markArticleAsNotInteresting).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    listTwo();
+    await pressX();
+    await pressX();
+
+    refuse(new Error("refused"));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    await expectSuggestionsIn(popover());
+    expect(refresh).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Escape}");
+
+    await expectClosed();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the suggestions of a later marking when an earlier one is refused", async () => {
+    let refuse = (_: Error) => {};
+    vi.mocked(markArticleAsNotInteresting).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    list();
+    await pressX();
+    await userEvent.keyboard("x");
+    await expectClosed();
+    await userEvent.keyboard("x");
+
+    refuse(new Error("refused"));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    await expectSuggestionsIn(popover());
+  });
+
   it("undoes to the status held before the first marking on coming back to an article", async () => {
     vi.mocked(markArticleAsNotInteresting)
       .mockResolvedValueOnce("READ_LATER")
