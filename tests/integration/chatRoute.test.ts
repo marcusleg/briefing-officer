@@ -47,6 +47,25 @@ const streamOf = (chunks: LanguageModelV4StreamPart[]) => ({
   stream: simulateReadableStream({ chunks }),
 });
 
+const textAnswer = (text: string) =>
+  streamOf([
+    { type: "text-start", id: "t1" },
+    { type: "text-delta", id: "t1", delta: text },
+    { type: "text-end", id: "t1" },
+    {
+      type: "finish",
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+    },
+  ]);
+
+/** A model that answers one question with the given text. */
+const answering = (text: string) =>
+  new MockLanguageModelV4({
+    modelId: "mock-model",
+    doStream: [textAnswer(text)],
+  });
+
 const chatRequest = (body: unknown) =>
   new Request("http://localhost/api/chat", {
     method: "POST",
@@ -311,18 +330,6 @@ describe("POST /api/chat", () => {
       },
     ]);
 
-  const textAnswer = (text: string) =>
-    streamOf([
-      { type: "text-start", id: "t1" },
-      { type: "text-delta", id: "t1", delta: text },
-      { type: "text-end", id: "t1" },
-      {
-        type: "finish",
-        finishReason: { unified: "stop", raw: undefined },
-        usage,
-      },
-    ]);
-
   it("changes the articles right away and lets the model confirm it", async () => {
     const feedId = (await createFeed({ userId })).id;
     const article = await createArticle({ userId, feedId });
@@ -481,24 +488,6 @@ describe("POST /api/chat", () => {
   });
 });
 
-/** A model that answers one question in one sentence. */
-const answer = () =>
-  new MockLanguageModelV4({
-    modelId: "mock-model",
-    doStream: [
-      streamOf([
-        { type: "text-start", id: "t1" },
-        { type: "text-delta", id: "t1", delta: "Alphabet grew." },
-        { type: "text-end", id: "t1" },
-        {
-          type: "finish",
-          finishReason: { unified: "stop", raw: undefined },
-          usage,
-        },
-      ]),
-    ],
-  });
-
 describe("POST /api/chat and the reader's feeds", () => {
   it("lists them in the instructions regardless of case, uncategorized last", async () => {
     const zoo = await createCategory({ userId, name: "Zoo" });
@@ -520,7 +509,7 @@ describe("POST /api/chat and the reader's feeds", () => {
       feedCategoryId: art.id,
     });
     const loose = await createFeed({ userId, title: "Loose" });
-    const model = answer();
+    const model = answering("Alphabet grew.");
     substituteLanguageModel(model);
 
     const response = await POST(chatRequest(question("Alphabet news?")));
@@ -540,7 +529,7 @@ describe("POST /api/chat and the reader's feeds", () => {
 
 describe("POST /api/chat with the voice flag", () => {
   it("asks for an answer written to be heard", async () => {
-    const model = answer();
+    const model = answering("Alphabet grew.");
     substituteLanguageModel(model);
 
     const response = await POST(
@@ -555,7 +544,7 @@ describe("POST /api/chat with the voice flag", () => {
   });
 
   it("keeps the normal answer style for a typed question", async () => {
-    const model = answer();
+    const model = answering("Alphabet grew.");
     substituteLanguageModel(model);
 
     const response = await POST(
@@ -571,7 +560,7 @@ describe("POST /api/chat with the voice flag", () => {
 
   it("lowers a configured effort above low for a spoken answer", async () => {
     configured.effort = "high";
-    const model = answer();
+    const model = answering("Alphabet grew.");
     substituteLanguageModel(model);
 
     const response = await POST(
@@ -584,7 +573,7 @@ describe("POST /api/chat with the voice flag", () => {
 
   it("keeps the configured effort for a typed answer", async () => {
     configured.effort = "high";
-    const model = answer();
+    const model = answering("Alphabet grew.");
     substituteLanguageModel(model);
 
     const response = await POST(
@@ -607,23 +596,6 @@ describe("POST /api/chat with the voice flag", () => {
 });
 
 describe("POST /api/chat opened on an article", () => {
-  const answer = () =>
-    new MockLanguageModelV4({
-      modelId: "mock-model",
-      doStream: [
-        streamOf([
-          { type: "text-start", id: "t1" },
-          { type: "text-delta", id: "t1", delta: "### Key Facts" },
-          { type: "text-end", id: "t1" },
-          {
-            type: "finish",
-            finishReason: { unified: "stop", raw: undefined },
-            usage,
-          },
-        ]),
-      ],
-    });
-
   const withText = async (forUserId: string, text: string) => {
     const feedId = (await createFeed({ userId: forUserId })).id;
     const article = await createArticle({
@@ -639,7 +611,7 @@ describe("POST /api/chat opened on an article", () => {
 
   it("grounds the chat in the article's text", async () => {
     const article = await withText(userId, "Revenue rose 12 percent.");
-    const model = answer();
+    const model = answering("### Key Facts");
     substituteLanguageModel(model);
 
     const response = await POST(
