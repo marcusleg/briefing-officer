@@ -1,4 +1,4 @@
-import type { AnyNode, Element } from "domhandler";
+import { isTag, type AnyNode, type Element } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 
 /**
@@ -64,7 +64,7 @@ const attribute = (element: Element, name: string): string | undefined => {
 };
 
 const isOutline = (node: AnyNode): node is Element =>
-  DomUtils.isTag(node) && node.name.toLowerCase() === "outline";
+  isTag(node) && node.name.toLowerCase() === "outline";
 
 const hasTagName = (name: string) => (candidate: string) =>
   candidate.toLowerCase() === name;
