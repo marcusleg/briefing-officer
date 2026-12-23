@@ -164,6 +164,21 @@ describe("useServerSpeech", () => {
     expect(speech.createObjectURL).toHaveBeenCalledTimes(2);
   });
 
+  it("drops the requests before the sentence it jumps ahead to", () => {
+    const { speech, result } = startPlayback([
+      "One.",
+      "Two.",
+      "Three.",
+      "Four.",
+    ]);
+
+    act(() => result.current.playFrom(2));
+
+    expect(speech.requests[0].signal.aborted).toBe(true);
+    expect(speech.requests[1].signal.aborted).toBe(true);
+    expect(speech.requested().slice(2)).toEqual(["Three.", "Four."]);
+  });
+
   it("reports a pause, not an error, when the browser blocks autoplay", async () => {
     const { speech, result } = startPlayback(["One."]);
     FakeAudio.rejectNextPlay = "NotAllowedError";
