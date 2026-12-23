@@ -46,7 +46,7 @@ describe("worker", () => {
     await vi.waitFor(async () => {
       expect(await prisma.job.count()).toBe(0);
     });
-    expect(handler).toHaveBeenCalledWith(1);
+    expect(handler).toHaveBeenCalledWith(1, { isLastAttempt: false });
     expect(notifyUser).toHaveBeenCalledWith("user-1");
   });
 
@@ -139,6 +139,28 @@ describe("worker", () => {
       expect(job.lastError).toBe("boom");
     });
     expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it("tells the handler when a job is on its last attempt", async () => {
+    const handler = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    worker = createWorker(forEveryKind(handler), idle);
+    await prisma.job.create({
+      data: {
+        kind: "PROCESS_ARTICLE",
+        targetId: 1,
+        attempts: MAX_ATTEMPTS - 1,
+      },
+    });
+
+    await worker.start();
+
+    await vi.waitFor(async () => {
+      const [job] = await prisma.job.findMany();
+      expect(job.status).toBe("FAILED");
+    });
+    expect(handler).toHaveBeenCalledExactlyOnceWith(1, { isLastAttempt: true });
   });
 
   it("backs off a job left running by a previous process", async () => {

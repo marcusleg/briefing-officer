@@ -1,5 +1,5 @@
 import { Job, JobKind, Prisma } from "@/generated/prisma/client";
-import { backoffMs, MAX_ATTEMPTS } from "@/lib/jobs/config";
+import { backoffMs, isLastAttempt } from "@/lib/jobs/config";
 import prisma from "@/lib/prismaClient";
 
 const isUniqueViolation = (error: unknown) =>
@@ -169,7 +169,7 @@ export const failJob = async (job: Job, error: unknown) => {
   const attempts = job.attempts + 1;
   const lastError = error instanceof Error ? error.message : String(error);
 
-  if (attempts >= MAX_ATTEMPTS) {
+  if (isLastAttempt(job.attempts)) {
     await prisma.job.updateMany({
       where: { id: job.id },
       data: { status: "FAILED", attempts, lastError },
