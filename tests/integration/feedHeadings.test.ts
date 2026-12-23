@@ -70,6 +70,23 @@ describe("heading actions", () => {
   });
 });
 
+describe("another reader's", () => {
+  /** What Next.js throws for `notFound()`. */
+  const notFoundError = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
+
+  it("feed is not found", async () => {
+    const theirs = await createFeed({ userId: (await createUser()).id });
+
+    await expect(feedPage(theirs.id)).rejects.toMatchObject(notFoundError);
+  });
+
+  it("category is not found", async () => {
+    const theirs = await createCategory({ userId: (await createUser()).id });
+
+    await expect(categoryPage(theirs.id)).rejects.toMatchObject(notFoundError);
+  });
+});
+
 /** The props of the page's Dismiss older button. */
 const dismissOlderOn = (page: React.ReactNode) =>
   elements(page).find(({ type }) => type === DismissOlderButton)?.props;

@@ -4,16 +4,12 @@ import FeedTitle from "@/app/feed/feed-title";
 import NoFeedsMessage from "@/app/feed/no-feeds-message";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
 import TopNavigation from "@/components/navigation/top-navigation";
-import prisma from "@/lib/prismaClient";
+import { getLastFetched } from "@/lib/repository/feedRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 
 const MyFeeds = async () => {
-  const userId = await getUserId();
-
-  const feedCount = await prisma.feed.count({
-    where: { userId },
-  });
-  if (feedCount === 0) {
+  const lastFetched = await getLastFetched(await getUserId());
+  if (!lastFetched) {
     return (
       <div className="flex flex-col gap-4">
         <TopNavigation page="Feeds" />
@@ -22,12 +18,6 @@ const MyFeeds = async () => {
       </div>
     );
   }
-
-  const { lastFetched } = await prisma.feed.findFirstOrThrow({
-    select: { lastFetched: true },
-    where: { userId },
-    orderBy: { lastFetched: "desc" },
-  });
 
   return (
     <div className="flex flex-col gap-4">

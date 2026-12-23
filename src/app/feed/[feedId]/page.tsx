@@ -5,11 +5,11 @@ import DismissOlderButton from "@/app/feed/dismiss-older-button";
 import FeedTitle from "@/app/feed/feed-title";
 import RefreshButton from "@/app/feed/refresh-button";
 import TopNavigation from "@/components/navigation/top-navigation";
-import prisma from "@/lib/prismaClient";
 import {
   countArticles,
   type PageRequest,
 } from "@/lib/repository/articleRepository";
+import { getFeed } from "@/lib/repository/feedRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
@@ -27,9 +27,7 @@ const FeedById = async (props: FeedByIdProps) => {
 
   const userId = await getUserId();
 
-  const feed = await prisma.feed.findUnique({
-    where: { id: feedId, userId },
-  });
+  const feed = await getFeed(userId, feedId);
   if (!feed) {
     notFound();
   }

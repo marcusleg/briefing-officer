@@ -56,6 +56,19 @@ describe("text summary page", () => {
     expect(text(page)).not.toContain("Text summary unavailable");
   });
 
+  it("does not find another reader's article", async () => {
+    const other = await createUser();
+    const theirFeed = await createFeed({ userId: other.id });
+    const theirs = await createArticle({
+      userId: other.id,
+      feedId: theirFeed.id,
+    });
+
+    await expect(open(theirs.id)).rejects.toMatchObject({
+      digest: "NEXT_HTTP_ERROR_FALLBACK;404",
+    });
+  });
+
   it("explains instead of opening a chat when there is no article text", async () => {
     const article = await createArticle({ userId, feedId });
 

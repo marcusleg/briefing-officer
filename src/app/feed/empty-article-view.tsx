@@ -7,11 +7,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import prisma from "@/lib/prismaClient";
 import {
   countArticles,
   type ArticleView,
 } from "@/lib/repository/articleRepository";
+import { getFeedOrThrow } from "@/lib/repository/feedRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { articleCount } from "@/lib/utils";
 import {
@@ -161,10 +161,7 @@ const EmptyArticleView = async ({
   const feed =
     feedId === undefined
       ? undefined
-      : await prisma.feed.findUniqueOrThrow({
-          select: { title: true },
-          where: { id: feedId, userId: await getUserId() },
-        });
+      : await getFeedOrThrow(await getUserId(), feedId);
   const {
     icon: Icon,
     title,

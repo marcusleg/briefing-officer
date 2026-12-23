@@ -17,7 +17,11 @@ import {
   deleteCategory,
   deleteFeed,
   getCategories,
+  getCategory,
+  getFeed,
   getFeedFilters,
+  getFeedOrThrow,
+  getLastFetched,
   listFeedsByCategory,
   refreshCategoryFeeds,
   refreshFeed,
@@ -262,6 +266,60 @@ describe("feedRepository.deleteFeed", () => {
 
     expect(redirect).not.toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith("/feed", "layout");
+  });
+});
+
+describe("feedRepository lookups of one row", () => {
+  it("finds the reader's own feed and category", async () => {
+    const feed = await createFeed({ userId });
+    const category = await createCategory({ userId });
+
+    expect(await getFeed(userId, feed.id)).toMatchObject({ id: feed.id });
+    expect(await getFeedOrThrow(userId, feed.id)).toMatchObject({
+      id: feed.id,
+    });
+    expect(await getCategory(userId, category.id)).toMatchObject({
+      id: category.id,
+    });
+  });
+
+  it("finds neither a missing feed or category nor another reader's", async () => {
+    const other = await createUser();
+    const theirFeed = await createFeed({ userId: other.id });
+    const theirCategory = await createCategory({ userId: other.id });
+
+    for (const feedId of [theirFeed.id, 987_654]) {
+      expect(await getFeed(userId, feedId)).toBeNull();
+      await expect(getFeedOrThrow(userId, feedId)).rejects.toThrow(
+        "Feed not found",
+      );
+    }
+    for (const categoryId of [theirCategory.id, 987_654]) {
+      expect(await getCategory(userId, categoryId)).toBeNull();
+    }
+  });
+});
+
+describe("feedRepository.getLastFetched", () => {
+  it("is the latest fetch of the reader's own feeds", async () => {
+    const latest = new Date("2026-09-02T00:00:00Z");
+    const other = await createUser();
+    for (const [owner, lastFetched] of [
+      [userId, new Date("2026-09-01T00:00:00Z")],
+      [userId, latest],
+      [other.id, new Date("2026-09-03T00:00:00Z")],
+    ] as const) {
+      const { id } = await createFeed({ userId: owner });
+      await prisma.feed.update({ where: { id }, data: { lastFetched } });
+    }
+
+    expect(await getLastFetched(userId)).toEqual(latest);
+  });
+
+  it("is null for a reader without feeds, whatever others have", async () => {
+    await createFeed({ userId: (await createUser()).id });
+
+    expect(await getLastFetched(userId)).toBeNull();
   });
 });
 
@@ -607,6 +665,20 @@ describe("feedRepository ownership", () => {
       where: { id: feed.id },
     });
     expect(untouched.feedCategoryId).toBeNull();
+  });
+
+  it("updateFeed refuses a feed that belongs to someone else", async () => {
+    const other = await createUser();
+    const theirFeed = await createFeed({ userId: other.id, title: "Theirs" });
+
+    await expect(updateFeed(userId, theirFeed.id, feedInput())).rejects.toThrow(
+      "Feed not found",
+    );
+
+    const untouched = await prisma.feed.findUniqueOrThrow({
+      where: { id: theirFeed.id },
+    });
+    expect(untouched.title).toBe("Theirs");
   });
 
   it("createFeed refuses to file a feed under someone else's category", async () => {

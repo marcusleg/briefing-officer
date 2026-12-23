@@ -46,21 +46,35 @@ const filterRows = (
   })),
 ];
 
+/** One of the reader's feeds. Another reader's feed is null like a missing one. */
+export const getFeed = async (
+  userId: string,
+  feedId: number,
+  db: Prisma.TransactionClient = prisma,
+) => db.feed.findUnique({ where: { id: feedId, userId } });
+
 /**
- * Ownership guards. The server actions forward feed and category ids straight
- * from the client, so an id is only acted on once it is known to belong to the
- * reader. Someone else's row is reported exactly like a missing one.
+ * One of the reader's categories. Another reader's category is null like a
+ * missing one.
  */
-const ensureOwnFeed = async (feedId: number, userId: string) => {
-  const feed = await prisma.feed.findFirst({
-    where: { id: feedId, userId },
-    select: { id: true },
-  });
+export const getCategory = async (userId: string, categoryId: number) =>
+  prisma.feedCategory.findUnique({ where: { id: categoryId, userId } });
+
+/**
+ * One of the reader's feeds, for callers that cannot go on without it. The
+ * server actions forward feed and category ids straight from the client, so an
+ * id is only acted on once it is known to belong to the reader. Another
+ * reader's feed throws like a missing one.
+ */
+export const getFeedOrThrow = async (...args: Parameters<typeof getFeed>) => {
+  const feed = await getFeed(...args);
   if (!feed) {
     throw new Error("Feed not found");
   }
+  return feed;
 };
 
+/** Throws unless the category is the reader's, or there is none to check. */
 const ensureOwnCategory = async (
   categoryId: number | null | undefined,
   userId: string,
@@ -70,11 +84,7 @@ const ensureOwnCategory = async (
     return;
   }
 
-  const category = await prisma.feedCategory.findFirst({
-    where: { id: categoryId, userId },
-    select: { id: true },
-  });
-  if (!category) {
+  if (!(await getCategory(userId, categoryId))) {
     throw new Error("Category not found");
   }
 };
@@ -151,7 +161,7 @@ export const deleteFeed = async (userId: string, feedId: number) => {
  * learn about new articles over the event stream.
  */
 export const refreshFeed = async (userId: string, feedId: number) => {
-  await ensureOwnFeed(feedId, userId);
+  await getFeedOrThrow(userId, feedId);
 
   await enqueue("REFRESH_FEED", feedId);
   wakeWorker();
@@ -199,10 +209,7 @@ export const updateFeed = async (
 
   const linkChanged = await prisma.$transaction(
     async (tx: Prisma.TransactionClient) => {
-      const { link } = await tx.feed.findUniqueOrThrow({
-        where: { id: feedId, userId },
-        select: { link: true },
-      });
+      const { link } = await getFeedOrThrow(userId, feedId, tx);
       const linkChanged = link !== feed.link;
 
       await tx.feed.update({
@@ -237,6 +244,18 @@ export const updateFeed = async (
   await refreshFeed(userId, feedId);
 
   return { ok: true };
+};
+
+/**
+ * When the most recently fetched of the reader's feeds was fetched, or null
+ * when the reader has no feeds.
+ */
+export const getLastFetched = async (userId: string): Promise<Date | null> => {
+  const { _max } = await prisma.feed.aggregate({
+    _max: { lastFetched: true },
+    where: { userId },
+  });
+  return _max.lastFetched;
 };
 
 /** The reader's feed's icon, or null when there is none or no such feed. */
@@ -339,7 +358,7 @@ export const deleteCategory = async (userId: string, categoryId: number) => {
 };
 
 export const getFeedFilters = async (userId: string, feedId: number) => {
-  await ensureOwnFeed(feedId, userId);
+  await getFeedOrThrow(userId, feedId);
 
   const filters = await prisma.feedFilter.findMany({
     where: { feedId },
@@ -374,7 +393,7 @@ export const addFeedFilter = async (
   kind: FeedFilterKind,
   text: string,
 ) => {
-  await ensureOwnFeed(feedId, userId);
+  await getFeedOrThrow(userId, feedId);
 
   const existing = await prisma.feedFilter.findMany({
     where: { feedId, kind },
@@ -407,7 +426,7 @@ export const removeFeedFilter = async (
   kind: FeedFilterKind,
   text: string,
 ) => {
-  await ensureOwnFeed(feedId, userId);
+  await getFeedOrThrow(userId, feedId);
 
   await prisma.feedFilter.deleteMany({ where: { feedId, kind, text } });
 
