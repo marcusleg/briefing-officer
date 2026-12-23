@@ -1,5 +1,11 @@
 {
   "skills": {
+    "declaude": {
+      "computedHash": "8d081bd0c450b78607de12f3be2d0e2794c16b6b71a76dce69b16c49dcf71438",
+      "skillPath": "skills/declaude/SKILL.md",
+      "source": "marcusleg/skills",
+      "sourceType": "github"
+    },
     "foreman": {
       "computedHash": "a383960a7b3b349db87229a37b0553fb127bbd77fc9b88785628bdea7a82f029",
       "skillPath": "skills/foreman/SKILL.md",
@@ -13,9 +19,21 @@
       "source": "shadcn-ui/ui",
       "sourceType": "github"
     },
+    "review-and-merge-major-updates": {
+      "computedHash": "51130039de70fc1b95dc327cbea9bb63d1794f9d436ea6e39d1a9281c0a01de8",
+      "skillPath": "skills/review-and-merge-major-updates/SKILL.md",
+      "source": "marcusleg/skills",
+      "sourceType": "github"
+    },
     "review-loop-and-merge": {
       "computedHash": "4fea0e2d8a637ca0c3dd4b012f28545d2d7c01200de64aa9195e8bb6b10619c5",
       "skillPath": "skills/review-loop-and-merge/SKILL.md",
+      "source": "marcusleg/skills",
+      "sourceType": "github"
+    },
+    "setup-agents-md": {
+      "computedHash": "faf03de27901197d1a25d49f5d62a350f5caf796ad97ae7d9650e2085a953c6d",
+      "skillPath": "skills/setup-agents-md/SKILL.md",
       "source": "marcusleg/skills",
       "sourceType": "github"
     },
