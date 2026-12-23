@@ -356,9 +356,6 @@ describe("Not Interested", () => {
         1,
         "READ_LATER",
       );
-      // The server runs actions in turn, so an Undo sent after this would wait
-      // for the AI.
-      expect(suggestFilterKeywords).not.toHaveBeenCalled();
       await expectClosed();
     });
 

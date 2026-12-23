@@ -283,8 +283,9 @@ const hide = (opening: Opening | null) => {
 export const useNotInterested = (article: CardArticle): NotInterested => {
   const router = useRouter();
   const [opening, setOpening] = useState<Opening | null>(null);
-  // What Undo gives back: the status the page shows, until the server reports
-  // the one the article held. FILTERED on the page is the marking itself.
+  // What Undo gives back: the status the server reported the article held or the
+  // one the page has shown since, whichever came last. FILTERED on the page is
+  // the marking itself and changes nothing here.
   const [shownStatus, setShownStatus] = useState(article.status);
   const [previousStatus, setPreviousStatus] = useState(article.status);
   if (article.status !== shownStatus) {
