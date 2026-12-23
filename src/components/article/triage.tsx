@@ -242,8 +242,21 @@ export interface NotInterested {
   changeKeywords: (next: string[]) => Promise<void>;
 }
 
-/** Closes the suggestions opened last, if they still are. */
-let closeLastOpened = () => {};
+/** One opening of an article's suggestions. */
+interface Opening {
+  hide: () => void;
+}
+
+/** The suggestions open now, whichever article's they are. */
+let current: Opening | null = null;
+
+/** Hides an opening's suggestions; returns whether they were still open. */
+const hide = (opening: Opening | null) => {
+  if (opening === null || opening !== current) return false;
+  current = null;
+  opening.hide();
+  return true;
+};
 
 /**
  * Not Interested for the article a card or a page shows. Call it once there
@@ -274,14 +287,14 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
   const [added, setAdded] = useState<string[]>([]);
   const offered = open || article.status !== "FILTERED";
 
-  const close = () => {
-    setOpen(false);
-    router.refresh();
+  const close = (opening = current) => {
+    if (hide(opening)) router.refresh();
   };
 
   const mark = async () => {
-    closeLastOpened();
-    closeLastOpened = () => setOpen(false);
+    hide(current);
+    const opening = { hide: () => setOpen(false) };
+    current = opening;
     setOpen(true);
     setSuggestions({ status: "generating" });
     setAdded([]);
@@ -299,7 +312,8 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
       await marking;
     } catch {
       toast.error("An error occurred marking the article as not interested.");
-      close();
+      // By now the reader may have closed these suggestions or opened others.
+      close(opening);
       return;
     }
 
@@ -322,12 +336,13 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
       if (open) close();
       else if (offered) await mark();
     },
-    close,
+    close: () => close(),
     undo: async () => {
+      const opening = current;
       const undone = await undo(async () =>
         undoArticleStatusChange(article.id, await previousStatus.current),
       );
-      if (undone) setOpen(false);
+      if (undone) hide(opening);
     },
     changeKeywords: async (next) => {
       const inserted = next.find((entry) => !added.includes(entry));
