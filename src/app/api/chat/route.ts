@@ -9,8 +9,9 @@ import {
 } from "@/lib/ai/reasoningEffort";
 import { NoLanguageModelError, streamToReader } from "@/lib/ai/writer";
 import { isArticleId } from "@/lib/articleId";
-import { auth } from "@/lib/auth";
 import { listFeedsByCategory } from "@/lib/repository/feedRepository";
+import { getRouteReader } from "@/lib/routeReader";
+import { textResponse } from "@/lib/textResponse";
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
@@ -18,7 +19,6 @@ import {
   stepCountIs,
   toUIMessageStream,
 } from "ai";
-import { headers } from "next/headers";
 
 const MAX_STEPS = 10;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -41,18 +41,11 @@ const isTextOnlyOrAssistant = (message: ChatUIMessage) =>
   message.role !== "user" ||
   message.parts.every((part) => part.type === "text");
 
-const textResponse = (text: string, status: number) =>
-  new Response(text, {
-    status,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return textResponse("Sign in to chat.", 401);
+  const { userId, refusal } = await getRouteReader("Sign in to chat.");
+  if (refusal) {
+    return refusal;
   }
-  const userId = session.user.id;
 
   // The cap bounds what is parsed and sent to the model. A chunked body has no
   // Content-Length, so it is buffered before the size check; acceptable, as

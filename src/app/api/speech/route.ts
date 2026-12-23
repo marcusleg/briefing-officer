@@ -1,29 +1,15 @@
 import { getSpeechModelFor } from "@/lib/ai/speechRegistry";
-import { auth } from "@/lib/auth";
+import { isArticleId } from "@/lib/articleId";
 import { DEFAULT_LANGUAGE, normalizeLanguage } from "@/lib/language";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
+import { getRouteReader } from "@/lib/routeReader";
+import { textResponse } from "@/lib/textResponse";
 import { generateSpeech } from "ai";
-import { headers } from "next/headers";
 
 // Chat sentences are far shorter. The cap bounds what one request can make the
 // speech service do. It matches the input limit of OpenAI's TTS API.
 const MAX_TEXT_LENGTH = 4096;
-
-// Article ids are 32-bit integers in the database.
-const MAX_ARTICLE_ID = 2147483647;
-
-const textResponse = (text: string, status: number) =>
-  new Response(text, {
-    status,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-
-const isArticleId = (value: unknown): value is number =>
-  typeof value === "number" &&
-  Number.isSafeInteger(value) &&
-  value > 0 &&
-  value <= MAX_ARTICLE_ID;
 
 type SpeechBody =
   | { articleId: number; text: string }
@@ -66,9 +52,9 @@ const parseBody = async (request: Request): Promise<SpeechBody | null> => {
  * in the language the request names.
  */
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return textResponse("Sign in to listen.", 401);
+  const { userId, refusal } = await getRouteReader("Sign in to listen.");
+  if (refusal) {
+    return refusal;
   }
 
   const body = await parseBody(request);
@@ -84,7 +70,7 @@ export async function POST(request: Request) {
     language = body.language;
   } else {
     const article = await prisma.article.findUnique({
-      where: { id: body.articleId, userId: session.user.id },
+      where: { id: body.articleId, userId },
       select: { language: true },
     });
     if (!article) {

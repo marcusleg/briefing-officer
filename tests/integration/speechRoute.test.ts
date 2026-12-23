@@ -2,11 +2,8 @@ import prisma from "@/lib/prismaClient";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createArticle, createFeed, createUser } from "../helpers/factories";
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: vi.fn() } },
-}));
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue(new Headers()),
+vi.mock("@/lib/repository/userRepository", () => ({
+  getSession: vi.fn(),
 }));
 vi.mock("@/lib/ai/speechRegistry", () => ({
   getSpeechModelFor: vi.fn(),
@@ -18,9 +15,9 @@ vi.mock("ai", async (importOriginal) => ({
 
 import { POST } from "@/app/api/speech/route";
 import { getSpeechModelFor } from "@/lib/ai/speechRegistry";
-import { auth } from "@/lib/auth";
 import logger from "@/lib/logger";
 import { generateSpeech } from "ai";
+import { signIn, signOut } from "../helpers/reader";
 
 const speechModel = { model: { modelId: "kokoro-latest" }, voice: "af_heart" };
 
@@ -44,9 +41,7 @@ beforeEach(async () => {
   });
   articleId = article.id;
 
-  vi.mocked(auth.api.getSession).mockResolvedValue({
-    user: { id: userId },
-  } as never);
+  signIn(userId);
   vi.mocked(getSpeechModelFor).mockReturnValue(speechModel as never);
   vi.mocked(generateSpeech).mockResolvedValue({
     audio: {
@@ -148,11 +143,15 @@ describe("POST /api/speech", () => {
   });
 
   it("returns 401 without a session", async () => {
-    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    signOut();
 
     const response = await POST(speechRequest({ articleId, text: "Hello." }));
 
     expect(response.status).toBe(401);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
+    expect(await response.text()).toBe("Sign in to listen.");
     expect(generateSpeech).not.toHaveBeenCalled();
   });
 

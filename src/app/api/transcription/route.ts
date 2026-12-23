@@ -2,13 +2,13 @@ import {
   getTranscriptionModel,
   reportingLanguage,
 } from "@/lib/ai/transcription";
-import { auth } from "@/lib/auth";
 import { normalizeLanguage } from "@/lib/language";
 import logger from "@/lib/logger";
+import { getRouteReader } from "@/lib/routeReader";
+import { textResponse } from "@/lib/textResponse";
 import { MAX_RECORDING_SECONDS } from "@/lib/voice-listener";
 import { wavDurationSeconds } from "@/lib/wav";
 import { APICallError, RetryError, transcribe } from "ai";
-import { headers } from "next/headers";
 
 // Voice Mode sends 16 kHz mono 16-bit PCM, under 2 MB for a full minute. The
 // cap leaves room for other sample formats and stops a large body before it
@@ -21,12 +21,6 @@ const serviceStatus = (error: unknown) => {
   return APICallError.isInstance(cause) ? cause.statusCode : undefined;
 };
 
-const textResponse = (text: string, status: number) =>
-  new Response(text, {
-    status,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
-
 /**
  * Transcribes one spoken question, sent as a WAV recording, and answers with
  * `{ text, language }`: the transcript and the ISO 639-1 code of the language
@@ -36,9 +30,11 @@ const textResponse = (text: string, status: number) =>
  * speech-to-text service and nowhere else: it is neither stored nor logged.
  */
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return textResponse("Sign in to use Voice Mode.", 401);
+  const { userId, refusal } = await getRouteReader(
+    "Sign in to use Voice Mode.",
+  );
+  if (refusal) {
+    return refusal;
   }
 
   const model = getTranscriptionModel();

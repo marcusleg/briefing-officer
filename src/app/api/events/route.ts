@@ -1,5 +1,5 @@
-import { auth } from "@/lib/auth";
 import { subscribe } from "@/lib/events/userEvents";
+import { getRouteReader } from "@/lib/routeReader";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +11,11 @@ const HEARTBEAT_MS = 20_000;
  * closing an idle connection.
  */
 export const GET = async (request: Request) => {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return new Response("", { status: 401 });
+  const { userId, refusal } = await getRouteReader("");
+  if (refusal) {
+    return refusal;
   }
 
-  const userId = session.user.id;
   const encoder = new TextEncoder();
   let cleanup = () => {};
 

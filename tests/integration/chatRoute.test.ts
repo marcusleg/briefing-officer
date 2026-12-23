@@ -11,11 +11,8 @@ import {
   createUser,
 } from "../helpers/factories";
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: vi.fn() } },
-}));
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue(new Headers()),
+vi.mock("@/lib/repository/userRepository", () => ({
+  getSession: vi.fn(),
 }));
 // The configured AI_REASONING_EFFORT, which a test may change.
 const configured = vi.hoisted(() => ({
@@ -31,7 +28,7 @@ vi.mock("@/lib/ai/reasoningEffort", async (importOriginal) => ({
 import { POST } from "@/app/api/chat/route";
 import type { ReasoningEffort } from "@/lib/ai/reasoningEffort";
 import { substituteLanguageModel } from "@/lib/ai/writer";
-import { auth } from "@/lib/auth";
+import { signIn, signOut } from "../helpers/reader";
 
 const usage = {
   inputTokens: {
@@ -87,9 +84,7 @@ beforeEach(async () => {
   userId = (await createUser()).id;
   untouchedModel = new MockLanguageModelV4();
   substituteLanguageModel(untouchedModel);
-  vi.mocked(auth.api.getSession).mockResolvedValue({
-    user: { id: userId },
-  } as never);
+  signIn(userId);
 });
 
 afterEach(() => {
@@ -100,11 +95,15 @@ afterEach(() => {
 
 describe("POST /api/chat", () => {
   it("returns 401 without a session and never calls the model", async () => {
-    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    signOut();
 
     const response = await POST(chatRequest(question("Hi")));
 
     expect(response.status).toBe(401);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
+    expect(await response.text()).toBe("Sign in to chat.");
     expect(untouchedModel.doStreamCalls).toHaveLength(0);
   });
 

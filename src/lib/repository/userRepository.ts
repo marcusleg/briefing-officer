@@ -15,9 +15,9 @@ export const getSession = cache(async (): Promise<Session | null> =>
 );
 
 /**
- * The id of the signed-in reader, from the request's session. Server actions,
- * routes and pages resolve the reader here and pass the id to the data
- * functions, which never read the session themselves.
+ * The id of the signed-in reader, from the request's session. Server actions
+ * and pages resolve the reader here, routes with `getRouteReader`, and pass the
+ * id to the data functions, which never read the session themselves.
  *
  * A reader without a session is sent to sign in. The proxy already redirects
  * signed-out readers with the requested page as `callbackURL`; this only

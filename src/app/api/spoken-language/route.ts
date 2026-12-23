@@ -1,16 +1,10 @@
 import { detectSpokenLanguage } from "@/lib/ai/spokenLanguage";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getRouteReader } from "@/lib/routeReader";
+import { textResponse } from "@/lib/textResponse";
 
 // A minute of speech, the longest question Voice Mode records, transcribes to
 // far less. The cap bounds what one request sends to the language model.
 const MAX_TEXT_LENGTH = 4096;
-
-const textResponse = (text: string, status: number) =>
-  new Response(text, {
-    status,
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
 
 /**
  * Determines the language of a question spoken in Voice Mode from its
@@ -19,9 +13,11 @@ const textResponse = (text: string, status: number) =>
  * be determined.
  */
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return textResponse("Sign in to use Voice Mode.", 401);
+  const { userId, refusal } = await getRouteReader(
+    "Sign in to use Voice Mode.",
+  );
+  if (refusal) {
+    return refusal;
   }
 
   const body = (await request.json().catch(() => null)) as {
@@ -32,7 +28,7 @@ export async function POST(request: Request) {
     return textResponse("Invalid language request.", 400);
   }
 
-  const language = await detectSpokenLanguage(text, session.user.id);
+  const language = await detectSpokenLanguage(text, userId);
 
   return Response.json(
     { language },
