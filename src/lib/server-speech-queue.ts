@@ -37,8 +37,13 @@ export class ServerSpeechQueue implements SpeechQueue {
   // The sentence playing, or the one playback is waiting for.
   private position = 0;
   private playback: Playback = "idle";
+  // Set once the whole text has been enqueued.
+  private finished = false;
   // True while the clip at `position` is still loading.
   private waiting = false;
+  // Set when the browser blocks a clip after others were heard, which holds
+  // back the ones after it.
+  private blocked = false;
   // The object URL assigned to the element for `position`. Media events only
   // count while the element still plays it, so a late event from a clip that
   // has since been replaced or left behind is ignored.
@@ -72,7 +77,6 @@ export class ServerSpeechQueue implements SpeechQueue {
 
     if (this.playback === "ranDry") {
       this.playback = "playing";
-      this.update({ speaking: true });
       this.playCurrent();
       return;
     }
@@ -82,8 +86,10 @@ export class ServerSpeechQueue implements SpeechQueue {
     }
   };
 
-  // Each clip plays on its own, so the end of the text changes nothing.
-  finish = () => {};
+  finish = () => {
+    this.finished = true;
+    this.update();
+  };
 
   playFrom = (index: number) => {
     this.element?.pause();
@@ -93,12 +99,8 @@ export class ServerSpeechQueue implements SpeechQueue {
     this.position = index;
     this.elementUrl = undefined;
     this.playback = "playing";
-    this.update({
-      activeIndex: undefined,
-      error: false,
-      paused: false,
-      speaking: true,
-    });
+    this.blocked = false;
+    this.update({ activeIndex: undefined, failed: false, heard: false });
     this.playCurrent();
   };
 
@@ -112,11 +114,13 @@ export class ServerSpeechQueue implements SpeechQueue {
     for (const url of this.urls.values()) URL.revokeObjectURL(url);
     this.urls.clear();
 
-    this.update({ activeIndex: undefined, buffering: false, speaking: false });
+    this.update({ activeIndex: undefined, buffering: false });
   };
 
-  private update(patch: Partial<ServerSpeechSnapshot>) {
-    this.snapshot = { ...this.snapshot, ...patch };
+  /** Publishes the patch, and whether reading has ended as `playback` has it. */
+  private update(patch: Partial<Omit<ServerSpeechSnapshot, "ended">> = {}) {
+    const ended = this.finished && this.playback === "ranDry";
+    this.snapshot = { ...this.snapshot, ...patch, ended };
     for (const listener of this.listeners) listener();
   }
 
@@ -140,7 +144,7 @@ export class ServerSpeechQueue implements SpeechQueue {
 
   private handlePlaying = () => {
     if (this.playback === "playing" && this.isCurrentClip()) {
-      this.update({ activeIndex: this.position });
+      this.update({ activeIndex: this.position, heard: true });
     }
   };
 
@@ -162,11 +166,7 @@ export class ServerSpeechQueue implements SpeechQueue {
     if (this.position >= this.window.length) {
       this.waiting = false;
       this.playback = "ranDry";
-      this.update({
-        activeIndex: undefined,
-        buffering: false,
-        speaking: false,
-      });
+      this.update({ activeIndex: undefined, buffering: false });
       return;
     }
 
@@ -191,9 +191,7 @@ export class ServerSpeechQueue implements SpeechQueue {
     element.src = url;
     this.elementUrl = url;
 
-    if (!this.snapshot.paused) {
-      this.startElement();
-    }
+    if (!this.blocked) this.startElement();
   }
 
   private startElement() {
@@ -201,19 +199,22 @@ export class ServerSpeechQueue implements SpeechQueue {
       .play()
       .catch((error: unknown) => {
         // Autoplay is blocked until the reader interacts with the page, as on
-        // a reload. That is reported as a pause rather than an error. An AbortError is play() being interrupted by a newer src or
+        // a reload. An AbortError is play() being interrupted by a newer src or
         // a pause, which needs nothing. A source the browser cannot decode
         // rejects with NotSupportedError, which the element's error event
         // handles.
         if (error instanceof DOMException && error.name === "NotAllowedError") {
-          this.update({ paused: true });
+          if (this.snapshot.heard) this.blocked = true;
+          else this.fail();
         }
       });
   }
 
   private fail() {
     this.waiting = false;
-    this.update({ buffering: false, error: true, paused: true });
+    // Nothing the element still does counts until playFrom() starts over.
+    this.elementUrl = undefined;
+    this.update({ buffering: false, failed: true });
   }
 
   private urlOf(index: number, clip: Blob) {

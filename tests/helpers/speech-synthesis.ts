@@ -11,7 +11,7 @@ export class FakeUtterance {
   voice: unknown = undefined;
   onstart: (() => void) | null = null;
   onend: (() => void) | null = null;
-  onerror: (() => void) | null = null;
+  onerror: ((event: { error: string }) => void) | null = null;
 
   constructor(text: string) {
     this.text = text;

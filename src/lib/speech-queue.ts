@@ -4,20 +4,21 @@
  * sentence's audio.
  */
 
+/** The state of `SpeechControls`, which describes each field. */
 export interface ServerSpeechSnapshot {
   activeIndex: number | undefined;
   buffering: boolean;
-  error: boolean;
-  paused: boolean;
-  speaking: boolean;
+  ended: boolean;
+  failed: boolean;
+  heard: boolean;
 }
 
 export const INITIAL_SERVER_SPEECH_SNAPSHOT: ServerSpeechSnapshot = {
   activeIndex: undefined,
   buffering: false,
-  error: false,
-  paused: false,
-  speaking: false,
+  ended: false,
+  failed: false,
+  heard: false,
 };
 
 /** What `useServerSpeech` drives, whichever way the clips are played. */

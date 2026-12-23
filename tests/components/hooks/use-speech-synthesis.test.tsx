@@ -64,10 +64,9 @@ describe("useSpeechSynthesis", () => {
   });
 
   it("speaks the retained sentences in order once playback starts", () => {
-    const { engine, result } = startPlayback(["One.", "Two."]);
+    const { engine } = startPlayback(["One.", "Two."]);
 
     expect(spokenText(engine)).toEqual(["One.", "Two."]);
-    expect(result.current.speaking).toBe(true);
   });
 
   it("appends to the live queue without restarting playback", () => {
@@ -92,26 +91,29 @@ describe("useSpeechSynthesis", () => {
     expect(result.current.activeIndex).toBe(1);
   });
 
-  it("stops speaking once the final sentence ends", () => {
+  it("goes on with the next sentence after one the engine could not speak", () => {
     const { engine, result } = startPlayback(["One.", "Two."]);
+    act(() => result.current.finish());
 
-    act(() => engine.spoken()[0].onend!());
-    expect(result.current.speaking).toBe(true);
+    act(() => engine.spoken()[0].onerror!({ error: "synthesis-failed" }));
+    expect(result.current.failed).toBe(false);
+    expect(result.current.ended).toBe(false);
 
-    act(() => engine.spoken()[1].onend!());
-    expect(result.current.speaking).toBe(false);
-    expect(result.current.activeIndex).toBeUndefined();
+    act(() => engine.spoken()[1].onerror!({ error: "synthesis-failed" }));
+    expect(result.current.failed).toBe(false);
+    expect(result.current.ended).toBe(true);
   });
 
   it("ignores end events from a queue that was thrown away", () => {
     const { engine, result } = startPlayback(["One."]);
+    act(() => result.current.finish());
     const discarded = engine.spoken()[0];
 
     act(() => result.current.playFrom(0));
     // cancel() makes the real engine fire onend for every pending utterance.
     act(() => discarded.onend!());
 
-    expect(result.current.speaking).toBe(true);
+    expect(result.current.ended).toBe(false);
   });
 
   it("un-pauses the engine when playing from a sentence, since cancel does not clear it", () => {
@@ -129,12 +131,10 @@ describe("useSpeechSynthesis", () => {
     const { engine, result } = startPlayback(["One."]);
     // The stream fell behind the voice: the only known sentence finishes.
     act(() => engine.spoken()[0].onend!());
-    expect(result.current.speaking).toBe(false);
 
     act(() => result.current.enqueue("Two."));
 
     expect(engine.spoken().at(-1)!.text).toBe("Two.");
-    expect(result.current.speaking).toBe(true);
     // Appended rather than restarted: the engine was never cancelled.
     expect(engine.cancel).toHaveBeenCalledOnce();
   });
