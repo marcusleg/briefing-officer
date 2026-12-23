@@ -16,9 +16,8 @@ import { applyFilterDecision } from "@/lib/triage";
  *
  * The rules live here so both steps keep them:
  *
- * - A refresh queues an article once: only when its feed lists it for the first
- *   time. One already known only gets its comments link and byline brought up
- *   to date.
+ * - A refresh queues an article once: only while it is not known yet. One
+ *   already known only gets its comments link and byline brought up to date.
  * - The Source is not scraped again once its Article Text is stored. A run
  *   that finds it, as a retry does, writes the Lead from it.
  * - An article whose Source can't be scraped still gets a Lead, written from
