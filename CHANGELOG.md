@@ -1,5 +1,69 @@
 # Changelog
 
+## [0.25.1](https://github.com/marcusleg/briefing-officer/compare/v0.25.0...v0.25.1) (2026-12-23)
+
+### Bug Fixes
+
+- An article whose scrape failed at the publisher, through a timeout or a
+  server error, is scraped again instead of losing its text for good. Its Lead
+  is written from the Article Text once the scrape succeeds; an article that
+  never can be scraped gets its Lead from the title, about fifteen minutes
+  later than before.
+  ([#1023](https://github.com/marcusleg/briefing-officer/pull/1023), closes
+  [#1005](https://github.com/marcusleg/briefing-officer/issues/1005))
+- Dismiss, Restore, Read Later, Star and Read Now behave the same from a
+  button, a hotkey and a swipe. `m` now shows the same toast with Undo as the
+  Dismiss button, a refusal by the server says so in an error toast whichever
+  input was used, and the Dismiss button can be pressed again afterwards. The
+  Read button opens the Source in a new tab, as `v` and a swipe right already
+  did, and the Star button says Star or Unstar to a screen reader.
+  ([#1016](https://github.com/marcusleg/briefing-officer/pull/1016), closes
+  [#995](https://github.com/marcusleg/briefing-officer/issues/995))
+- Starring an article refreshes every article list, so Search, History, Read
+  Later, Filtered, the category and the text summary page no longer keep the
+  old star.
+  ([#1016](https://github.com/marcusleg/briefing-officer/pull/1016), closes
+  [#995](https://github.com/marcusleg/briefing-officer/issues/995))
+- Not Interested no longer loses a second article: pressing `x` on another
+  article while suggestions are open moves on to that article instead of
+  dropping both. A refusal by the server shows an error toast and closes the
+  suggestions instead of generating forever, Undo leaves a later Read Later or
+  Dismiss in place instead of overwriting it, and on a phone `x` with the sheet
+  open closes it instead of marking the article a second time.
+  ([#1020](https://github.com/marcusleg/briefing-officer/pull/1020), closes
+  [#996](https://github.com/marcusleg/briefing-officer/issues/996))
+- Feed text can no longer close its tag in the Lead and filter-suggestion
+  prompts and add instructions of its own, as the chat's prompt already
+  prevented.
+  ([#1022](https://github.com/marcusleg/briefing-officer/pull/1022), closes
+  [#1008](https://github.com/marcusleg/briefing-officer/issues/1008))
+- "Dismiss older" is offered only where there are Unread articles to dismiss.
+  It no longer sits enabled on a category holding only Read Later articles, and
+  no longer dismisses Unread articles from a feed's Read Later or Dismissed
+  view, which do not show them.
+  ([#1009](https://github.com/marcusleg/briefing-officer/pull/1009), closes
+  [#997](https://github.com/marcusleg/briefing-officer/issues/997))
+- The sidebar lists categories and feeds in the same order as Manage Feeds:
+  alphabetically, without regard to case. The chat's instructions and the OPML
+  export use the same grouping, and the export now writes one folder for each
+  category of the same name instead of merging them.
+  ([#1010](https://github.com/marcusleg/briefing-officer/pull/1010), closes
+  [#1000](https://github.com/marcusleg/briefing-officer/issues/1000))
+- Math in chat answers renders typeset again. The app loaded a KaTeX stylesheet
+  whose class names did not match the KaTeX that rendered the math, so
+  fractions, roots and exponents showed unstyled.
+  ([#987](https://github.com/marcusleg/briefing-officer/pull/987))
+
+### Dependencies
+
+- Updated bundled dependencies to resolve every open security advisory, among
+  them jsdom to 31.3.0 for parse5
+  ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)),
+  mysql2 to 3.27.0 and vite to 8.4.5.
+  ([#987](https://github.com/marcusleg/briefing-officer/pull/987),
+  [#989](https://github.com/marcusleg/briefing-officer/pull/989),
+  [#990](https://github.com/marcusleg/briefing-officer/pull/990))
+
 ## [0.25.0](https://github.com/marcusleg/briefing-officer/compare/v0.24.0...v0.25.0) (2026-12-16)
 
 ### Features
