@@ -12,7 +12,7 @@ hc ls --all --json --label foreman.address=$HC_TERMINAL_ID --label foreman.role=
 
 A **waiting agent** is one of them that is either:
 
-- live with status `done` (its turn ended), `blocked` (a permission prompt or question) or `error`, or
+- live with status `done` (its turn ended), `blocked` (a permission prompt or question) or `error`, or with status `idle` after its first turn (a `turn` above 0), which is how OpenCode reports a turn that ended, or
 - finished while its worktree, its `cwd`, still exists: it crashed or was closed without cleanup.
 
 These are not waiting: an implementer whose PR has merged (step 1 of a pass cleans it up), and an agent the user dismissed at its current turn (its `foreman.dismissed` label, from `hc get <terminal>`, equals its `turn`).

@@ -10,7 +10,7 @@ You are the **author** of the current branch's open PR. A **reviewer** that you 
 
 Invoking this skill is the user's permission to merge: once the reviewer approves and CI is green, merge without asking again.
 
-Once per run, read the PR with `gh pr view --json number,url,state,baseRefName` and the repository with `gh repo view --json nameWithOwner,viewerDefaultMergeMethod`. `<pr>` is the PR's `number`, `<base>` its base branch and `<repo>` the `nameWithOwner`. With no open PR for the branch there is nothing to review: tell the user and stop.
+Once per run, read the PR with `gh pr view --json number,url,state,baseRefName` and the repository with `gh repo view --json nameWithOwner,viewerDefaultMergeMethod`. `<pr>` is the PR's `number`, `<base>` its base branch and `<repo>` the `nameWithOwner`. `<skill-dir>` is this skill's directory, the one this file is in, as an absolute path. With no open PR for the branch there is nothing to review: tell the user and stop.
 
 Two rules cover every change you make to the PR:
 
@@ -27,18 +27,19 @@ A **verdict comment** is a PR comment from your own GitHub account (`gh api user
 2. **Find the reviewer**: the live terminal that `hc ls --json --label review-loop.repo=<repo> --label review-loop.pr=<pr>` lists. With none, start one and wait until it is ready for input:
 
    ```sh
+   <skill-dir>/agent-command.sh <model> "$(git rev-parse --show-toplevel)"
    hc run --bg --no-notify \
      --label review-loop.repo=<repo> --label review-loop.pr=<pr> \
      --label herdr.space=<space> \
-     claude --model <model> --effort high --permission-mode auto
+     <command>
    hc wait <reviewer>
    herdr-app do tab.rename --id adopt:tb:<reviewer> --name "review #<pr>"
    ```
 
-   `<reviewer>` is the `address` that `hc run` prints. `<space>` is the `herdr.space` label in `hc get "$HC_TERMINAL_ID"`: carrying it, the reviewer opens in a new tab of your space, where the user can watch it. Without that label (you run without a pane, as a foreman's implementer does), leave out `--label herdr.space=<space>` and the rename: the reviewer runs without a pane too, under you in herdr's agent list. The rename only names that tab, whose id `herdr-app ls` lists: when it fails, go on. `<model>` is `fable` when you run on Fable, otherwise `opus`: never weaker than Opus, since its approval leads to an unattended merge.
+   [`agent-command.sh`](agent-command.sh) prints `<command>`, one argument per line: what starts an agent in the harness you run in (Claude Code, OpenCode or Pi), on `<model>`, at high effort and approving its own tool calls. `<reviewer>` is the `address` that `hc run` prints. `<space>` is the `herdr.space` label in `hc get "$HC_TERMINAL_ID"`: carrying it, the reviewer opens in a new tab of your space, where the user can watch it. Without that label (you run without a pane, as a foreman's implementer does), leave out `--label herdr.space=<space>` and the rename: the reviewer runs without a pane too, under you in herdr's agent list. The rename only names that tab, whose id `herdr-app ls` lists: when it fails, go on. `<model>` is `fable` when you run on Fable, otherwise `opus`: never weaker than Opus, since its approval leads to an unattended merge. Where your harness has neither, the script starts the reviewer on another model and says which.
 
 3. **Request a review**, noting the time first (`date -u +%FT%TZ`): `hc send --wait <reviewer> "<request>"`.
-   - To a reviewer that has not reviewed this PR: `Review PR #<pr>. Follow <reviewer-md>.` and nothing more, so it judges the PR on its own reading. `<reviewer-md>` is `${CLAUDE_SKILL_DIR}/REVIEWER.md` as an absolute path. A reviewer started in a later round reads the earlier verdicts from the PR.
+   - To a reviewer that has not reviewed this PR: `Review PR #<pr>. Follow <reviewer-md>.` and nothing more, so it judges the PR on its own reading. `<reviewer-md>` is the absolute path of [`REVIEWER.md`](REVIEWER.md), which is beside this file. A reviewer started in a later round reads the earlier verdicts from the PR.
    - To a reviewer that has reviewed this PR: `Re-review PR #<pr>: <each follow-up commit and what it fixes>`.
 
    A `timeout` reason means it is still working: run `hc wait <reviewer>` in a new tool call, again until its turn ends.

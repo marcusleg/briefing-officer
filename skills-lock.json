@@ -42,7 +42,7 @@
       "sourceType": "github"
     },
     "foreman": {
-      "computedHash": "a383960a7b3b349db87229a37b0553fb127bbd77fc9b88785628bdea7a82f029",
+      "computedHash": "4e853bd1f25a2ad50cc5fcb898be91072e7494522bcdc643630ce690647ed919",
       "skillPath": "skills/foreman/SKILL.md",
       "source": "marcusleg/skills",
       "sourceType": "github"
@@ -132,13 +132,13 @@
       "sourceType": "github"
     },
     "review-and-merge-major-updates": {
-      "computedHash": "51130039de70fc1b95dc327cbea9bb63d1794f9d436ea6e39d1a9281c0a01de8",
+      "computedHash": "7622b968993cd2cfe212d5f59742d761417ce32876e42d59c8356456b9b46968",
       "skillPath": "skills/review-and-merge-major-updates/SKILL.md",
       "source": "marcusleg/skills",
       "sourceType": "github"
     },
     "review-loop-and-merge": {
-      "computedHash": "4fea0e2d8a637ca0c3dd4b012f28545d2d7c01200de64aa9195e8bb6b10619c5",
+      "computedHash": "5b64b145dcc2c562efd2ee731392828d392f8bede3047be8306998d9d27fd4ce",
       "skillPath": "skills/review-loop-and-merge/SKILL.md",
       "source": "marcusleg/skills",
       "sourceType": "github"

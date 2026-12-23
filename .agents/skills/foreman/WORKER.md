@@ -21,7 +21,7 @@ Done when the PR is open and its CI checks pass.
 
 ## 2. Review and merge
 
-Follow `../review-loop-and-merge/SKILL.md`, relative to this file's directory, reading `${CLAUDE_SKILL_DIR}` in it as that skill's own directory. When it hands back, ask the user as above, leave the worktree as it is, and do not merge.
+Follow `../review-loop-and-merge/SKILL.md`, relative to this file's directory. When it hands back, ask the user as above, leave the worktree as it is, and do not merge.
 
 Done when it reports the PR `MERGED` and issue `#<n>` is closed.
 

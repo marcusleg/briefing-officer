@@ -11,8 +11,8 @@
 #   unassigned or unblocked), it sends `ready #<n> ...`, and the foreman
 #   runs a pass.
 # - Waiting agents: terminals labeled with this foreman whose turn ended
-#   (done), that are blocked or in error, or that finished while their
-#   worktree still exists. When an agent joins this set, or waits again on a
+#   (done, or as OpenCode reports it, idle after the first turn), that are
+#   blocked or in error, or that finished while their worktree still exists. When an agent joins this set, or waits again on a
 #   later turn, it sends `waiting <terminal> ...`, and the foreman updates
 #   its attention list.
 #
@@ -40,7 +40,8 @@ waiting() {
     terminals+=$(hc ls --all --json --label "foreman.address=$foreman" \
       --label "foreman.role=$role" |
       jq -r '.terminals[]
-        | select((.state == "live" and (.status == "done" or .status == "blocked" or .status == "error"))
+        | select((.state == "live" and (.status == "done" or .status == "blocked" or .status == "error"
+                                         or (.status == "idle" and .turn > 0)))
                  or .state == "finished")
         | [.address, .turn, .state, .cwd] | @tsv')$'\n' || return 1
   done

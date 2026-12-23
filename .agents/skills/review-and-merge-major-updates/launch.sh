@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Starts one Opus review agent per open major-update PR of Renovate or
-# Dependabot, each in its own git worktree and its own herdr space.
+# Starts one review agent per open major-update PR of Renovate or Dependabot,
+# each in its own git worktree and its own herdr space. The agents run in the
+# harness this session runs in, on Opus where it has that model: see
+# agent-command.sh.
 #
 # Usage: launch.sh [--dry-run] [PR_NUMBER...]
 #   no PR numbers: every open Renovate or Dependabot PR with a major update
@@ -89,7 +91,7 @@ short_title() {
 # start <pr> <branch> <title> <name> <dir>
 # Sets new_branch to whether it created the local branch.
 start() {
-  local pr=$1 branch=$2 title=$3 name=$4 dir=$5 task result
+  local pr=$1 branch=$2 title=$3 name=$4 dir=$5 task argv result
   new_branch=false
   if git show-ref -q --verify "refs/heads/$branch"; then
     git worktree add -q "$dir" "$branch" &&
@@ -101,10 +103,10 @@ start() {
   task=$(jq -Rrs --arg pr "$pr" --arg branch "$branch" --arg title "$title" \
     'gsub("\\{\\{PR\\}\\}"; $pr) | gsub("\\{\\{BRANCH\\}\\}"; $branch) | gsub("\\{\\{TITLE\\}\\}"; $title)' \
     "$skill_dir/prompt.md") || return 1
+  argv=$("$skill_dir/agent-command.sh" opus "$dir" | jq -Rn '[inputs]') || return 1
   # herdr-app prints its error to stdout.
-  result=$(herdr-app do space.new "$(jq -n --arg name "$name" --arg folder "$dir" --arg task "$task" \
-    '{name: $name, folder: $folder, tab: "review", task: $task, focus: false,
-      argv: ["claude", "--model", "opus", "--permission-mode", "auto"]}')") || { echo "launch.sh: $result" >&2; return 1; }
+  result=$(herdr-app do space.new "$(jq -n --arg name "$name" --arg folder "$dir" --arg task "$task" --argjson argv "$argv" \
+    '{name: $name, folder: $folder, tab: "review", task: $task, focus: false, argv: $argv}')") || { echo "launch.sh: $result" >&2; return 1; }
 }
 
 $dry_run || git fetch -q origin
