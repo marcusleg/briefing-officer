@@ -13,4 +13,17 @@ export default defineConfig([
   {
     extends: [...nextCoreWebVitals],
   },
+  {
+    files: ["src/app/**", "src/components/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          name: "@/lib/prismaClient",
+          message:
+            "Query through src/lib/repository, which limits every query to the signed-in reader's rows.",
+        },
+      ],
+    },
+  },
 ]);

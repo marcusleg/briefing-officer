@@ -1,8 +1,4 @@
-import prisma from "@/lib/prismaClient";
-
-const checkDatabase = async () => {
-  await prisma.$queryRaw`SELECT 1`;
-};
+import { checkDatabase } from "@/lib/repository/healthRepository";
 
 export const GET = async () => {
   try {
