@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createArticle, createFeed, createUser } from "../helpers/factories";
 
 vi.mock("@/lib/scraper", () => ({
-  scrapeFeed: vi.fn(),
   scrapeArticle: vi.fn(),
 }));
 vi.mock("@/lib/ai/services/leadService", () => ({
