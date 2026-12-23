@@ -71,6 +71,11 @@ calls the server action, shows the toast with its Undo, and shows an error
 toast when the server refuses. Read now only opens the source. So an action
 behaves the same whichever input chose it.
 
+Not interested goes through the same module. Its button and `x` share one
+`useNotInterested` per card, which marks the article and opens the keyword
+suggestions, in a popover or on phones in a bottom sheet, with the Undo in them
+instead of in a toast. Choosing it again while they are open closes them.
+
 Undo does not apply an inverse. Each action returns the status the article held
 before, as the server found it, and undo hands that back, so undoing a dismiss
 on a `READ_LATER` article returns it to `READ_LATER`, and undoing Read Later on
@@ -80,7 +85,8 @@ a `DISMISSED` article returns it to `DISMISSED`. Undoing a restore of a
 Every action of the reader's that writes, except Not interested, revalidates
 `/feed` as a layout, which covers every list a status change or a star can
 affect: the feeds, the inbox, Read Later, Starred, Filtered, History, Search
-and the navigation counts.
+and the navigation counts. For Not interested, `useNotInterested` says when the
+lists refresh.
 
 ## Bulk and background writes
 
@@ -110,6 +116,3 @@ dismissal time.
   job can reach an article long triaged; without that guard a late verdict
   could pull a `READ_LATER` article out of the queue or clobber a dismissal
   time. The verdict is written just before the lead, in a separate statement.
-- `markArticleAsNotInteresting` deliberately does **not** revalidate. Its caller
-  keeps a popover open over the article it just filtered and revalidates once
-  that popover closes.

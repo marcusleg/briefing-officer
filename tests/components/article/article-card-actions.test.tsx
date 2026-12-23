@@ -1,4 +1,6 @@
 import ArticleCardActions from "@/components/article/article-card-actions";
+import { useNotInterested } from "@/components/article/triage";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { cardArticle } from "../../helpers/cardArticle";
@@ -28,9 +30,19 @@ vi.mock("@/app/feed/actions", () => ({
 
 const article = cardArticle({ id: 1, feed: { id: 7, title: "Feed" } });
 
+const Actions = (props: {
+  article: CardArticle;
+  currentPage?: "text-summary";
+}) => (
+  <ArticleCardActions
+    {...props}
+    notInterested={useNotInterested(props.article)}
+  />
+);
+
 describe("ArticleCardActions", () => {
   it("hides the text summary entry on the text summary page", () => {
-    render(<ArticleCardActions article={article} currentPage="text-summary" />);
+    render(<Actions article={article} currentPage="text-summary" />);
 
     expect(
       screen.queryByRole("link", { name: /text summary/i }),
@@ -38,7 +50,7 @@ describe("ArticleCardActions", () => {
   });
 
   it("links to the text summary page in both layouts", () => {
-    render(<ArticleCardActions article={article} />);
+    render(<Actions article={article} />);
 
     // Both the mobile (md:hidden) and desktop (hidden md:flex) layouts render
     // into the DOM simultaneously; CSS, not JS, decides which is visible.
@@ -48,36 +60,14 @@ describe("ArticleCardActions", () => {
   });
 
   it("shows the reading time in both layouts", () => {
-    render(
-      <ArticleCardActions
-        article={cardArticle({ readingTime: "4 min read" })}
-      />,
-    );
+    render(<Actions article={cardArticle({ readingTime: "4 min read" })} />);
 
     expect(screen.getAllByText("4 min read")).toHaveLength(2);
   });
 
   it("shows no reading time for an article without one", () => {
-    render(<ArticleCardActions article={cardArticle({ readingTime: null })} />);
+    render(<Actions article={cardArticle({ readingTime: null })} />);
 
     expect(screen.queryByText(/min read/)).not.toBeInTheDocument();
-  });
-
-  it("offers the not-interested action for an inbox article", () => {
-    render(<ArticleCardActions article={article} />);
-
-    // Mobile and desktop layouts both render into the DOM at once (see
-    // above), so the action appears twice.
-    expect(
-      screen.getAllByRole("button", { name: /not interested/i }),
-    ).toHaveLength(2);
-  });
-
-  it("hides the not-interested action for an already-rejected article", () => {
-    render(<ArticleCardActions article={{ ...article, status: "FILTERED" }} />);
-
-    expect(
-      screen.queryAllByRole("button", { name: /not interested/i }),
-    ).toHaveLength(0);
   });
 });

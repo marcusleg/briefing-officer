@@ -56,13 +56,10 @@ export const markArticleAsUnread = async (articleId: number) => {
   return previousStatus;
 };
 
-// Deliberately does not revalidate. Its only caller (useNotInterested)
-// keeps the keyword suggestions open for the article this just filtered, so
-// that the reader can teach the feed's filter; revalidating here would
-// refresh the inbox list out from under them — the article drops out of the
-// UNREAD query, its ArticleCard unmounts, and a popover on it vanishes before
-// the reader can use it. The caller refreshes once the suggestions close
-// instead.
+/**
+ * Revalidates nothing: `useNotInterested` in `@/components/article/triage` says
+ * when the lists refresh.
+ */
 export const markArticleAsNotInteresting = async (articleId: number) =>
   changeStatus(articleId, {
     status: "FILTERED",
