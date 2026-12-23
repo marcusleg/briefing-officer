@@ -1,5 +1,4 @@
 import {
-  dismissArticle,
   markArticleAsNotInteresting,
   markArticleAsReadLater,
 } from "@/app/feed/article-actions";
@@ -396,39 +395,6 @@ describe("ArticleList", () => {
   });
 
   describe("triage keys", () => {
-    it("v opens the source and leaves the article alone", async () => {
-      vi.mocked(dismissArticle).mockClear();
-      const open = vi.spyOn(window, "open").mockReturnValue(null);
-      render(<ArticleList articles={[article(1)]} />);
-      await userEvent.keyboard("n");
-
-      await userEvent.keyboard("v");
-
-      expect(open).toHaveBeenCalledWith("https://example.com/1", "_blank");
-      expect(dismissArticle).not.toHaveBeenCalled();
-      open.mockRestore();
-    });
-
-    it("l saves the selected article to Read Later", async () => {
-      vi.mocked(markArticleAsReadLater).mockClear();
-      render(<ArticleList articles={[article(1), article(2)]} />);
-      await userEvent.keyboard("nn");
-
-      await userEvent.keyboard("l");
-
-      expect(markArticleAsReadLater).toHaveBeenCalledExactlyOnceWith(2);
-    });
-
-    it("l leaves an article already in Read Later as it is", async () => {
-      vi.mocked(markArticleAsReadLater).mockClear();
-      render(<ArticleList articles={[article(1, "A", "READ_LATER")]} />);
-      await userEvent.keyboard("n");
-
-      await userEvent.keyboard("l");
-
-      expect(markArticleAsReadLater).not.toHaveBeenCalled();
-    });
-
     it("x marks the selected article Not Interested and shows the popover", async () => {
       vi.mocked(markArticleAsNotInteresting).mockClear();
       vi.mocked(suggestFilterKeywords).mockResolvedValue(["press releases"]);

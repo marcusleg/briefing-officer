@@ -1,7 +1,6 @@
 "use client";
 
 import ArticleCard from "@/components/article/article-card";
-import { dismiss, restore } from "@/components/article/dismiss-button";
 import {
   aimOf,
   COME_BACK,
@@ -14,8 +13,8 @@ import {
 } from "@/components/article/swipe/swipe";
 import type { StampHandle } from "@/components/article/swipe/swipe-stamp";
 import { useSwipe } from "@/components/article/swipe/use-swipe";
+import { triage, triageActionFor } from "@/components/article/triage";
 import type { ArticleStatus } from "@/generated/prisma/client";
-import { isInInbox } from "@/lib/article";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import {
   type RefObject,
@@ -24,7 +23,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 
 /** A card flies this many screen widths away. */
 const EXIT_DISTANCE = 1.2;
@@ -36,12 +34,6 @@ const COLLAPSE_MS = 200;
  * status before it comes back regardless.
  */
 const SETTLE_MS = 2000;
-
-/** What a swipe left does, by whether the article is in the inbox. */
-const SWIPES_LEFT = {
-  dismiss: { action: dismiss, failureVerb: "dismissing" },
-  restore: { action: restore, failureVerb: "restoring" },
-} as const;
 
 /** The cards closing their gap right now. */
 let collapsing = 0;
@@ -131,7 +123,7 @@ const SwipeableArticleCard = ({
   const [awayFrom, setAwayFrom] = useState<ArticleStatus | null>(null);
   // Lets the page anchor its scroll again, while the card closes its gap.
   const releaseScroll = useRef<(() => void) | null>(null);
-  const leftAction = isInInbox(article.status) ? "dismiss" : "restore";
+  const leftAction = triageActionFor(article, "dismissOrRestore");
 
   useEffect(() => () => releaseScroll.current?.(), []);
 
@@ -172,14 +164,13 @@ const SwipeableArticleCard = ({
   const swipeRight = async (release: Release) => {
     flying.current = true;
     await flyOff(1, release);
-    window.open(article.link, "_blank", "noopener,noreferrer");
+    triage(article, "readNow");
     springBack();
     flying.current = false;
   };
 
   const swipeLeft = async (release: Release) => {
     const from = article.status;
-    const { action, failureVerb } = SWIPES_LEFT[leftAction];
     flying.current = true;
     const gone = flyOff(-1, release);
     await underway();
@@ -187,19 +178,12 @@ const SwipeableArticleCard = ({
     // article: asking the list to keep it would bring it back for good.
     if (row.current) onLeave();
 
-    const [succeeded] = await Promise.all([
-      action(article).then(
-        () => true,
-        () => false,
-      ),
+    const [action] = await Promise.all([
+      triage(article, "dismissOrRestore"),
       gone,
     ]);
-    if (succeeded) {
-      setAwayFrom(from);
-      return;
-    }
-    comeBack();
-    toast.error(`An error occurred ${failureVerb} the article.`);
+    if (action) setAwayFrom(from);
+    else comeBack();
   };
 
   const swipeHandlers = useSwipe({

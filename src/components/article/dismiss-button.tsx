@@ -1,45 +1,16 @@
 "use client";
-import {
-  dismissArticle,
-  markArticleAsUnread,
-  undoArticleStatusChange,
-} from "@/app/feed/article-actions";
+import { triage, triageActionFor } from "@/components/article/triage";
 import { Button } from "@/components/ui/button";
-import { isInInbox } from "@/lib/article";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
-/** Dismisses the article and offers an Undo, as the button and a swipe do. */
-export const dismiss = async (article: CardArticle) => {
-  const previous = await dismissArticle(article.id);
+const FACES = {
+  dismiss: { label: "Dismiss", Icon: CheckIcon },
+  restore: { label: "Restore", Icon: Undo2Icon },
+} as const;
 
-  toast("Article dismissed", {
-    description: <span className="italic">{article.title}</span>,
-    action: {
-      label: "Undo",
-      onClick: () => undoArticleStatusChange(article.id, previous),
-    },
-  });
-};
-
-/**
- * Puts a dismissed or filtered article back in the inbox and offers an Undo,
- * as the button and a swipe do.
- */
-export const restore = async (article: CardArticle) => {
-  const previous = await markArticleAsUnread(article.id);
-
-  toast("Article restored to your inbox", {
-    description: <span className="italic">{article.title}</span>,
-    action: {
-      label: "Undo",
-      onClick: () => undoArticleStatusChange(article.id, previous),
-    },
-  });
-};
-
+/** One button for Dismiss and Restore, named after what it would do. */
 const DismissButton = ({
   article,
   className,
@@ -50,39 +21,24 @@ const DismissButton = ({
   onAfterDismiss?: () => void;
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const isInbox = isInInbox(article.status);
+  const { label, Icon } = FACES[triageActionFor(article, "dismissOrRestore")];
 
-  const handleDismiss = async () => {
+  const handleClick = async () => {
     setIsSubmitting(true);
-    await dismiss(article);
+    const action = await triage(article, "dismissOrRestore");
     setIsSubmitting(false);
-    onAfterDismiss?.();
-  };
-
-  const handleRestore = async () => {
-    setIsSubmitting(true);
-    await restore(article);
-    setIsSubmitting(false);
+    if (action === "dismiss") onAfterDismiss?.();
   };
 
   return (
     <Button
       className={className ?? "cursor-pointer justify-start text-sm"}
       disabled={isSubmitting}
-      onClick={isInbox ? handleDismiss : handleRestore}
+      onClick={handleClick}
       variant="secondary"
     >
-      {isInbox ? (
-        <>
-          <CheckIcon className="size-4" />
-          Dismiss
-        </>
-      ) : (
-        <>
-          <Undo2Icon className="size-4" />
-          Restore
-        </>
-      )}
+      <Icon className="size-4" />
+      {label}
     </Button>
   );
 };

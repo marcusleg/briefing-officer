@@ -48,17 +48,27 @@ Every arrow also writes `statusChangedAt = now()`.
 
 ## The actions
 
-| Action             | Trigger                                                            | Writes                                                                            |
-| ------------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| **Dismiss**        | `DismissButton` while in inbox, `m` hotkey                         | `status = DISMISSED`                                                              |
-| **Restore**        | Same button while _not_ in inbox, `m` hotkey                       | `status = UNREAD`                                                                 |
-| **Read later**     | `ToggleReadLaterButton` (bookmark) or `l`, from any status         | `status = READ_LATER`; the button toggling off writes `UNREAD`, `l` never removes |
-| **Not interested** | `NotInterestedButton` (thumbs down) or `x`, hidden when `FILTERED` | `status = FILTERED`, `filterReason = READER_FILTER_REASON`                        |
-| **AI filter**      | Lead generation at ingest, only if the article is `UNREAD`         | `status = FILTERED`, `filterReason` = model's reason                              |
-| **Undo**           | Toast / popover after any of the above                             | `status` = whatever it was before, via `undoArticleStatusChange`                  |
+| Action             | Trigger                                                                  | Writes                                                                            |
+| ------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| **Dismiss**        | `DismissButton`, `m` or a swipe left, while in inbox                     | `status = DISMISSED`                                                              |
+| **Restore**        | The same button, `m` or a swipe left, while _not_ in inbox               | `status = UNREAD`                                                                 |
+| **Read later**     | `ToggleReadLaterButton` (bookmark) or `l`, from any status               | `status = READ_LATER`; the button toggling off writes `UNREAD`, `l` never removes |
+| **Not interested** | `NotInterestedButton` (thumbs down) or `x`, hidden when `FILTERED`       | `status = FILTERED`, `filterReason = READER_FILTER_REASON`                        |
+| **AI filter**      | Lead generation at ingest, only if the article is `UNREAD`               | `status = FILTERED`, `filterReason` = model's reason                              |
+| **Undo**           | Toast / popover after any of the above                                   | `status` = whatever it was before, via `undoArticleStatusChange`                  |
+| **Star**           | `ToggleStarredButton` (star), from any status                            | `starred`, toggled, and toggled back by its toast's Undo; `status` stays as it is |
+| **Read now**       | `VisitButton` (Read), `v` or a swipe right                               | Nothing: it opens the source in a new tab, without a referrer or an opener        |
 
 Dismiss and Restore are one button: it renders as _Dismiss_ for an inbox article
 and as _Restore_ otherwise.
+
+On the client, the buttons, the hotkeys and the swipes only say what the reader
+chose. The client triage module, `src/components/article/triage.tsx`, does the
+rest for every action above except Not interested and the AI filter: it picks
+the action that fits the article's status (Dismiss or Restore, saving for later
+or removing), calls the server action, shows the toast with its Undo, and shows
+an error toast when the server refuses. So an action behaves the same whichever
+input chose it.
 
 Undo does not apply an inverse. Each action returns the status the article held
 before, as the server found it, and undo hands that back, so undoing a dismiss
@@ -66,9 +76,10 @@ on a `READ_LATER` article returns it to `READ_LATER`, and undoing Read Later on
 a `DISMISSED` article returns it to `DISMISSED`. Undoing a restore of a
 `FILTERED` article puts it back with the reason it still holds.
 
-Every action except Not interested revalidates `/feed` as a layout, which
-covers every list a status change can affect: the feeds, the inbox, Read
-Later, Filtered, History and the navigation counts.
+Every action of the reader's that writes, except Not interested, revalidates
+`/feed` as a layout, which covers every list a status change or a star can
+affect: the feeds, the inbox, Read Later, Starred, Filtered, History, Search
+and the navigation counts.
 
 ## Bulk and background writes
 
@@ -80,8 +91,8 @@ Later, Filtered, History and the navigation counts.
 ## The rule the code depends on
 
 Status is written only through the triage module, `src/lib/triage.ts`: the
-buttons, hotkeys and undo through the server actions in
-`src/lib/repository/articleRepository.ts`, the chat, the bulk dismissal and the
+buttons, hotkeys, swipes and undo through the server actions in
+`src/app/feed/article-actions.ts`, the chat, the bulk dismissal and the
 AI filter decision. The server actions only resolve the signed-in reader,
 forward to it and revalidate. It always writes `status` and `statusChangedAt` together;
 writing one without the other breaks History, which reads `statusChangedAt` as
