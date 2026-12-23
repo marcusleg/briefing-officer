@@ -5,9 +5,7 @@
  * Sentences arrive one at a time while the text is still arriving.
  * Each is synthesized separately and the clips play back to back through one
  * <audio> element, so reading starts after one round trip rather than
- * after the whole text. The sentence playing and the next two are requested,
- * at most two at a time, which keeps a clip ready ahead of the voice without
- * flooding the service.
+ * after the whole text. `SpeechRequestWindow` requests them ahead of the voice.
  *
  * Every clip ends the element's playback before the next one starts, and
  * mobile browsers can suspend a page in the background at that moment, so
@@ -18,77 +16,24 @@
  * which a class expresses directly. `useServerSpeech` binds it to React.
  */
 
-export const PREFETCH_AHEAD = 2;
-export const MAX_IN_FLIGHT = 2;
-
-type Clip =
-  | { status: "loading"; controller: AbortController }
-  | { status: "ready"; url: string }
-  | { status: "failed" };
+import {
+  type AudioElementListener,
+  INITIAL_SERVER_SPEECH_SNAPSHOT,
+  requestSpeech,
+  type ServerSpeechSnapshot,
+  type SpeechQueue,
+  type SpeechSubject,
+} from "@/lib/speech-queue";
+import { SpeechRequestWindow } from "@/lib/speech-request-window";
 
 // "ranDry" means playback stopped because it reached the last retained
 // sentence, so the next enqueue() resumes it.
 type Playback = "idle" | "playing" | "ranDry";
 
-export interface ServerSpeechSnapshot {
-  activeIndex: number | undefined;
-  buffering: boolean;
-  error: boolean;
-  paused: boolean;
-  speaking: boolean;
-}
-
-export const INITIAL_SERVER_SPEECH_SNAPSHOT: ServerSpeechSnapshot = {
-  activeIndex: undefined,
-  buffering: false,
-  error: false,
-  paused: false,
-  speaking: false,
-};
-
-/** What `useServerSpeech` drives, whichever way the clips are played. */
-export interface SpeechQueue {
-  subscribe: (listener: () => void) => () => void;
-  getSnapshot: () => ServerSpeechSnapshot;
-  enqueue: (sentence: string) => void;
-  /** No more sentences will be enqueued. */
-  finish: () => void;
-  playFrom: (index: number) => void;
-  /** Stops playback and releases every request and clip. Sentences are kept. */
-  dispose: () => void;
-}
-
-/** Learns of the <audio> element a queue plays through, once it is created. */
-export type AudioElementListener = (element: HTMLAudioElement) => void;
-
-/**
- * What the text being read is: about an article, read in the article's
- * language, or text of its own, such as a chat answer, read in `language`.
- */
-export type SpeechSubject = { articleId: number } | { language: string };
-
-/** Requests one sentence's audio. Rejects unless the service answered with it. */
-export const requestSpeech = async (
-  subject: SpeechSubject,
-  text: string,
-  signal: AbortSignal,
-) => {
-  const response = await fetch("/api/speech", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...subject, text }),
-    signal,
-  });
-  if (!response.ok) {
-    throw new Error(`Speech request failed with ${response.status}`);
-  }
-  return response;
-};
-
 export class ServerSpeechQueue implements SpeechQueue {
-  private readonly subject: SpeechSubject;
-  private sentences: string[] = [];
-  private clips = new Map<number, Clip>();
+  private readonly window: SpeechRequestWindow<Blob>;
+  // The object URL of every clip that has played, kept for a replay.
+  private urls = new Map<number, string>();
   // The sentence playing, or the one playback is waiting for.
   private position = 0;
   private playback: Playback = "idle";
@@ -105,7 +50,11 @@ export class ServerSpeechQueue implements SpeechQueue {
   private readonly onAudioElement: AudioElementListener | undefined;
 
   constructor(subject: SpeechSubject, onAudioElement?: AudioElementListener) {
-    this.subject = subject;
+    this.window = new SpeechRequestWindow(
+      async (sentence, signal) =>
+        (await requestSpeech(subject, sentence, signal)).blob(),
+      this.handleSettled,
+    );
     this.onAudioElement = onAudioElement;
   }
 
@@ -119,7 +68,7 @@ export class ServerSpeechQueue implements SpeechQueue {
   getSnapshot = () => this.snapshot;
 
   enqueue = (sentence: string) => {
-    this.sentences.push(sentence);
+    this.window.add(sentence);
 
     if (this.playback === "ranDry") {
       this.playback = "playing";
@@ -129,7 +78,7 @@ export class ServerSpeechQueue implements SpeechQueue {
     }
 
     if (this.playback === "playing") {
-      this.prefetch();
+      this.window.fill(this.position);
     }
   };
 
@@ -139,19 +88,7 @@ export class ServerSpeechQueue implements SpeechQueue {
   playFrom = (index: number) => {
     this.element?.pause();
 
-    // A failed clip is retried, and requests the new window does not need are
-    // dropped so they do not hold up the ones it does.
-    for (const [clipIndex, clip] of this.clips) {
-      if (clip.status === "failed") {
-        this.clips.delete(clipIndex);
-      } else if (
-        clip.status === "loading" &&
-        (clipIndex < index || clipIndex > index + PREFETCH_AHEAD)
-      ) {
-        clip.controller.abort();
-        this.clips.delete(clipIndex);
-      }
-    }
+    this.window.restart(index);
 
     this.position = index;
     this.elementUrl = undefined;
@@ -171,11 +108,9 @@ export class ServerSpeechQueue implements SpeechQueue {
     this.elementUrl = undefined;
     this.element?.pause();
 
-    for (const clip of this.clips.values()) {
-      if (clip.status === "loading") clip.controller.abort();
-      if (clip.status === "ready") URL.revokeObjectURL(clip.url);
-    }
-    this.clips.clear();
+    this.window.clear();
+    for (const url of this.urls.values()) URL.revokeObjectURL(url);
+    this.urls.clear();
 
     this.update({ activeIndex: undefined, buffering: false, speaking: false });
   };
@@ -224,7 +159,7 @@ export class ServerSpeechQueue implements SpeechQueue {
   private playCurrent() {
     if (this.playback !== "playing") return;
 
-    if (this.position >= this.sentences.length) {
+    if (this.position >= this.window.length) {
       this.waiting = false;
       this.playback = "ranDry";
       this.update({
@@ -235,14 +170,14 @@ export class ServerSpeechQueue implements SpeechQueue {
       return;
     }
 
-    this.prefetch();
+    this.window.fill(this.position);
 
-    const clip = this.clips.get(this.position);
+    const clip = this.window.clip(this.position);
     if (clip?.status === "failed") {
       this.fail();
       return;
     }
-    if (clip?.status !== "ready") {
+    if (!clip) {
       this.waiting = true;
       this.update({ buffering: true });
       return;
@@ -252,8 +187,9 @@ export class ServerSpeechQueue implements SpeechQueue {
     this.update({ buffering: false });
 
     const element = this.audio();
-    element.src = clip.url;
-    this.elementUrl = clip.url;
+    const url = this.urlOf(this.position, clip.data);
+    element.src = url;
+    this.elementUrl = url;
 
     if (!this.snapshot.paused) {
       this.startElement();
@@ -280,84 +216,17 @@ export class ServerSpeechQueue implements SpeechQueue {
     this.update({ buffering: false, error: true, paused: true });
   }
 
-  private prefetch() {
-    const last = Math.min(
-      this.position + PREFETCH_AHEAD,
-      this.sentences.length - 1,
-    );
-
-    // The clip playback is waiting for is never held back by look-ahead: when
-    // the cap is full, the farthest look-ahead request makes room for it.
-    if (this.position <= last && !this.clips.has(this.position)) {
-      if (this.inFlight() >= MAX_IN_FLIGHT) this.dropFarthestLoading();
-      this.request(this.position);
-    }
-
-    for (let index = this.position + 1; index <= last; index++) {
-      if (this.inFlight() >= MAX_IN_FLIGHT) return;
-      if (!this.clips.has(index)) this.request(index);
-    }
+  private urlOf(index: number, clip: Blob) {
+    const url = this.urls.get(index) ?? URL.createObjectURL(clip);
+    this.urls.set(index, url);
+    return url;
   }
 
-  private dropFarthestLoading() {
-    let farthest: number | undefined;
-    for (const [index, clip] of this.clips) {
-      if (
-        clip.status === "loading" &&
-        (farthest === undefined || index > farthest)
-      ) {
-        farthest = index;
-      }
-    }
-    const clip = farthest === undefined ? undefined : this.clips.get(farthest);
-    if (clip?.status === "loading") {
-      clip.controller.abort();
-      this.clips.delete(farthest!);
-    }
-  }
-
-  private inFlight() {
-    let count = 0;
-    for (const clip of this.clips.values()) {
-      if (clip.status === "loading") count += 1;
-    }
-    return count;
-  }
-
-  private request(index: number) {
-    const controller = new AbortController();
-    const entry: Clip = { status: "loading", controller };
-    this.clips.set(index, entry);
-
-    // A dropped or disposed request no longer owns its slot. Checking identity
-    // rather than the abort signal also catches a response that raced the
-    // abort, before an object URL is created for it.
-    const current = () => this.clips.get(index) === entry;
-
-    requestSpeech(this.subject, this.sentences[index], controller.signal)
-      .then((response) => response.blob())
-      .then(
-        (blob) => {
-          if (!current()) return;
-          this.settle(index, {
-            status: "ready",
-            url: URL.createObjectURL(blob),
-          });
-        },
-        () => {
-          if (!current()) return;
-          this.settle(index, { status: "failed" });
-        },
-      );
-  }
-
-  private settle(index: number, clip: Clip) {
-    this.clips.set(index, clip);
-
+  private handleSettled = (index: number) => {
     if (this.waiting && index === this.position) {
       this.playCurrent();
     } else if (this.playback === "playing") {
-      this.prefetch();
+      this.window.fill(this.position);
     }
-  }
+  };
 }

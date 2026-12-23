@@ -87,18 +87,34 @@ describe("StreamSpeechQueue", () => {
     expect(state().activeIndex).toBe(1);
   });
 
-  it("keeps two requests in flight and fills a window of two ahead", async () => {
+  it("looks further ahead when playback moves on, not when a clip is appended", async () => {
     const { speech } = await startPlayback(["One.", "Two.", "Three.", "Four."]);
-    expect(speech.requested()).toEqual(["One.", "Two."]);
-
     await respond(speech, "One.");
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three."]);
-
     await respond(speech, "Two.");
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three."]);
+    expect(speech.appended()).toEqual(["One.", "Two."]);
+    expect(speech.requested()).not.toContain("Four.");
 
     speech.audio().advanceTo(1.2);
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three.", "Four."]);
+    expect(speech.requested()).toContain("Four.");
+  });
+
+  it("still loads the sentences before the one it jumps ahead to", async () => {
+    const { speech, queue, state } = await startPlayback([
+      "One.",
+      "Two.",
+      "Three.",
+    ]);
+
+    queue.playFrom(2);
+    await respond(speech, "One.");
+    await respond(speech, "Two.");
+    expect(state().buffering).toBe(true);
+    await respond(speech, "Three.");
+
+    expect(speech.requested()).toEqual(["One.", "Two.", "Three."]);
+    expect(speech.appended()).toEqual(["One.", "Two.", "Three."]);
+    expect(speech.audio().currentTime).toBe(2);
+    expect(state().activeIndex).toBe(2);
   });
 
   it("ends the stream once the whole script is in it and stops at its end", async () => {

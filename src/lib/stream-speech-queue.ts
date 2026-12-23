@@ -18,13 +18,12 @@ import { MP3_IN_MP4_TYPES, Mp3Fmp4Muxer } from "@/lib/mp3-fmp4";
 import {
   type AudioElementListener,
   INITIAL_SERVER_SPEECH_SNAPSHOT,
-  MAX_IN_FLIGHT,
-  PREFETCH_AHEAD,
   requestSpeech,
   type ServerSpeechSnapshot,
   type SpeechQueue,
   type SpeechSubject,
-} from "@/lib/server-speech-queue";
+} from "@/lib/speech-queue";
+import { SpeechRequestWindow } from "@/lib/speech-request-window";
 
 // How close to the end of the buffered audio a stall counts as having run out,
 // rather than a seek or decoder hiccup the element recovers from on its own.
@@ -72,11 +71,6 @@ export const findStreamFormat = (): StreamFormat | undefined => {
   };
 };
 
-type Clip =
-  | { status: "loading"; controller: AbortController }
-  | { status: "ready"; bytes: Uint8Array }
-  | { status: "failed" };
-
 // "ranDry" means playback stopped because it reached the last retained
 // sentence, so the next enqueue() resumes it.
 type Playback = "idle" | "playing" | "ranDry";
@@ -98,11 +92,10 @@ interface Stream {
 }
 
 export class StreamSpeechQueue implements SpeechQueue {
-  private readonly subject: SpeechSubject;
   private readonly format: StreamFormat;
-  private sentences: string[] = [];
-  // Clips not yet appended. An appended clip lives on in the SourceBuffer.
-  private clips = new Map<number, Clip>();
+  // Holds the clips not yet appended. An appended clip lives on in the
+  // SourceBuffer.
+  private readonly window: SpeechRequestWindow<Uint8Array>;
   private stream: Stream | undefined;
   // The sentence playing, or the one playback is waiting for.
   private position = 0;
@@ -125,9 +118,12 @@ export class StreamSpeechQueue implements SpeechQueue {
     format: StreamFormat,
     onAudioElement?: AudioElementListener,
   ) {
-    this.subject = subject;
     this.format = format;
     this.onAudioElement = onAudioElement;
+    this.window = new SpeechRequestWindow(async (sentence, signal) => {
+      const response = await requestSpeech(subject, sentence, signal);
+      return new Uint8Array(await response.arrayBuffer());
+    }, this.handleSettled);
   }
 
   subscribe = (listener: () => void) => {
@@ -140,7 +136,7 @@ export class StreamSpeechQueue implements SpeechQueue {
   getSnapshot = () => this.snapshot;
 
   enqueue = (sentence: string) => {
-    this.sentences.push(sentence);
+    this.window.add(sentence);
 
     if (this.playback === "ranDry") {
       this.playback = "playing";
@@ -159,32 +155,16 @@ export class StreamSpeechQueue implements SpeechQueue {
   };
 
   playFrom = (index: number) => {
-    // A failed clip is retried, and requests the new window does not need are
-    // dropped so they do not hold up the ones it does. Clips before the window
-    // stay: the stream needs every sentence up to it.
-    for (const [clipIndex, clip] of this.clips) {
-      if (clip.status === "failed") {
-        this.clips.delete(clipIndex);
-      } else if (
-        clip.status === "loading" &&
-        clipIndex > index + PREFETCH_AHEAD
-      ) {
-        clip.controller.abort();
-        this.clips.delete(clipIndex);
-      }
-    }
-
     // A stream cannot hold sentences before the one it started with, and a
     // broken one cannot be appended to, so either needs replacing.
     if (!this.stream || this.stream.broken || index < this.stream.base) {
       this.closeStream();
       this.openStream(index);
-      for (const [clipIndex, clip] of this.clips) {
-        if (clipIndex >= index) continue;
-        if (clip.status === "loading") clip.controller.abort();
-        this.clips.delete(clipIndex);
-      }
+      this.window.dropBefore(index);
     }
+    // The stream needs every sentence up to the one asked for, so the window
+    // starts at the first one missing from it.
+    this.window.restart(this.appendedEnd(), index);
 
     this.playback = "playing";
     this.position = index;
@@ -195,7 +175,7 @@ export class StreamSpeechQueue implements SpeechQueue {
       speaking: true,
     });
 
-    if (index >= this.sentences.length) {
+    if (index >= this.window.length) {
       this.playback = "ranDry";
       this.target = undefined;
       this.starved = true;
@@ -229,10 +209,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     this.target = undefined;
     this.starved = false;
 
-    for (const clip of this.clips.values()) {
-      if (clip.status === "loading") clip.controller.abort();
-    }
-    this.clips.clear();
+    this.window.clear();
     this.closeStream();
 
     this.update({ activeIndex: undefined, buffering: false, speaking: false });
@@ -390,9 +367,9 @@ export class StreamSpeechQueue implements SpeechQueue {
     // seeks to the next sentence explicitly once that is appended.
     this.target = next;
 
-    if (this.clips.get(next)?.status === "failed") {
+    if (this.window.clip(next)?.status === "failed") {
       this.fail();
-    } else if (next >= this.sentences.length) {
+    } else if (next >= this.window.length) {
       this.playback = "ranDry";
       this.update({
         activeIndex: undefined,
@@ -418,8 +395,8 @@ export class StreamSpeechQueue implements SpeechQueue {
     }
     const next = this.appendedEnd();
     if (
-      (this.finished && next >= this.sentences.length) ||
-      this.clips.get(next)?.status === "failed"
+      (this.finished && next >= this.window.length) ||
+      this.window.clip(next)?.status === "failed"
     ) {
       try {
         stream.source.endOfStream();
@@ -485,7 +462,9 @@ export class StreamSpeechQueue implements SpeechQueue {
     if (this.stream !== stream) return;
     stream.broken = true;
     // The clip being appended is the likely culprit, so it is fetched again.
-    if (stream.appending !== undefined) this.clips.delete(stream.appending);
+    if (stream.appending !== undefined) {
+      this.window.dropBefore(stream.appending + 1);
+    }
     if (this.playback !== "idle") {
       this.playback = "playing";
       this.update({ speaking: true });
@@ -523,14 +502,14 @@ export class StreamSpeechQueue implements SpeechQueue {
     }
 
     const index = this.appendedEnd();
-    const clip = this.clips.get(index);
+    const clip = this.window.clip(index);
     if (clip?.status !== "ready") return;
 
     let segments: Uint8Array[];
     try {
-      segments = stream.segment(clip.bytes);
+      segments = stream.segment(clip.data);
     } catch {
-      this.settle(index, { status: "failed" });
+      this.window.fail(index);
       return;
     }
 
@@ -560,7 +539,7 @@ export class StreamSpeechQueue implements SpeechQueue {
   private completeAppend(stream: Stream) {
     const index = stream.appending!;
     stream.appending = undefined;
-    this.clips.delete(index);
+    this.window.dropBefore(index + 1);
 
     const ranges = stream.buffer!.buffered;
     const end = ranges.length > 0 ? ranges.end(ranges.length - 1) : 0;
@@ -601,80 +580,11 @@ export class StreamSpeechQueue implements SpeechQueue {
   private prefetch() {
     if (this.playback !== "playing") return;
 
-    const first = this.appendedEnd();
-    const last = Math.min(
-      this.position + PREFETCH_AHEAD,
-      this.sentences.length - 1,
-    );
-
-    // The sentence the stream needs next is never held back by look-ahead:
-    // when the cap is full, the farthest request makes room for it.
-    if (first <= last && !this.clips.has(first)) {
-      if (this.inFlight() >= MAX_IN_FLIGHT) this.dropFarthestLoading();
-      this.request(first);
-    }
-
-    for (let index = first + 1; index <= last; index++) {
-      if (this.inFlight() >= MAX_IN_FLIGHT) return;
-      if (!this.clips.has(index)) this.request(index);
-    }
+    this.window.fill(this.appendedEnd(), this.position);
   }
 
-  private dropFarthestLoading() {
-    let farthest: number | undefined;
-    for (const [index, clip] of this.clips) {
-      if (
-        clip.status === "loading" &&
-        (farthest === undefined || index > farthest)
-      ) {
-        farthest = index;
-      }
-    }
-    const clip = farthest === undefined ? undefined : this.clips.get(farthest);
-    if (clip?.status === "loading") {
-      clip.controller.abort();
-      this.clips.delete(farthest!);
-    }
-  }
-
-  private inFlight() {
-    let count = 0;
-    for (const clip of this.clips.values()) {
-      if (clip.status === "loading") count += 1;
-    }
-    return count;
-  }
-
-  private request(index: number) {
-    const controller = new AbortController();
-    const entry: Clip = { status: "loading", controller };
-    this.clips.set(index, entry);
-
-    // A dropped or disposed request no longer owns its slot, even when its
-    // response raced the abort.
-    const current = () => this.clips.get(index) === entry;
-
-    requestSpeech(this.subject, this.sentences[index], controller.signal)
-      .then((response) => response.arrayBuffer())
-      .then(
-        (buffer) => {
-          if (current()) {
-            this.settle(index, {
-              status: "ready",
-              bytes: new Uint8Array(buffer),
-            });
-          }
-        },
-        () => {
-          if (current()) this.settle(index, { status: "failed" });
-        },
-      );
-  }
-
-  private settle(index: number, clip: Clip) {
-    this.clips.set(index, clip);
-
-    if (clip.status === "ready") {
+  private handleSettled = (index: number) => {
+    if (this.window.clip(index)?.status === "ready") {
       this.appendNext();
     } else if (index === this.appendedEnd()) {
       if (this.playback === "playing" && this.starved) {
@@ -689,5 +599,5 @@ export class StreamSpeechQueue implements SpeechQueue {
     }
 
     this.prefetch();
-  }
+  };
 }

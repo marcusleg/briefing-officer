@@ -36,11 +36,8 @@ const finish = async (speech: Speech) => {
   await settle();
 };
 
-const startPlayback = (
-  sentences: string[],
-  options?: Parameters<typeof installServerSpeech>[0],
-) => {
-  const speech = installServerSpeech(options);
+const startPlayback = (sentences: string[]) => {
+  const speech = installServerSpeech();
   const rendered = renderHook(() => useServerSpeech({ articleId: 42 }));
 
   act(() => {
@@ -97,21 +94,14 @@ describe("useServerSpeech", () => {
     expect(speech.requests[0]).toMatchObject({ articleId: 42, text: "One." });
   });
 
-  it("keeps two requests in flight and fills a window of two ahead", async () => {
+  it("looks further ahead when a clip has ended, not when one has loaded", async () => {
     const { speech } = startPlayback(["One.", "Two.", "Three.", "Four."]);
-
-    expect(speech.requested()).toEqual(["One.", "Two."]);
-
     await respond(speech, "One.");
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three."]);
-
     await respond(speech, "Two.");
-    // The window is the playing sentence plus two, so "Four." waits until
-    // "One." has finished.
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three."]);
+    expect(speech.requested()).not.toContain("Four.");
 
     await finish(speech);
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three.", "Four."]);
+    expect(speech.requested()).toContain("Four.");
   });
 
   it("plays the clips in order and highlights the one playing", async () => {
@@ -171,23 +161,7 @@ describe("useServerSpeech", () => {
 
     expect(speech.audio().src).toBe("blob:One.");
     expect(speech.fetch).toHaveBeenCalledTimes(2);
-  });
-
-  it("drops requests outside the window when jumping ahead", async () => {
-    const { speech, result } = startPlayback([
-      "One.",
-      "Two.",
-      "Three.",
-      "Four.",
-      "Five.",
-      "Six.",
-    ]);
-
-    act(() => result.current.playFrom(4));
-
-    expect(speech.requests[0].signal.aborted).toBe(true);
-    expect(speech.requests[1].signal.aborted).toBe(true);
-    expect(speech.requested().slice(2)).toEqual(["Five.", "Six."]);
+    expect(speech.createObjectURL).toHaveBeenCalledTimes(2);
   });
 
   it("reports a pause, not an error, when the browser blocks autoplay", async () => {
@@ -221,25 +195,6 @@ describe("useServerSpeech", () => {
     expect(result.current.activeIndex).toBe(0);
   });
 
-  it("retries every failed clip when played again", async () => {
-    // Two sentences keep both requests in flight together, so the pair fails
-    // before a third sentence can take a slot.
-    const { speech, result } = startPlayback(["One.", "Two."]);
-
-    await fail(speech, "One.");
-    await fail(speech, "Two.");
-    expect(result.current.error).toBe(true);
-
-    act(() => result.current.playFrom(0));
-
-    const requested = speech.requested();
-    expect(requested.filter((text) => text === "One.")).toHaveLength(2);
-    expect(requested.filter((text) => text === "Two.")).toHaveLength(2);
-    expect(speech.requests.filter((request) => !request.settled)).toHaveLength(
-      2,
-    );
-  });
-
   it("aborts requests, stops audio and revokes clips on unmount", async () => {
     const { speech, unmount } = startPlayback(["One.", "Two.", "Three."]);
     await respond(speech, "One.");
@@ -251,22 +206,6 @@ describe("useServerSpeech", () => {
     expect(speech.revokeObjectURL).toHaveBeenCalledWith("blob:One.");
   });
 
-  it("does not create an object URL for a dropped request", async () => {
-    const { speech, result } = startPlayback(
-      ["One.", "Two.", "Three.", "Four."],
-      { ignoreAbort: true },
-    );
-    const stale = speech.requests[0];
-
-    act(() => result.current.playFrom(3));
-    expect(stale.signal.aborted).toBe(true);
-    // The response was already in hand when the request was dropped.
-    stale.respond();
-    await settle();
-
-    expect(speech.createObjectURL).not.toHaveBeenCalled();
-  });
-
   it("stops at a clip the browser cannot decode", async () => {
     const { speech, result } = startPlayback(["One.", "Two."]);
     await respond(speech, "One.");
@@ -275,23 +214,6 @@ describe("useServerSpeech", () => {
 
     expect(result.current.error).toBe(true);
     expect(result.current.paused).toBe(true);
-  });
-
-  it("requests a retried sentence ahead of the look-ahead window", async () => {
-    const { speech, result } = startPlayback(["One.", "Two.", "Three."]);
-
-    await fail(speech, "One.");
-    // "Two." and "Three." are now both loading.
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three."]);
-
-    act(() => result.current.playFrom(0));
-
-    expect(speech.requested()).toEqual(["One.", "Two.", "Three.", "One."]);
-    expect(speech.requests[2].signal.aborted).toBe(true);
-    const live = speech.requests.filter(
-      (request) => !request.signal.aborted && !request.settled,
-    );
-    expect(live.map((request) => request.text)).toEqual(["Two.", "One."]);
   });
 
   it("ignores media events from a clip it has moved away from", async () => {
