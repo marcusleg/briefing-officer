@@ -105,6 +105,29 @@ const item = (path: string, title: string, extra = "") => `
     ${extra}
   </item>`;
 
+/**
+ * Makes the feed an Atom feed listing one entry that puts a rel="replies"
+ * link ahead of the article's own, which htmlparser2 read as the entry's link
+ * before 12.
+ */
+const feedListsAtomEntryBehindReplies = (path: string, title: string) => {
+  served.set("/feed.xml", {
+    type: "application/atom+xml",
+    body: `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Blog</title>
+  <link href="${baseUrl}"/>
+  <entry>
+    <title>${title}</title>
+    <link href="${baseUrl}${path}/replies" rel="replies"/>
+    <link href="${baseUrl}${path}"/>
+    <id>${baseUrl}${path}</id>
+    <updated>${new Date().toISOString()}</updated>
+  </entry>
+</feed>`,
+  });
+};
+
 /** Makes the feed list these items from now on. */
 const feedLists = (...items: string[]) => {
   served.set("/feed.xml", {
@@ -365,6 +388,38 @@ describe("ingestFeed", () => {
     expect(await prisma.article.count({ where: { feedId } })).toBe(2);
     expect(requested.filter((path) => path === "/first")).toHaveLength(1);
     expect(model.doGenerateCalls).toHaveLength(2);
+  });
+
+  it("moves an article stored under the link its entry was read by before, keeping its triage", async () => {
+    feedListsAtomEntryBehindReplies("/first", "First");
+    const stored = await createArticle({
+      userId,
+      feedId,
+      title: "First",
+      link: `${baseUrl}/first/replies`,
+      status: "DISMISSED",
+    });
+
+    expect(await ingestFeed(feedId)).toBe(userId);
+
+    expect(await prisma.article.count({ where: { feedId } })).toBe(1);
+    expect(await storedByTitle("First")).toMatchObject({
+      id: stored.id,
+      link: `${baseUrl}/first`,
+      status: "DISMISSED",
+    });
+    expect(await queuedArticleIds()).toEqual([]);
+  });
+
+  it("stores the entry once when nothing is held under its former link", async () => {
+    feedListsAtomEntryBehindReplies("/first", "First");
+
+    await ingestFeed(feedId);
+
+    const first = await storedByTitle("First");
+    expect(first.link).toBe(`${baseUrl}/first`);
+    expect(await prisma.article.count({ where: { feedId } })).toBe(1);
+    expect(await queuedArticleIds()).toEqual([first.id]);
   });
 
   it("brings the comments link and byline of an article it knows up to date", async () => {

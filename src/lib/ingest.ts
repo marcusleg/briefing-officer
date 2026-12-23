@@ -19,6 +19,9 @@ import { applyFilterDecision } from "@/lib/triage";
  *
  * - A refresh queues an article once: only while it is not known yet. One
  *   already known only gets its comments link and byline brought up to date.
+ * - An article stored under the link an entry was read by before htmlparser2
+ *   12 is moved to the link read now, before the refresh decides what is
+ *   known. It is the same article, so it keeps its triage and its Lead.
  * - The Source is not scraped again once its Article Text is stored. A run
  *   that finds it, as a retry does, writes the Lead from it.
  * - A scrape that fails also fails the step, so its job is retried, and no Lead
@@ -73,18 +76,48 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
     ).map((article) => article.link),
   );
 
+  // An article stored under the link htmlparser2 read before 12 is the same
+  // article, so move it to the link read now. Without this the upsert below
+  // does not recognize it and stores the entry a second time, leaving the
+  // Reader's triage on the first copy and billing a Lead for the second.
+  for (const item of readResult.items) {
+    if (!item.formerLink) continue;
+    if (knownLinks.has(item.link) || !knownLinks.has(item.formerLink)) continue;
+
+    await prisma.article.update({
+      where: {
+        userId_feedId_link: {
+          userId: feed.userId,
+          feedId: feed.id,
+          link: item.formerLink,
+        },
+      },
+      data: { link: item.link },
+    });
+    knownLinks.delete(item.formerLink);
+    knownLinks.add(item.link);
+
+    logger.info(
+      { feed: loggedFeed, from: item.formerLink, to: item.link },
+      "Moved an article to the link its entry is now read by.",
+    );
+  }
+
   const upserts = await Promise.allSettled(
-    readResult.items.map((item) =>
+    readResult.items.map(({ formerLink: _formerLink, ...article }) =>
       prisma.article.upsert({
         where: {
           userId_feedId_link: {
             userId: feed.userId,
             feedId: feed.id,
-            link: item.link,
+            link: article.link,
           },
         },
-        create: { ...item, feedId: feed.id, userId: feed.userId },
-        update: { commentsLink: item.commentsLink, author: item.author },
+        create: { ...article, feedId: feed.id, userId: feed.userId },
+        update: {
+          commentsLink: article.commentsLink,
+          author: article.author,
+        },
       }),
     ),
   );
