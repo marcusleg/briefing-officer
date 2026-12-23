@@ -1,11 +1,10 @@
-import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
 import {
   refreshCategoryFeeds,
   refreshFeed,
   refreshFeeds,
 } from "@/app/feed/actions";
-import RefreshCategoryButton from "@/app/feed/category/[categoryId]/refresh-category-button";
 import RefreshAllFeedsButton from "@/app/feed/refresh-all-feeds-button";
+import RefreshButton from "@/app/feed/refresh-button";
 import { LiveUpdatesContext } from "@/components/live-updates";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,7 +50,7 @@ describe("refresh buttons", () => {
   });
 
   it("Refresh feed queues that feed and notes the user refresh", async () => {
-    renderWithContext(<RefreshFeedButton feedId={7} />);
+    renderWithContext(<RefreshButton scope={{ feedId: 7 }} />);
 
     await userEvent.click(screen.getByRole("button", { name: /refresh/i }));
 
@@ -61,7 +60,7 @@ describe("refresh buttons", () => {
   });
 
   it("Refresh category queues that category and notes the user refresh", async () => {
-    renderWithContext(<RefreshCategoryButton categoryId={3} />);
+    renderWithContext(<RefreshButton scope={{ categoryId: 3 }} />);
 
     await userEvent.click(screen.getByRole("button", { name: /refresh/i }));
 
@@ -72,7 +71,7 @@ describe("refresh buttons", () => {
 
   it("shows an error and does not note a user refresh when queuing fails", async () => {
     vi.mocked(refreshFeed).mockRejectedValueOnce(new Error("nope"));
-    renderWithContext(<RefreshFeedButton feedId={7} />);
+    renderWithContext(<RefreshButton scope={{ feedId: 7 }} />);
 
     await userEvent.click(screen.getByRole("button", { name: /refresh/i }));
 

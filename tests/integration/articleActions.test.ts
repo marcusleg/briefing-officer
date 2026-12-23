@@ -11,7 +11,12 @@ import {
 import prisma from "@/lib/prismaClient";
 import { getUserId } from "@/lib/repository/userRepository";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createArticle, createFeed, createUser } from "../helpers/factories";
+import {
+  createArticle,
+  createCategory,
+  createFeed,
+  createUser,
+} from "../helpers/factories";
 
 vi.mock("@/lib/repository/userRepository", () => ({
   getUserId: vi.fn(),
@@ -105,20 +110,31 @@ describe("article actions ownership", () => {
     );
   });
 
-  it("dismissArticlesOlderThanXDays leaves someone else's feed alone", async () => {
-    const other = await createUser();
-    const otherFeed = await createFeed({ userId: other.id });
-    const theirs = await createArticle({
-      userId: other.id,
-      feedId: otherFeed.id,
-      publicationDate: new Date("2020-01-01T00:00:00.000Z"),
-    });
+  it.each(["feed", "category"])(
+    "dismissArticlesOlderThanXDays leaves someone else's %s alone",
+    async (kind) => {
+      const other = await createUser();
+      const category = await createCategory({ userId: other.id });
+      const otherFeed = await createFeed({
+        userId: other.id,
+        feedCategoryId: category.id,
+      });
+      const theirs = await createArticle({
+        userId: other.id,
+        feedId: otherFeed.id,
+        publicationDate: new Date("2020-01-01T00:00:00.000Z"),
+      });
+      const scope =
+        kind === "feed"
+          ? { feedId: otherFeed.id }
+          : { categoryId: category.id };
 
-    expect(await dismissArticlesOlderThanXDays(otherFeed.id, 1)).toBe(0);
+      expect(await dismissArticlesOlderThanXDays(scope, 1)).toBe(0);
 
-    const untouched = await prisma.article.findUniqueOrThrow({
-      where: { id: theirs.id },
-    });
-    expect(untouched.status).toBe("UNREAD");
-  });
+      const untouched = await prisma.article.findUniqueOrThrow({
+        where: { id: theirs.id },
+      });
+      expect(untouched.status).toBe("UNREAD");
+    },
+  );
 });

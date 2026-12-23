@@ -1,6 +1,6 @@
 "use client";
 
-import { dismissCategoryArticlesOlderThanXDays } from "@/app/feed/article-actions";
+import { dismissArticlesOlderThanXDays } from "@/app/feed/article-actions";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -8,28 +8,24 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { ArticleScope } from "@/lib/repository/articleRepository";
 import { articleCount } from "@/lib/utils";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-interface DismissOlderCategoryButtonProps {
+interface DismissOlderButtonProps {
   disabled?: boolean;
-  categoryId: number;
+  scope: ArticleScope;
 }
 
-const DismissOlderCategoryButton = ({
-  disabled,
-  categoryId,
-}: DismissOlderCategoryButtonProps) => {
+const DismissOlderButton = ({ disabled, scope }: DismissOlderButtonProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
   const handleClick = async (days: number) => {
     try {
-      const count = await dismissCategoryArticlesOlderThanXDays(
-        categoryId,
-        days,
-      );
+      const count = await dismissArticlesOlderThanXDays(scope, days);
+
       toast.message(`${articleCount(count)} dismissed.`);
     } catch (error) {
       toast.error("An error occurred dismissing articles.");
@@ -80,4 +76,4 @@ const DismissOlderCategoryButton = ({
   );
 };
 
-export default DismissOlderCategoryButton;
+export default DismissOlderButton;

@@ -2,7 +2,10 @@
 
 import { ArticleStatus } from "@/generated/prisma/client";
 import { READER_FILTER_REASON } from "@/lib/article";
-import { setArticleStarred } from "@/lib/repository/articleRepository";
+import {
+  setArticleStarred,
+  type ArticleScope,
+} from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import {
   changeOneArticleStatus,
@@ -81,25 +84,12 @@ const daysAgo = (days: number) => {
 };
 
 export const dismissArticlesOlderThanXDays = async (
-  feedId: number,
+  scope: ArticleScope,
   days: number,
 ) => {
   const count = await dismissUnreadPublishedBefore(
     await getUserId(),
-    { feedId },
-    daysAgo(days),
-  );
-  revalidateArticleLists();
-  return count;
-};
-
-export const dismissCategoryArticlesOlderThanXDays = async (
-  categoryId: number,
-  days: number,
-) => {
-  const count = await dismissUnreadPublishedBefore(
-    await getUserId(),
-    { categoryId },
+    scope,
     daysAgo(days),
   );
   revalidateArticleLists();

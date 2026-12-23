@@ -1,8 +1,8 @@
-import DismissOlderCategoryButton from "@/app/feed/category/[categoryId]/dismiss-older-button";
-import RefreshCategoryButton from "@/app/feed/category/[categoryId]/refresh-category-button";
+import DismissOlderButton from "@/app/feed/dismiss-older-button";
 import FeedTitle from "@/app/feed/feed-title";
 import NoUnreadArticles from "@/app/feed/no-unread-articles";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
+import RefreshButton from "@/app/feed/refresh-button";
 import SectionHeading from "@/app/feed/section-heading";
 import ArticleList from "@/components/article/article-list";
 import TopNavigation from "@/components/navigation/top-navigation";
@@ -52,11 +52,11 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
         <div className="grow" />
 
         <div className="flex flex-row flex-wrap items-center gap-2">
-          <DismissOlderCategoryButton
-            disabled={articles.length === 0}
-            categoryId={categoryId}
+          <DismissOlderButton
+            disabled={unreadCount === 0}
+            scope={{ categoryId }}
           />
-          <RefreshCategoryButton categoryId={categoryId} />
+          <RefreshButton scope={{ categoryId }} />
         </div>
       </div>
 
