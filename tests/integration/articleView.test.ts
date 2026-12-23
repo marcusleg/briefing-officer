@@ -65,14 +65,14 @@ const countUnder = (name: string) =>
   screen.getByRole("heading", { level: 3, name }).nextElementSibling
     ?.textContent;
 
-/** The three inbox lists, each by what narrows it to the feed above. */
-const inboxes: [string, () => ArticleScope | undefined][] = [
-  ["All Feeds", () => undefined],
-  ["a feed", () => ({ feedId })],
-  ["a category", () => ({ categoryId })],
-];
+/** An inbox list, by what narrows it to the feed above. */
+type Inbox = [name: string, scope: () => ArticleScope | undefined];
 
-describe.each(inboxes)("the inbox of %s", (_, scope) => {
+const allFeeds: Inbox = ["All Feeds", () => undefined];
+const aFeed: Inbox = ["a feed", () => ({ feedId })];
+const aCategory: Inbox = ["a category", () => ({ categoryId })];
+
+describe.each([allFeeds, aFeed, aCategory])("the inbox of %s", (_, scope) => {
   it("lists only unread articles under Unread, newest first", async () => {
     await article("Older", "UNREAD", 1);
     await article("Newer", "UNREAD", 2);
@@ -133,7 +133,7 @@ describe.each(inboxes)("the inbox of %s", (_, scope) => {
 });
 
 describe("the empty state for nothing unread", () => {
-  it.each([inboxes[0], inboxes[2]])(
+  it.each([allFeeds, aCategory])(
     "points to the Read Later articles below it in the inbox of %s",
     async (_, scope) => {
       await article("Saved", "READ_LATER");
@@ -182,7 +182,7 @@ describe("the empty state for nothing unread", () => {
 });
 
 describe("narrowing", () => {
-  it.each([inboxes[1], inboxes[2]])(
+  it.each([aFeed, aCategory])(
     "leaves other feeds' articles out of the inbox of %s",
     async (_, scope) => {
       const other = await createFeed({ userId });
@@ -197,8 +197,8 @@ describe("narrowing", () => {
   );
 });
 
-describe("a new list", () => {
-  it("holds back an article that arrives in the list on screen", async () => {
+describe("the list on screen", () => {
+  it("holds back an article that arrives in it", async () => {
     await article("First", "UNREAD", 1);
     const { rerender } = render(await inbox({ feedId }));
 
@@ -211,7 +211,7 @@ describe("a new list", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows all its articles at once when the scope changes", async () => {
+  it("gives way to a new list, all its articles showing, when the scope changes", async () => {
     const other = await createFeed({ userId });
     await createArticle({ userId, feedId: other.id, title: "Elsewhere" });
     await article("First", "UNREAD");
