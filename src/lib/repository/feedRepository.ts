@@ -62,19 +62,26 @@ export const getCategory = async (userId: string, categoryId: number) =>
 
 /**
  * One of the reader's feeds, for callers that cannot go on without it. The
- * server actions forward feed and category ids straight from the client, so an
- * id is only acted on once it is known to belong to the reader. Another
- * reader's feed throws like a missing one.
+ * server actions forward feed ids straight from the client, so an id is only
+ * acted on once it is known to belong to the reader. Another reader's feed
+ * throws like a missing one.
  */
-export const getFeedOrThrow = async (...args: Parameters<typeof getFeed>) => {
-  const feed = await getFeed(...args);
+export const getFeedOrThrow = async (
+  userId: string,
+  feedId: number,
+  db?: Prisma.TransactionClient,
+) => {
+  const feed = await getFeed(userId, feedId, db);
   if (!feed) {
     throw new Error("Feed not found");
   }
   return feed;
 };
 
-/** Throws unless the category is the reader's, or there is none to check. */
+/**
+ * Throws unless the category is the reader's, or there is none to check.
+ * Category ids come straight from the client too.
+ */
 const ensureOwnCategory = async (
   categoryId: number | null | undefined,
   userId: string,

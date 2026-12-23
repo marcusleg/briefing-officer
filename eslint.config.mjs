@@ -21,7 +21,7 @@ export default defineConfig([
         {
           name: "@/lib/prismaClient",
           message:
-            "Query through src/lib/repository, which limits every query to the signed-in reader's rows.",
+            "Query through src/lib/repository, where queries for a reader's rows are limited to that reader.",
         },
       ],
     },
