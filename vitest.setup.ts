@@ -25,7 +25,9 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (importOriginal) => ({
+  // The real notFound: pages rely on it throwing to stop rendering.
+  notFound: (await importOriginal<typeof import("next/navigation")>()).notFound,
   // The real redirect throws a special error to halt rendering; tests that
   // assert redirect behavior can spy on this mock instead.
   redirect: vi.fn(),

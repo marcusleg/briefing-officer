@@ -2,7 +2,7 @@ import { getSpeechModelFor } from "@/lib/ai/speechRegistry";
 import { isArticleId } from "@/lib/articleId";
 import { DEFAULT_LANGUAGE, normalizeLanguage } from "@/lib/language";
 import logger from "@/lib/logger";
-import prisma from "@/lib/prismaClient";
+import { getArticle } from "@/lib/repository/articleRepository";
 import { getRouteReader } from "@/lib/routeReader";
 import { textResponse } from "@/lib/textResponse";
 import { generateSpeech } from "ai";
@@ -69,14 +69,11 @@ export async function POST(request: Request) {
   if (body.articleId === undefined) {
     language = body.language;
   } else {
-    const article = await prisma.article.findUnique({
-      where: { id: body.articleId, userId },
-      select: { language: true },
-    });
-    if (!article) {
+    const found = await getArticle(userId, body.articleId);
+    if (!found) {
       return textResponse("Article not found.", 404);
     }
-    language = article.language;
+    language = found.language;
   }
 
   const speech = getSpeechModelFor(language);

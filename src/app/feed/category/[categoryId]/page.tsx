@@ -3,8 +3,8 @@ import DismissOlderButton from "@/app/feed/dismiss-older-button";
 import FeedTitle from "@/app/feed/feed-title";
 import RefreshButton from "@/app/feed/refresh-button";
 import TopNavigation from "@/components/navigation/top-navigation";
-import prisma from "@/lib/prismaClient";
 import { countArticles } from "@/lib/repository/articleRepository";
+import { getCategory } from "@/lib/repository/feedRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
@@ -17,13 +17,7 @@ const FeedCategory = async ({ params }: FeedCategoryProps) => {
 
   const userId = await getUserId();
 
-  const category = await prisma.feedCategory.findUnique({
-    where: {
-      id: categoryId,
-      userId,
-    },
-  });
-
+  const category = await getCategory(userId, categoryId);
   if (!category) {
     return notFound();
   }
