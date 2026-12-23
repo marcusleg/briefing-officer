@@ -67,7 +67,8 @@ export const triageActionFor = <Choice extends TriageChoice>(
   choice: Choice,
 ): ActionsOf[Choice] => ACTION_FOR[choice](article);
 
-interface ServerAction {
+/** What an action that changes the article on the server takes and says. */
+interface Change {
   /** Changes the article on the server; resolves to what undoes the change. */
   run: (articleId: number) => Promise<() => Promise<void>>;
   /** The toast's title once the server has made the change. */
@@ -87,7 +88,7 @@ const statusChange =
     return () => undoArticleStatusChange(articleId, previous);
   };
 
-const SERVER_ACTIONS: Record<Exclude<TriageAction, "readNow">, ServerAction> = {
+const CHANGES: Record<Exclude<TriageAction, "readNow">, Change> = {
   dismiss: {
     run: statusChange(dismissArticle),
     done: "Article dismissed",
@@ -161,7 +162,7 @@ const carryOut = async (article: Triageable, action: TriageAction) => {
     return true;
   }
 
-  const { run, done, failed } = SERVER_ACTIONS[action];
+  const { run, done, failed } = CHANGES[action];
   let revert: () => Promise<void>;
   try {
     revert = await run(article.id);
