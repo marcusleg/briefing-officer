@@ -217,6 +217,41 @@ describe("StreamSpeechQueue", () => {
     expect(state().activeIndex).toBe(1);
   });
 
+  it("does not fail on a pause from outside the page before anything was heard", async () => {
+    const { speech, state } = await startPlayback(["One."]);
+
+    // The media notification starts the element while the first clip loads.
+    await speech.audio().play();
+    speech.audio().pause();
+    await respond(speech, "One.");
+    expect(speech.audio().paused).toBe(true);
+    expect(state()).toMatchObject({
+      ended: false,
+      failed: false,
+      heard: false,
+    });
+
+    await speech.audio().play();
+    expect(state()).toMatchObject({ failed: false, heard: true });
+  });
+
+  it("does not fail when the browser blocks playback after something was heard", async () => {
+    const { speech, queue, state } = await startPlayback(["One."]);
+    await respond(speech, "One.");
+    queue.finish();
+    speech.audio().playToEnd();
+
+    // The element has stopped, so a late sentence has to start it again.
+    queue.enqueue("Two.");
+    FakeStreamAudio.rejectNextPlay = "NotAllowedError";
+    await respond(speech, "Two.");
+    expect(speech.audio().paused).toBe(true);
+    expect(state()).toMatchObject({ ended: false, failed: false });
+
+    await speech.audio().play();
+    expect(state().activeIndex).toBe(1);
+  });
+
   it("replays from the start when played from outside the page after the end", async () => {
     const { speech, queue, state } = await startPlayback(["One.", "Two."]);
     queue.finish();
