@@ -402,6 +402,31 @@ describe("ingestFeed", () => {
 
     expect((await lastFetched()).getTime()).toBe(0);
   });
+
+  it("logs an article that can't be stored with its feed and link, stores the others and takes it in at the next refresh", async () => {
+    await databaseRefuses(`INSERT ON "Article"`, `NEW.title = 'Refused'`);
+    feedLists(item("/refused", "Refused"), item("/stored", "Stored"));
+
+    expect(await ingestFeed(feedId)).toBe(userId);
+
+    const kept = await storedByTitle("Stored");
+    expect(await prisma.article.count({ where: { feedId } })).toBe(1);
+    expect(await queuedArticleIds()).toEqual([kept.id]);
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      {
+        err: expect.any(Error),
+        feed: { id: feedId, title: "Test Feed", link: `${baseUrl}/feed.xml` },
+        article: { title: "Refused", link: `${baseUrl}/refused` },
+      },
+      "Failed to store article.",
+    );
+
+    await databaseAcceptsEveryWrite();
+    await ingestFeed(feedId);
+
+    const refused = await storedByTitle("Refused");
+    expect(await queuedArticleIds()).toEqual([kept.id, refused.id]);
+  });
 });
 
 describe("ingestArticle", () => {

@@ -87,11 +87,22 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
     ),
   );
 
-  const newArticleIds = upserts
-    .filter((upsert) => upsert.status === "fulfilled")
-    .map((upsert) => upsert.value)
-    .filter((article) => !knownLinks.has(article.link))
-    .map((article) => article.id);
+  const newArticleIds: number[] = [];
+  upserts.forEach((upsert, index) => {
+    const item = readResult.items[index];
+    if (upsert.status === "rejected") {
+      logger.error(
+        {
+          err: upsert.reason,
+          feed: loggedFeed,
+          article: { title: item.title, link: item.link },
+        },
+        "Failed to store article.",
+      );
+    } else if (!knownLinks.has(upsert.value.link)) {
+      newArticleIds.push(upsert.value.id);
+    }
+  });
 
   await enqueueMany("PROCESS_ARTICLE", newArticleIds);
 
