@@ -184,7 +184,7 @@ describe("buildOpml", () => {
     expect(opml).toContain('text="Badtitle"');
   });
 
-  it("sorts categories by name and feeds by title, case-insensitively", () => {
+  it("puts uncategorized feeds first and otherwise keeps the given order", () => {
     const opml = buildOpml(
       "t",
       [
@@ -209,13 +209,13 @@ describe("buildOpml", () => {
 
     const order = [...opml.matchAll(/text="([^"]+)"/g)].map((m) => m[1]);
     expect(order).toEqual([
-      "first",
       "Second",
+      "first",
+      "zebra",
+      "beta",
+      "Alpha",
       "Apple",
       "x",
-      "zebra",
-      "Alpha",
-      "beta",
     ]);
   });
 

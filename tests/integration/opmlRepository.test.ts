@@ -323,6 +323,28 @@ describe("opmlRepository.exportOpml", () => {
     );
   });
 
+  it("orders categories and feeds regardless of case, uncategorized first", async () => {
+    const zoo = await createCategory({ userId, name: "Zoo" });
+    const art = await createCategory({ userId, name: "art" });
+    await createFeed({ userId, title: "Gamma", feedCategoryId: zoo.id });
+    await createFeed({ userId, title: "beta", feedCategoryId: zoo.id });
+    await createFeed({ userId, title: "Easel", feedCategoryId: art.id });
+    await createFeed({ userId, title: "Second" });
+    await createFeed({ userId, title: "first" });
+
+    const result = await exportOpml(userId);
+
+    expect([...result.matchAll(/text="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "first",
+      "Second",
+      "art",
+      "Easel",
+      "Zoo",
+      "beta",
+      "Gamma",
+    ]);
+  });
+
   it("excludes other users' feeds and empty categories", async () => {
     const other = await createUser();
     await createFeed({

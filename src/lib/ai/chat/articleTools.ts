@@ -248,49 +248,6 @@ export const getArticleForUser = async (
   };
 };
 
-/** The reader's feeds in one category, or those in none. */
-export interface FeedGroup {
-  category?: { id: number; name: string };
-  feeds: { id: number; title: string }[];
-}
-
-/**
- * The reader's feeds, grouped by category, for the chat's instructions:
- * categories by name, then the feeds in none, each group's feeds by title.
- */
-export const getFeedGroupsForUser = async (
-  userId: string,
-): Promise<FeedGroup[]> => {
-  const feeds = await prisma.feed.findMany({
-    where: { userId },
-    select: {
-      id: true,
-      title: true,
-      FeedCategory: { select: { id: true, name: true } },
-    },
-    orderBy: { title: "asc" },
-  });
-
-  const groups = new Map<number | undefined, FeedGroup>();
-  for (const { FeedCategory: category, ...feed } of feeds) {
-    const key = category?.id;
-    const group = groups.get(key) ?? {
-      ...(category && { category }),
-      feeds: [],
-    };
-    group.feeds.push(feed);
-    groups.set(key, group);
-  }
-
-  return [...groups.values()].sort((a, b) =>
-    !a.category
-      ? 1
-      : !b.category
-        ? -1
-        : a.category.name.localeCompare(b.category.name),
-  );
-};
-
 /** The article a chat was opened on, as its instructions carry it. */
 export interface OpenedArticle extends ArticleReference {
   feed: string;

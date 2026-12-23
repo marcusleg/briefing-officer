@@ -7,21 +7,14 @@ import {
   SidebarGroupLabel,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import type { Prisma } from "@/generated/prisma/client";
-import prisma from "@/lib/prismaClient";
 import { countArticlesByFeed } from "@/lib/repository/articleRepository";
+import {
+  type FeedGroup,
+  listFeedsByCategory,
+} from "@/lib/repository/feedRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import Link from "next/link";
 import React from "react";
-
-// Only whether an icon exists, not its bytes: the image loads from its route.
-const listedFeedInclude = {
-  icon: { select: { feedId: true } },
-} satisfies Prisma.FeedInclude;
-
-type ListedFeed = Prisma.FeedGetPayload<{
-  include: typeof listedFeedInclude;
-}>;
 
 const FeedNavigation = async () => {
   const userId = await getUserId();
@@ -30,23 +23,10 @@ const FeedNavigation = async () => {
   // new; Read Later has its own badge in the main links.
   const unreadCounts = await countArticlesByFeed(userId, "unread");
 
-  const uncategorizedFeeds = await prisma.feed.findMany({
-    orderBy: { title: "asc" },
-    where: { userId, feedCategoryId: null },
-    include: listedFeedInclude,
-  });
+  const groups = await listFeedsByCategory(userId);
+  const uncategorized = groups.find(({ category }) => category === null);
 
-  const categories = await prisma.feedCategory.findMany({
-    where: { userId },
-    include: {
-      feeds: {
-        orderBy: { title: "asc" },
-        include: listedFeedInclude,
-      },
-    },
-  });
-
-  const menuItems = (feeds: ListedFeed[]) =>
+  const menuItems = (feeds: FeedGroup["feeds"]) =>
     feeds.map((feed) => {
       const unreadCount = unreadCounts.get(feed.id) ?? 0;
       return (
@@ -74,26 +54,29 @@ const FeedNavigation = async () => {
 
   return (
     <SidebarGroup>
-      {uncategorizedFeeds.length > 0 && (
+      {uncategorized && (
         <>
           <SidebarGroupLabel>Uncategorized</SidebarGroupLabel>
           <SidebarGroupContent>
-            {menuItems(uncategorizedFeeds)}
+            {menuItems(uncategorized.feeds)}
           </SidebarGroupContent>
         </>
       )}
 
       <SidebarGroupContent>
-        {categories.map((category) => (
-          <React.Fragment key={category.id}>
-            <SidebarGroupLabel
-              render={<Link href={`/feed/category/${category.id}`} />}
-            >
-              {category.name}
-            </SidebarGroupLabel>
-            {menuItems(category.feeds)}
-          </React.Fragment>
-        ))}
+        {groups.map(
+          ({ category, feeds }) =>
+            category && (
+              <React.Fragment key={category.id}>
+                <SidebarGroupLabel
+                  render={<Link href={`/feed/category/${category.id}`} />}
+                >
+                  {category.name}
+                </SidebarGroupLabel>
+                {menuItems(feeds)}
+              </React.Fragment>
+            ),
+        )}
       </SidebarGroupContent>
     </SidebarGroup>
   );

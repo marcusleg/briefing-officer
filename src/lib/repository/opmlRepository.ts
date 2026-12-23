@@ -7,12 +7,12 @@ import {
   buildOpml,
   InvalidOpmlError,
   isHttpUrl,
-  OpmlExportFeed,
   OpmlImportResult,
   ParsedOpml,
   parseOpml,
 } from "@/lib/opml";
 import prisma from "@/lib/prismaClient";
+import { listFeedsByCategory } from "@/lib/repository/feedRepository";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -203,25 +203,13 @@ export const importOpml = async (
 };
 
 export const exportOpml = async (userId: string): Promise<string> => {
-  const feeds = await prisma.feed.findMany({
-    where: { userId },
-    select: {
-      title: true,
-      link: true,
-      FeedCategory: { select: { name: true } },
-    },
-  });
-
-  const feedsByCategory = new Map<string | null, OpmlExportFeed[]>();
-  for (const feed of feeds) {
-    const name = feed.FeedCategory?.name ?? null;
-    const group = feedsByCategory.get(name) ?? [];
-    group.push({ title: feed.title, xmlUrl: feed.link });
-    feedsByCategory.set(name, group);
-  }
+  const groups = await listFeedsByCategory(userId);
 
   return buildOpml(
     EXPORT_TITLE,
-    [...feedsByCategory].map(([name, group]) => ({ name, feeds: group })),
+    groups.map(({ category, feeds }) => ({
+      name: category?.name ?? null,
+      feeds: feeds.map(({ title, link }) => ({ title, xmlUrl: link })),
+    })),
   );
 };
