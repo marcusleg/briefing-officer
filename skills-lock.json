@@ -1,19 +1,31 @@
 {
-  "version": 2,
   "skills": {
+    "foreman": {
+      "computedHash": "a383960a7b3b349db87229a37b0553fb127bbd77fc9b88785628bdea7a82f029",
+      "skillPath": "skills/foreman/SKILL.md",
+      "source": "marcusleg/skills",
+      "sourceType": "github"
+    },
     "migrate-radix-to-base": {
-      "source": "shadcn-ui/ui",
       "commit": "968d8cb9dc42ae5d52e8fd356cf84596ec832a26",
-      "sourceType": "github",
+      "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe",
       "skillPath": "skills/migrate-radix-to-base/SKILL.md",
-      "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe"
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
+    },
+    "review-loop-and-merge": {
+      "computedHash": "4fea0e2d8a637ca0c3dd4b012f28545d2d7c01200de64aa9195e8bb6b10619c5",
+      "skillPath": "skills/review-loop-and-merge/SKILL.md",
+      "source": "marcusleg/skills",
+      "sourceType": "github"
     },
     "shadcn": {
-      "source": "shadcn-ui/ui",
       "commit": "968d8cb9dc42ae5d52e8fd356cf84596ec832a26",
-      "sourceType": "github",
+      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8",
       "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8"
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

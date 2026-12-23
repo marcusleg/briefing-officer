@@ -21,11 +21,11 @@
 set -uo pipefail
 
 foreman=$1
-label=$2
+ready_label=$2
 interval=${3:-60}
 
 ready() {
-  gh issue list --label "$label" --state open --limit 200 \
+  gh issue list --label "$ready_label" --state open --limit 200 \
     --json number,assignees,blockedBy \
     --jq '.[] | select((.assignees | length) == 0)
           | select([.blockedBy.nodes[] | select(.state == "OPEN")] | length == 0)
@@ -53,7 +53,7 @@ waiting() {
 }
 
 # Prints the lines of $2 that are not in $1.
-joined() {
+added() {
   comm -13 <(echo "$1") <(echo "$2") | sed '/^$/d'
 }
 
@@ -63,15 +63,15 @@ until agents=$(waiting); do sleep "$interval"; done
 while sleep "$interval"; do
   # A failed check (network, rate limit) keeps the last state and tries again.
   if current=$(ready); then
-    new=$(joined "$seen" "$current" | sed 's/^/#/')
-    if [ -z "$new" ] || hc send "$foreman" "ready $(echo $new)" >/dev/null; then
+    new=$(added "$seen" "$current" | sed 's/^/#/')
+    if [ -z "$new" ] || hc send "$foreman" "ready ${new//$'\n'/ }" >/dev/null; then
       seen=$current
     fi
   fi
 
   if current=$(waiting); then
-    new=$(joined "$agents" "$current" | cut -d: -f1 | sort -u)
-    if [ -z "$new" ] || hc send "$foreman" "waiting $(echo $new)" >/dev/null; then
+    new=$(added "$agents" "$current" | cut -d: -f1 | sort -u)
+    if [ -z "$new" ] || hc send "$foreman" "waiting ${new//$'\n'/ }" >/dev/null; then
       agents=$current
     fi
   fi
