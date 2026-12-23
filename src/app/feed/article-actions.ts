@@ -27,8 +27,9 @@ const changeStatus = async (articleId: number, change: StatusChange) =>
   changeOneArticleStatus(await getUserId(), articleId, change);
 
 /**
- * Every list a status change can affect lives under `/feed`: the feeds and
- * categories, Read Later, Filtered, History and the navigation counts.
+ * Every list a status change or a star can affect lives under `/feed`: the
+ * feeds and categories, Read Later, Starred, Filtered, History, Search and
+ * the navigation counts.
  */
 const revalidateArticleLists = () => revalidatePath("/feed", "layout");
 
@@ -97,25 +98,11 @@ export const dismissArticlesOlderThanXDays = async (
 };
 
 export const starArticle = async (articleId: number) => {
-  const updatedArticle = await setArticleStarred(
-    await getUserId(),
-    articleId,
-    true,
-  );
-
-  revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/starred");
-  revalidatePath("/feed");
+  await setArticleStarred(await getUserId(), articleId, true);
+  revalidateArticleLists();
 };
 
 export const unstarArticle = async (articleId: number) => {
-  const updatedArticle = await setArticleStarred(
-    await getUserId(),
-    articleId,
-    false,
-  );
-
-  revalidatePath(`/feed/${updatedArticle.feedId}`);
-  revalidatePath("/feed/starred");
-  revalidatePath("/feed");
+  await setArticleStarred(await getUserId(), articleId, false);
+  revalidateArticleLists();
 };
