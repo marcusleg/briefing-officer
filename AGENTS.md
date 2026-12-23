@@ -16,9 +16,10 @@ Get the user's approval before making any of these hard-to-undo changes:
 - anything that deletes or rewrites existing user data
 
 When the work is done, open a pull request against `main`. Merge it only when
-the user tells you to, even when CI is green. Until it is merged, fold
-follow-up fixes into the commits they belong to: amending and force-pushing the
-branch (`--force-with-lease`) is fine.
+the user tells you to, even when CI is green. Tidy the branch's history before
+you open it. Once it is open, each follow-up fix is a new commit on top whose
+message says what it fixes, so a reviewer reads only what changed. Rebasing the
+branch onto `main` and force-pushing it (`--force-with-lease`) is fine.
 
 The user judges a change by how the application behaves, not by its code. When
 reporting, lead with what changed for the user. Show every change the user can
