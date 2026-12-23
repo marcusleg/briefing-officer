@@ -1,34 +1,21 @@
-import FeedTitle from "@/app/feed/feed-title";
-import ArticleList from "@/components/article/article-list";
+import ArticleView from "@/app/feed/article-view";
 import TopNavigation from "@/components/navigation/top-navigation";
-import { searchArticles } from "@/lib/repository/articleRepository";
-import { getUserId } from "@/lib/repository/userRepository";
+
+interface ArticleSearchResultsPageProps {
+  searchParams: Promise<{ q?: string }>;
+}
 
 const ArticleSearchResultsPage = async ({
   searchParams,
-}: {
-  searchParams: Promise<{ q?: string }>;
-}) => {
-  const query = (await searchParams).q ?? "";
+}: ArticleSearchResultsPageProps) => (
+  <div className="flex flex-col gap-4">
+    <TopNavigation
+      segments={[{ name: "Feeds", href: "/feed" }]}
+      page="Search Results"
+    />
 
-  const userId = await getUserId();
-
-  const articles = await searchArticles(userId, query);
-
-  return (
-    <div className="flex flex-col gap-4">
-      <TopNavigation
-        segments={[{ name: "Feeds", href: "/feed" }]}
-        page="Search Results"
-      />
-
-      <FeedTitle title="Search Results" count={articles.length} />
-
-      {/* A new query is a new list: without the key the mounted list would
-          hold every result behind "Show N new articles". */}
-      <ArticleList key={query} articles={articles} />
-    </div>
-  );
-};
+    <ArticleView view="search" query={(await searchParams).q ?? ""} />
+  </div>
+);
 
 export default ArticleSearchResultsPage;

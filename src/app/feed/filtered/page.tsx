@@ -1,49 +1,20 @@
-import FeedTitle from "@/app/feed/feed-title";
-import NoFilteredArticles from "@/app/feed/filtered/no-filtered-articles";
-import ArticleList from "@/components/article/article-list";
-import ArticlePager from "@/components/article/article-pager";
+import ArticleView from "@/app/feed/article-view";
 import TopNavigation from "@/components/navigation/top-navigation";
-import {
-  listArticles,
-  type PageRequest,
-} from "@/lib/repository/articleRepository";
-import { getUserId } from "@/lib/repository/userRepository";
+import type { PageRequest } from "@/lib/repository/articleRepository";
 
 interface FilteredPageProps {
   searchParams: Promise<PageRequest>;
 }
 
-const FilteredPage = async (props: FilteredPageProps) => {
-  const page = await props.searchParams;
-  const userId = await getUserId();
+const FilteredPage = async ({ searchParams }: FilteredPageProps) => (
+  <div className="flex flex-col gap-4">
+    <TopNavigation
+      segments={[{ name: "Feeds", href: "/feed" }]}
+      page="Filtered"
+    />
 
-  const { articles, total, older, newer } = await listArticles(
-    userId,
-    "filtered",
-    { page },
-  );
-
-  return (
-    <div className="flex flex-col gap-4">
-      <TopNavigation
-        segments={[{ name: "Feeds", href: "/feed" }]}
-        page="Filtered"
-      />
-
-      <FeedTitle title="Filtered" count={total} />
-
-      <div className="flex flex-col gap-4">
-        {articles.length > 0 ? (
-          <>
-            <ArticleList key={JSON.stringify(page)} articles={articles} />
-            <ArticlePager older={older} newer={newer} />
-          </>
-        ) : (
-          <NoFilteredArticles />
-        )}
-      </div>
-    </div>
-  );
-};
+    <ArticleView view="filtered" page={await searchParams} />
+  </div>
+);
 
 export default FilteredPage;
