@@ -14,6 +14,12 @@ export type FeedItem = {
   author: string | null;
 };
 
+export type ReadFeed = {
+  /** Null when the feed declares none. */
+  title: string | null;
+  items: FeedItem[];
+};
+
 // htmlparser2's feed parser exposes neither <comments> nor per-item authors,
 // so the source is parsed a second time and read element by element.
 
@@ -116,16 +122,14 @@ const extractItemMetadata = (feedSource: string) => {
  * than articles are kept. Resolves to null when the response isn't a feed;
  * throws FetchRefusedError when the link leads into a denied network.
  */
-export const readFeed = async (
-  link: string,
-): Promise<{ title: string | null; items: FeedItem[] } | null> => {
-  const source = await guardedFetch(link).then((res) => res.text());
-  const parsedFeed = parseFeed(source);
+export const readFeed = async (link: string): Promise<ReadFeed | null> => {
+  const feedSource = await guardedFetch(link).then((res) => res.text());
+  const parsedFeed = parseFeed(feedSource);
   if (!parsedFeed) {
     return null;
   }
 
-  const metadataByItemLink = extractItemMetadata(source);
+  const metadataByItemLink = extractItemMetadata(feedSource);
 
   const oldestKept = new Date();
   oldestKept.setDate(oldestKept.getDate() - ARTICLE_RETENTION_DAYS);
