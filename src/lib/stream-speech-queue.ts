@@ -215,7 +215,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     this.update({ activeIndex: undefined, buffering: false });
   };
 
-  /** Publishes the patch, and whether reading has ended as `playback` has it. */
+  /** Publishes the patch, with `ended` worked out from `finished` and `playback`. */
   private update(patch: Partial<Omit<ServerSpeechSnapshot, "ended">> = {}) {
     const ended = this.finished && this.playback === "ranDry";
     this.snapshot = { ...this.snapshot, ...patch, ended };

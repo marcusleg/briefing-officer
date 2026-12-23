@@ -12,15 +12,19 @@ export interface SpeechControls {
   activeIndex: number | undefined;
   /** Waiting for the current sentence's audio to arrive. */
   buffering: boolean;
-  /** Every sentence has been heard and, after `finish()`, no more will come. */
+  /**
+   * Every sentence has been heard and, after `finish()`, no more will come.
+   * The browser's voices skip a sentence they cannot speak, which counts as
+   * heard here.
+   */
   ended: boolean;
   enqueue: (sentence: string) => void;
   /**
-   * Playback stopped because the text cannot be read: the audio of a sentence
-   * could not be loaded or decoded, or the browser blocked playback before
-   * anything was heard. Only `playFrom()` tries again. Never true together with
-   * `ended`. A pause from outside the page, such as by a headset button, is
-   * neither.
+   * Playback stopped because the text cannot be read: the browser blocked it
+   * before anything was heard or, with the server voice, the audio of a
+   * sentence could not be loaded or decoded. Only `playFrom()` tries again.
+   * Never true together with `ended`. A pause from outside the page, such as by
+   * a headset button, is neither.
    */
   failed: boolean;
   /** No more sentences will be enqueued. Calling it again changes nothing. */
