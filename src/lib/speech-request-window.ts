@@ -53,8 +53,9 @@ export class SpeechRequestWindow<Data> {
 
   /**
    * Requests what the window is missing, as far as the cap allows. `next` is
-   * the sentence the queue needs next and `position` the one playing, which
-   * differ when clips are taken in before they play.
+   * the sentence the queue needs next and `position` the one playing. In a
+   * queue that takes clips in before they play, `next` is usually past
+   * `position`, and before it after a jump ahead.
    */
   fill(next: number, position = next) {
     const last = Math.min(position + LOOK_AHEAD, this.sentences.length - 1);
@@ -85,7 +86,10 @@ export class SpeechRequestWindow<Data> {
     }
   }
 
-  /** Marks a clip that turned out to be unusable as failed. */
+  /**
+   * Marks a clip that turned out to be unusable as failed, and calls
+   * `onSettled` as for a failed request.
+   */
   fail(index: number) {
     this.settle(index, { status: "failed" });
   }
@@ -124,8 +128,8 @@ export class SpeechRequestWindow<Data> {
     const entry: Clip<Data> = { status: "loading", controller };
     this.clips.set(index, entry);
 
-    // A dropped request no longer owns its slot. Checking identity rather than
-    // the abort signal also catches a slot that has been requested again.
+    // A dropped request no longer owns its slot, even when its response raced
+    // the abort.
     const settle = (clip: SettledClip<Data>) => {
       if (this.clips.get(index) === entry) this.settle(index, clip);
     };
