@@ -138,7 +138,7 @@ const undo = async (revert: () => Promise<void>) => {
  * Read Now opens the source in a new tab that gets neither a referrer nor a
  * handle on this page. {@link readNowLink} says the same for a link.
  */
-const openSource = (article: Pick<CardArticle, "link">) => {
+const readNow = (article: Pick<CardArticle, "link">) => {
   window.open(article.link, "_blank", "noopener,noreferrer");
 };
 
@@ -157,7 +157,7 @@ export const readNowLink = (article: Pick<CardArticle, "link">) =>
 /** Carries out an action and resolves to whether it was carried out. */
 const carryOut = async (article: Triaged, action: TriageAction) => {
   if (action === "readNow") {
-    openSource(article);
+    readNow(article);
     return true;
   }
 

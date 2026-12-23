@@ -170,7 +170,7 @@ const expectEffectsOf = async (action: keyof typeof EFFECTS) => {
   expect(serverCalls()).toContainEqual(effects.undo);
 };
 
-const expectSourceOpened = () => {
+const expectReadNow = () => {
   expect(open).toHaveBeenCalledExactlyOnceWith(
     LINK,
     "_blank",
@@ -263,7 +263,7 @@ describe("triage", () => {
 
     // Opened before anything is awaited, while the key press or tap that
     // asked for it still counts as the reader's.
-    expectSourceOpened();
+    expectReadNow();
     expect(await reading).toBe("readNow");
   });
 
@@ -356,7 +356,7 @@ describe("the inputs", () => {
       await act();
 
       await waitFor(() => expect(open).toHaveBeenCalled());
-      expectSourceOpened();
+      expectReadNow();
     });
   });
 
