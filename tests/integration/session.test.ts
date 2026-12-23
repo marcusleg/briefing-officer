@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { serverRendered } from "../helpers/serverComponents";
 
 // React's cache() only memoizes inside a server render, which these tests run
 // outside of. This stand-in memoizes for the length of one test, which plays
@@ -62,7 +63,7 @@ describe("session", () => {
 
   it("sends a page whose session has ended to sign in", async () => {
     await expect(
-      HistoryPage({ searchParams: Promise.resolve({}) }),
+      HistoryPage({ searchParams: Promise.resolve({}) }).then(serverRendered),
     ).rejects.toBeInstanceOf(Redirected);
 
     expect(redirect).toHaveBeenCalledWith("/sign-in");
