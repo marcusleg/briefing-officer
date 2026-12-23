@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.25.2](https://github.com/marcusleg/briefing-officer/compare/v0.25.1...v0.25.2) (2026-12-23)
+
+### Bug Fixes
+
+- An Atom entry that lists another relation before its own link, such as
+  `rel="replies"`, is read by the article's link instead of that relation's, so
+  the article opens the article and its byline and comments link are no longer
+  empty. On the first refresh after upgrading, an article stored under such an
+  entry's former link is moved to the link it is read by now, keeping its
+  triage, its Lead and its Article Text. Downgrading after that refresh stores
+  those entries a second time, because the moved link stays.
+  ([#1026](https://github.com/marcusleg/briefing-officer/pull/1026))
+- An Atom entry that carries both `<published>` and `<updated>` takes the
+  published date as its publication date, where it used to take the updated
+  one. Articles already stored keep the date they were stored with. For a feed
+  whose entries were published long ago but updated recently, those entries can
+  now fall outside the retention window and stop being ingested.
+  ([#1026](https://github.com/marcusleg/briefing-officer/pull/1026))
+- The Helm chart is published again. No chart was published for 0.25.1: the
+  release workflow pushed it to a repository with a trailing slash, which the
+  Helm on the current runner image rejects. Install 0.25.2 to move a Helm
+  deployment past 0.25.0; the 0.25.1 container image was published and is
+  unaffected.
+  ([#1025](https://github.com/marcusleg/briefing-officer/pull/1025))
+
+### Dependencies
+
+- Updated bundled dependencies to resolve every open security advisory: axios
+  to 1.23.0, es-toolkit to 1.54.0, and htmlparser2 to 12 for six advisories in
+  domutils, the library that reads feeds. Those six matter most here, because a
+  feed is untrusted input: a deeply nested or very wide document could drive
+  feed reading into quadratic time or a blown call stack.
+  ([#1026](https://github.com/marcusleg/briefing-officer/pull/1026))
+
 ## [0.25.1](https://github.com/marcusleg/briefing-officer/compare/v0.25.0...v0.25.1) (2026-12-23)
 
 ### Bug Fixes
