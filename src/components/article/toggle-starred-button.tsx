@@ -6,7 +6,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Article } from "@/generated/prisma/client";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { StarIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,7 +14,7 @@ const ToggleStarredButton = ({
   article,
   variant = "secondary",
 }: {
-  article: Article;
+  article: CardArticle;
   variant?: "secondary" | "ghost";
 }) => {
   const handleStarClick = async () => {

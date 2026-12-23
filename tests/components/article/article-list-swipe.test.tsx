@@ -3,7 +3,6 @@ import {
   markArticleAsUnread,
 } from "@/app/feed/article-actions";
 import ArticleList from "@/components/article/article-list";
-import type { ListedArticle } from "@/lib/repository/articleRepository";
 import {
   fireEvent,
   render,
@@ -13,6 +12,7 @@ import {
 } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cardArticle } from "../../helpers/cardArticle";
 
 vi.mock("@/app/feed/article-actions", () => ({
   dismissArticle: vi.fn().mockResolvedValue("UNREAD"),
@@ -64,20 +64,13 @@ afterEach(() => {
 type Status = "UNREAD" | "READ_LATER" | "DISMISSED";
 
 const article = (id: number, status: Status = "UNREAD") =>
-  ({
+  cardArticle({
     id,
     title: `Article ${id}`,
     link: `https://example.com/${id}`,
-    commentsLink: null,
-    publicationDate: new Date("2026-09-01T00:00:00Z"),
     status,
-    starred: false,
-    filterReason: null,
-    feedId: 1,
-    feed: { id: 1, title: "Feed" },
-    lead: { text: `Lead ${id}` },
-    scrape: { textContent: "body", author: "" },
-  }) as unknown as ListedArticle;
+    lead: `Lead ${id}`,
+  });
 
 const cardOf = (id: number) =>
   screen

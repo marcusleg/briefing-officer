@@ -1,13 +1,13 @@
 "use client";
 
 import { buttonVariants } from "@/components/ui/button";
-import { Article } from "@/generated/prisma/client";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 
 interface VisitButtonProps {
-  article: Article;
+  article: CardArticle;
   className?: string;
 }
 

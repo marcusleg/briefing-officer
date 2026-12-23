@@ -8,6 +8,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Action, toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { cardArticle } from "../../helpers/cardArticle";
 
 vi.mock("@/app/feed/article-actions", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
@@ -27,11 +28,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const unreadArticle = {
-  id: 1,
-  status: "UNREAD",
-  title: "Test article",
-} as any;
+const unreadArticle = cardArticle({ id: 1, status: "UNREAD" });
 
 describe("DismissButton", () => {
   it("calls onAfterDismiss after dismissing", async () => {
@@ -47,7 +44,7 @@ describe("DismissButton", () => {
 
   it("does not call onAfterDismiss when restoring", async () => {
     const onAfterDismiss = vi.fn();
-    const dismissedArticle = { ...unreadArticle, status: "DISMISSED" };
+    const dismissedArticle = cardArticle({ status: "DISMISSED" });
     render(
       <DismissButton
         article={dismissedArticle}

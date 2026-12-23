@@ -1,6 +1,7 @@
 import ArticleCardActions from "@/components/article/article-card-actions";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { cardArticle } from "../../helpers/cardArticle";
 
 vi.mock("@/app/feed/article-actions", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
@@ -25,15 +26,7 @@ vi.mock("@/app/feed/actions", () => ({
   removeFeedFilter: vi.fn().mockResolvedValue(undefined),
 }));
 
-const article = {
-  id: 1,
-  feedId: 1,
-  title: "Kernel 7.2 removes strncpy",
-  link: "https://example.com/article",
-  commentsLink: null,
-  status: "UNREAD",
-  starred: false,
-} as any;
+const article = cardArticle({ id: 1, feed: { id: 7, title: "Feed" } });
 
 describe("ArticleCardActions", () => {
   it("hides the text summary entry on the text summary page", () => {
@@ -51,7 +44,23 @@ describe("ArticleCardActions", () => {
     // into the DOM simultaneously; CSS, not JS, decides which is visible.
     const links = screen.getAllByRole("link", { name: /text summary/i });
     expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute("href", "/feed/1/article/1/text-summary");
+    expect(links[0]).toHaveAttribute("href", "/feed/7/article/1/text-summary");
+  });
+
+  it("shows the reading time in both layouts", () => {
+    render(
+      <ArticleCardActions
+        article={cardArticle({ readingTime: "4 min read" })}
+      />,
+    );
+
+    expect(screen.getAllByText("4 min read")).toHaveLength(2);
+  });
+
+  it("shows no reading time for an article without one", () => {
+    render(<ArticleCardActions article={cardArticle({ readingTime: null })} />);
+
+    expect(screen.queryByText(/min read/)).not.toBeInTheDocument();
   });
 
   it("offers the not-interested action for an inbox article", () => {

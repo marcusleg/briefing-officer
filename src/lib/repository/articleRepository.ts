@@ -1,6 +1,7 @@
-import type { Prisma } from "@/generated/prisma/client";
+import type { ArticleStatus, Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
 import { searchDocuments } from "@/lib/search/searchIndex";
+import readingTime from "reading-time";
 
 /**
  * The reader's articles. Article views are the named lists of them, each
@@ -11,16 +12,82 @@ import { searchDocuments } from "@/lib/search/searchIndex";
  * browser could pass any user id. Client components may import its types.
  */
 
-/** What the article list and article card render for each article. */
-export const listedArticleInclude = {
-  feed: true,
-  lead: true,
-  scrape: true,
-} satisfies Prisma.ArticleInclude;
+/**
+ * An article as its card and the buttons on it render it. All of it is sent to
+ * the browser, so it says what they need to know about the Article Text and
+ * never holds the text itself.
+ */
+export interface CardArticle {
+  id: number;
+  title: string;
+  /** The URL of the source. */
+  link: string;
+  commentsLink: string | null;
+  publicationDate: Date;
+  status: ArticleStatus;
+  starred: boolean;
+  /** Why the article was last filtered; kept after it is restored. */
+  filterReason: string | null;
+  feed: { id: number; title: string };
+  /** The author to display, or null when neither feed nor source names one. */
+  author: string | null;
+  /** The lead's text, or null until it is written. */
+  lead: string | null;
+  /** Whether there is any Article Text to write a lead or summary from. */
+  hasText: boolean;
+  /** Such as "4 min read", or null when the article was never scraped. */
+  readingTime: string | null;
+}
 
-export type ListedArticle = Prisma.ArticleGetPayload<{
-  include: typeof listedArticleInclude;
+/** What `toCardArticle` reads, and the sort values of the paged views. */
+const cardArticleSelect = {
+  id: true,
+  title: true,
+  link: true,
+  commentsLink: true,
+  publicationDate: true,
+  status: true,
+  statusChangedAt: true,
+  starred: true,
+  filterReason: true,
+  author: true,
+  feed: { select: { id: true, title: true } },
+  lead: { select: { text: true } },
+  scrape: { select: { textContent: true, author: true } },
+} satisfies Prisma.ArticleSelect;
+
+type CardArticleRow = Prisma.ArticleGetPayload<{
+  select: typeof cardArticleSelect;
 }>;
+
+/**
+ * The author declared in the feed wins: the publisher stated it deliberately,
+ * whereas Readability infers its byline from the article page and regularly
+ * picks up a section name, a "share" link, or nothing at all. The scraped
+ * byline is only a fallback for feeds that carry no author.
+ *
+ * The scraper stores "" when Readability finds no byline, so empty strings are
+ * treated the same as a missing value.
+ */
+const displayAuthor = ({ author, scrape }: CardArticleRow): string | null =>
+  author?.trim() || scrape?.author.trim() || null;
+
+/** Names every field, so that nothing else a row holds reaches the browser. */
+const toCardArticle = (row: CardArticleRow): CardArticle => ({
+  id: row.id,
+  title: row.title,
+  link: row.link,
+  commentsLink: row.commentsLink,
+  publicationDate: row.publicationDate,
+  status: row.status,
+  starred: row.starred,
+  filterReason: row.filterReason,
+  feed: { id: row.feed.id, title: row.feed.title },
+  author: displayAuthor(row),
+  lead: row.lead?.text ?? null,
+  hasText: Boolean(row.scrape?.textContent),
+  readingTime: row.scrape ? readingTime(row.scrape.textContent).text : null,
+});
 
 /** Narrows a view to one feed's or one category's articles. */
 export type ArticleScope = { feedId: number } | { categoryId: number };
@@ -140,7 +207,7 @@ const parseCursor = (cursor: unknown): Cursor | undefined => {
 
 /** A view's articles to show, with the links to the pages around them. */
 export interface ArticlePage {
-  articles: ListedArticle[];
+  articles: CardArticle[];
   /** How many articles the whole view holds, across all its pages. */
   total: number;
   /** The next page of older articles, when there is one. */
@@ -191,14 +258,14 @@ const listWhole = async (
   const lists = await Promise.all(
     segments.map(({ where, orderBy }) =>
       prisma.article.findMany({
-        include: listedArticleInclude,
+        select: cardArticleSelect,
         where: { ...where, ...scopeWhere(scope), userId },
         orderBy,
       }),
     ),
   );
 
-  return lists.flat();
+  return lists.flat().map(toCardArticle);
 };
 
 /** Toward older articles, or toward newer ones. */
@@ -209,7 +276,7 @@ const listPage = async (
   sortBy: PagedView["sortBy"],
   page: PageRequest,
 ): Promise<Omit<ArticlePage, "total">> => {
-  const cursorOf = (article: ListedArticle): Cursor => ({
+  const cursorOf = (article: CardArticleRow): Cursor => ({
     value: article[sortBy],
     id: article.id,
   });
@@ -223,7 +290,7 @@ const listPage = async (
     const compare = direction === "older" ? "lt" : "gt";
     const order = direction === "older" ? "desc" : "asc";
     return prisma.article.findMany({
-      include: listedArticleInclude,
+      select: cardArticleSelect,
       where: cursor
         ? {
             ...where,
@@ -245,7 +312,7 @@ const listPage = async (
 
   /** The link to the page of articles newer than `first`, if any; queries. */
   const newerLink = async (
-    first: ListedArticle,
+    first: CardArticleRow,
   ): Promise<PageRequest | undefined> => {
     const newerCount = (await beyond("newer", cursorOf(first), PAGE_SIZE + 1))
       .length;
@@ -260,10 +327,11 @@ const listPage = async (
     return { newer: formatCursor(cursorOf(first)) };
   };
 
-  /** `articles` with the links to the pages around them; queries. */
-  const withLinks = async (articles: ListedArticle[], hasOlder: boolean) => {
-    const first = articles.at(0);
-    const last = articles.at(-1);
+  /** The articles of `rows` with the links to the pages around them; queries. */
+  const withLinks = async (rows: CardArticleRow[], hasOlder: boolean) => {
+    const articles = rows.map(toCardArticle);
+    const first = rows.at(0);
+    const last = rows.at(-1);
     if (!first || !last) {
       return { articles };
     }
@@ -349,7 +417,7 @@ export const countArticlesByFeed = async (
 export const searchArticles = async (
   userId: string,
   query: string,
-): Promise<ListedArticle[]> => {
+): Promise<CardArticle[]> => {
   const hits = searchDocuments(userId, query.split(/\s+/), {
     sort: "relevance",
     limit: SEARCH_LIMIT,
@@ -361,13 +429,29 @@ export const searchArticles = async (
   // The index already filters by reader; filtering again means a stale index
   // row can never show another reader's article, and rows of deleted articles
   // drop out.
-  const articles = await prisma.article.findMany({
-    include: listedArticleInclude,
+  const rows = await prisma.article.findMany({
+    select: cardArticleSelect,
     where: { id: { in: hits.map((hit) => hit.articleId) }, userId },
   });
-  const byId = new Map(articles.map((article) => [article.id, article]));
+  const byId = new Map(rows.map((row) => [row.id, toCardArticle(row)]));
 
   return hits.flatMap((hit) => byId.get(hit.articleId) ?? []);
+};
+
+/**
+ * One of the reader's articles of any status, with the language it is written
+ * in where that is known. Another reader's article is null like a missing one.
+ */
+export const getArticle = async (
+  userId: string,
+  articleId: number,
+): Promise<{ article: CardArticle; language: string | null } | null> => {
+  const row = await prisma.article.findUnique({
+    select: { ...cardArticleSelect, language: true },
+    where: { id: articleId, userId },
+  });
+
+  return row && { article: toCardArticle(row), language: row.language };
 };
 
 /**

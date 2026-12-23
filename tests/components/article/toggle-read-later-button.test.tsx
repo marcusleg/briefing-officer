@@ -8,6 +8,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Action, toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { cardArticle } from "../../helpers/cardArticle";
 
 vi.mock("@/app/feed/article-actions", () => ({
   markArticleAsReadLater: vi.fn(),
@@ -23,7 +24,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const article = { id: 1, status: "DISMISSED", title: "Test article" } as any;
+const article = cardArticle({ id: 1, status: "DISMISSED" });
 
 const clickUndo = async () => {
   const [, options] = vi.mocked(toast).mock.calls[0];

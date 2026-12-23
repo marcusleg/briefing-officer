@@ -16,7 +16,7 @@ import type { StampHandle } from "@/components/article/swipe/swipe-stamp";
 import { useSwipe } from "@/components/article/swipe/use-swipe";
 import type { ArticleStatus } from "@/generated/prisma/client";
 import { isInInbox } from "@/lib/article";
-import type { ListedArticle } from "@/lib/repository/articleRepository";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import {
   type RefObject,
   useEffect,
@@ -91,7 +91,7 @@ const uncollapse = (row: HTMLElement) => {
 };
 
 interface SwipeableArticleCardProps {
-  article: ListedArticle;
+  article: CardArticle;
   stamp: RefObject<StampHandle | null>;
   /** Whether the list has stopped listing the article since it was swiped. */
   unlisted: boolean;

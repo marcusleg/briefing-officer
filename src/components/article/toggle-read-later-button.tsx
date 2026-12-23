@@ -10,12 +10,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Article } from "@/generated/prisma/client";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { BookmarkIcon } from "lucide-react";
 import { toast } from "sonner";
 
 /** Saves the article for later and offers an Undo, as the button and "l" do. */
-export const saveForLater = async (article: Article) => {
+export const saveForLater = async (article: CardArticle) => {
   const previous = await markArticleAsReadLater(article.id);
 
   toast("Article Added To Read Later", {
@@ -31,7 +31,7 @@ const ToggleReadLaterButton = ({
   article,
   variant = "secondary",
 }: {
-  article: Article;
+  article: CardArticle;
   variant?: "secondary" | "ghost";
 }) => {
   const isReadLater = article.status === "READ_LATER";

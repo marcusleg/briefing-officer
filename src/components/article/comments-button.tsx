@@ -7,13 +7,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Article } from "@/generated/prisma/client";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
 import { MessageSquare } from "lucide-react";
 import Link from "next/link";
 
 interface CommentsButtonProps {
-  article: Pick<Article, "commentsLink">;
+  article: CardArticle;
   variant?: "secondary" | "ghost";
 }
 

@@ -1,22 +1,18 @@
 import { buttonVariants } from "@/components/ui/button";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
 
 interface TextSummaryButtonProps {
-  feedId: number;
-  articleId: number;
+  article: CardArticle;
   className?: string;
 }
 
-const TextSummaryButton = ({
-  feedId,
-  articleId,
-  className,
-}: TextSummaryButtonProps) => {
+const TextSummaryButton = ({ article, className }: TextSummaryButtonProps) => {
   return (
     <Link
-      href={`/feed/${feedId}/article/${articleId}/text-summary`}
+      href={`/feed/${article.feed.id}/article/${article.id}/text-summary`}
       className={cn(
         buttonVariants({ variant: "secondary" }),
         className ?? "justify-start text-sm",

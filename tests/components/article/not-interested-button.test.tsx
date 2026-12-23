@@ -9,6 +9,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cardArticle } from "../../helpers/cardArticle";
 
 vi.mock("@/app/feed/article-actions", () => ({
   markArticleAsNotInteresting: vi.fn().mockResolvedValue("UNREAD"),
@@ -28,12 +29,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const article = {
-  id: 1,
-  feedId: 7,
-  status: "UNREAD",
-  title: "Test article",
-} as any;
+const article = cardArticle({ id: 1, feed: { id: 7, title: "Feed" } });
 
 const openPopover = async () => {
   render(<NotInterestedButton article={article} />);

@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Action, toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { cardArticle } from "../../helpers/cardArticle";
 
 vi.mock("@/app/feed/article-actions", () => ({
   starArticle: vi.fn().mockResolvedValue(undefined),
@@ -18,7 +19,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const article = { id: 1, title: "Test article", starred: false } as any;
+const article = cardArticle({ id: 1, starred: false });
 
 const clickUndo = async () => {
   const [, options] = vi.mocked(toast).mock.calls[0];
