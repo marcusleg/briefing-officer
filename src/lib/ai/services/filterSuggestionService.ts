@@ -1,7 +1,7 @@
 "use server";
 
-import { FeedFilterKind } from "@/generated/prisma/client";
 import { writeFilterSuggestions } from "@/lib/ai/filterSuggestions";
+import { keywordsOfKind } from "@/lib/feedFilters";
 import prisma from "@/lib/prismaClient";
 import { getUserId } from "@/lib/repository/userRepository";
 
@@ -11,17 +11,14 @@ export const suggestFilterKeywords = async (articleId: number) => {
     where: { id: articleId, userId: await getUserId() },
   });
 
-  const keywordsOfKind = (kind: FeedFilterKind) =>
-    article.feed.filters
-      .filter((filter) => filter.kind === kind)
-      .map((filter) => filter.text);
+  const { filters } = article.feed;
 
   return writeFilterSuggestions({
     userId: article.userId,
     articleId,
     title: article.title,
     leadOrDescription: article.lead?.text ?? article.description ?? "",
-    existingDisinterests: keywordsOfKind("DISINTEREST"),
-    existingInterests: keywordsOfKind("INTEREST"),
+    existingDisinterests: keywordsOfKind(filters, "DISINTEREST"),
+    existingInterests: keywordsOfKind(filters, "INTEREST"),
   });
 };

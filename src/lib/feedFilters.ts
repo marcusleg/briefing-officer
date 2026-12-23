@@ -1,3 +1,5 @@
+import type { FeedFilterKind } from "@/generated/prisma/client";
+
 /**
  * Seeded into every new feed's disinterest list. Written as data rather than
  * enforced in code so the reader can delete them — a default that cannot be
@@ -7,6 +9,13 @@ export const DEFAULT_DISINTERESTS = [
   "advertisements",
   "sponsored posts",
 ] as const;
+
+/** The keywords of one kind among a Feed Filter's rows, in the rows' order. */
+export const keywordsOfKind = (
+  filters: { kind: FeedFilterKind; text: string }[],
+  kind: FeedFilterKind,
+): string[] =>
+  filters.filter((filter) => filter.kind === kind).map((filter) => filter.text);
 
 /**
  * Entries arrive from three places — seeded defaults, the "not interested"

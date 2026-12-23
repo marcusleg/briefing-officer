@@ -2,6 +2,7 @@ import {
   DEFAULT_DISINTERESTS,
   dedupeKeywords,
   describeFilters,
+  keywordsOfKind,
   sortKeywords,
 } from "@/lib/feedFilters";
 import { describe, expect, it } from "vitest";
@@ -66,6 +67,23 @@ describe("sortKeywords", () => {
 
     expect(entries).toEqual(["b", "a"]);
     expect(sorted).toEqual(["a", "b"]);
+  });
+});
+
+describe("keywordsOfKind", () => {
+  it("picks the keywords of the kind asked for, in the order given", () => {
+    const filters = [
+      { kind: "INTEREST" as const, text: "kernel" },
+      { kind: "DISINTEREST" as const, text: "funding rounds" },
+      { kind: "INTEREST" as const, text: "databases" },
+    ];
+
+    expect(keywordsOfKind(filters, "INTEREST")).toEqual([
+      "kernel",
+      "databases",
+    ]);
+    expect(keywordsOfKind(filters, "DISINTEREST")).toEqual(["funding rounds"]);
+    expect(keywordsOfKind([], "INTEREST")).toEqual([]);
   });
 });
 

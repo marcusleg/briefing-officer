@@ -1,5 +1,5 @@
-import { FeedFilterKind } from "@/generated/prisma/client";
 import { writeLead } from "@/lib/ai/lead";
+import { keywordsOfKind } from "@/lib/feedFilters";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
 import { applyFilterDecision } from "@/lib/triage";
@@ -14,18 +14,13 @@ export const generateAiLead = async (articleId: number) => {
     where: { id: articleId },
   });
 
-  const keywordsOfKind = (kind: FeedFilterKind) =>
-    article.feed.filters
-      .filter((filter) => filter.kind === kind)
-      .map((filter) => filter.text);
-
   const { lead, language, exclusionReason } = await writeLead({
     userId: article.userId,
     articleId,
     title: article.title,
     text: article.scrape?.textContent ?? "",
-    interests: keywordsOfKind("INTEREST"),
-    disinterests: keywordsOfKind("DISINTEREST"),
+    interests: keywordsOfKind(article.feed.filters, "INTEREST"),
+    disinterests: keywordsOfKind(article.feed.filters, "DISINTEREST"),
   });
 
   // A verdict only lands on an article still UNREAD: the reader may have saved,
