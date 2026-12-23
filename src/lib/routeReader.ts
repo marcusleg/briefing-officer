@@ -7,8 +7,9 @@ type RouteReader =
 
 /**
  * The id of the reader a request to a route handler comes from or, when they
- * are signed out, the 401 to return: `signedOutText` as plain text, or no body
- * for null. A failing session lookup throws, so it is a 500, not a refusal.
+ * are signed out, the 401 to return: `signedOutText` as plain text, which may
+ * be empty, or for null neither a body nor a content type. A failing session
+ * lookup throws, so it is a 500, not a refusal.
  *
  * Pages and server actions use `getUserId` instead, which redirects to sign in.
  */
