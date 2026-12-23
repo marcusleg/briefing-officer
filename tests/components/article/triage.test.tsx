@@ -67,9 +67,8 @@ const open = vi.spyOn(window, "open");
 
 beforeAll(stubTouchScreen);
 
-// The server reports the status each article held, which is never the one the
-// page shows in these tests: the page may be stale, and Undo goes by the
-// server.
+// The server reports the status each article held, which need not be the one
+// the page shows: the page may be stale, and Undo goes by the server.
 beforeEach(() => {
   vi.mocked(dismissArticle).mockResolvedValue("READ_LATER");
   vi.mocked(markArticleAsReadLater).mockResolvedValue("DISMISSED");
