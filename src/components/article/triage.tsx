@@ -24,8 +24,9 @@ import { toast } from "sonner";
  * article as it stands, the call to the server, the toast with its Undo, and
  * the error toast when the server refuses.
  *
- * {@link triage} carries out every choice but Not Interested, which stays with
- * the reader to teach the feed's filter: {@link useNotInterested}.
+ * {@link triage} carries out every choice but Not Interested, which keeps its
+ * suggestions open so the reader can teach the feed's filter:
+ * {@link useNotInterested}.
  */
 
 /** What an article needs to be triaged. */
@@ -234,11 +235,15 @@ export interface NotInterested {
   /** Closes the suggestions; the article stays filtered. */
   close: () => void;
   /**
-   * Gives the article back the status it held and closes the suggestions. The
-   * keywords added stay. Never rejects.
+   * Gives the article back the status it held and closes the suggestions,
+   * which stay open when the server refuses. The keywords added stay. Never
+   * rejects.
    */
   undo: () => Promise<void>;
-  /** Makes `next` the keywords added, in the feed's filter too. */
+  /**
+   * Makes `next` the keywords added, and the feed's filter follow. Rejects when
+   * the server refuses, with `next` still in {@link added}.
+   */
   changeKeywords: (next: string[]) => Promise<void>;
 }
 

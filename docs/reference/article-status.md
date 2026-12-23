@@ -71,10 +71,12 @@ calls the server action, shows the toast with its Undo, and shows an error
 toast when the server refuses. Read now only opens the source. So an action
 behaves the same whichever input chose it.
 
-Not interested goes through the same module. Its button and `x` share one
-`useNotInterested` per card, which marks the article and opens the keyword
-suggestions, in a popover or on phones in a bottom sheet, with the Undo in them
-instead of in a toast. Choosing it again while they are open closes them.
+Not interested goes through the same module. On a card or a text summary page,
+its button and `x` share one `useNotInterested`, which marks the article and
+opens the keyword suggestions, in a popover or on phones in a bottom sheet, with
+the Undo in them instead of in a toast. Choosing it again while they are open
+closes them. Until then the button stays, even once the page shows the article
+as `FILTERED`.
 
 Undo does not apply an inverse. Each action returns the status the article held
 before, as the server found it, and undo hands that back, so undoing a dismiss
