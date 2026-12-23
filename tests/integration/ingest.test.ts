@@ -555,6 +555,17 @@ describe("ingestArticle", () => {
     expect(searchIndex.indexedArticleIds()).toEqual([]);
   });
 
+  it("fails when the Lead can't be stored for another reason than the article being deleted", async () => {
+    const article = await listedArticle("/unstored");
+    writing(lead());
+    await databaseRefuses(`INSERT ON "ArticleLead"`, "TRUE");
+
+    await expect(ingestArticle(article.id)).rejects.toThrow();
+
+    expect(await stored(article.id)).toMatchObject({ lead: null });
+    expect(searchIndex.indexedArticleIds()).toEqual([]);
+  });
+
   it("succeeds when the search index fails, so that no second Lead is written", async () => {
     const article = await listedArticle("/unindexed");
     const model = writing(lead());
