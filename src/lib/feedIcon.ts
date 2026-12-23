@@ -1,6 +1,6 @@
 import { BROWSER_USER_AGENT } from "@/lib/constants";
 import { guardedFetch } from "@/lib/network/fetchGuard";
-import type { AnyNode, Element } from "domhandler";
+import { isTag, type AnyNode, type Element } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 
 /**
@@ -108,7 +108,7 @@ const httpUrl = (href: string, base: string) => {
 };
 
 const isElementNamed = (node: AnyNode | null, name: string): node is Element =>
-  node !== null && DomUtils.isTag(node) && node.name === name;
+  node !== null && isTag(node) && node.name === name;
 
 /**
  * The link to the website in an RSS channel's <link>, or in an Atom feed's

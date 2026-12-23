@@ -1,4 +1,4 @@
-import type { AnyNode } from "domhandler";
+import { isText, type AnyNode } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -42,9 +42,7 @@ const renderSidebar = async () =>
   );
 
 const textOf = (node: AnyNode): string[] =>
-  DomUtils.isText(node)
-    ? [node.data]
-    : DomUtils.getChildren(node).flatMap(textOf);
+  isText(node) ? [node.data] : DomUtils.getChildren(node).flatMap(textOf);
 
 /** The sidebar's group labels and feeds, each feed followed by its badge. */
 const sidebarLines = async () =>
