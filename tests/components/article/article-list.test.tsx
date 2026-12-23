@@ -9,6 +9,7 @@ import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { cardArticle } from "../../helpers/cardArticle";
 
 vi.mock("@/app/feed/article-actions", () => ({
   dismissArticle: vi.fn().mockResolvedValue(undefined),
@@ -38,19 +39,13 @@ const article = (
   title = `Article ${id}`,
   status: "UNREAD" | "READ_LATER" = "UNREAD",
 ) =>
-  ({
+  cardArticle({
     id,
     title,
     link: `https://example.com/${id}`,
-    publicationDate: new Date("2026-09-01T00:00:00Z"),
     status,
-    starred: false,
-    filterReason: null,
-    feedId: 1,
-    feed: { id: 1, title: "Feed" },
-    lead: { text: `Lead ${id}` },
-    scrape: { textContent: "body", author: "" },
-  }) as any;
+    lead: `Lead ${id}`,
+  });
 
 const cardOf = (title: string) =>
   screen.getByText(title).closest('[data-slot="card"]');

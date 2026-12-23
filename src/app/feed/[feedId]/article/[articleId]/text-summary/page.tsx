@@ -6,8 +6,7 @@ import BackButton from "@/components/navigation/back-button";
 import TopNavigation from "@/components/navigation/top-navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getSpeechModelFor } from "@/lib/ai/speechRegistry";
-import { articleAuthor } from "@/lib/article";
-import prisma from "@/lib/prismaClient";
+import { getArticle } from "@/lib/repository/articleRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import { notFound } from "next/navigation";
 
@@ -20,19 +19,11 @@ const TextSummary = async ({
 
   const userId = await getUserId();
 
-  const article = await prisma.article.findUnique({
-    include: {
-      feed: true,
-      scrape: true,
-    },
-    where: {
-      id: articleId,
-      userId,
-    },
-  });
-  if (!article) {
+  const found = await getArticle(userId, articleId);
+  if (!found) {
     notFound();
   }
+  const { article, language } = found;
 
   const heading = (
     <div className="flex flex-col gap-4">
@@ -51,7 +42,7 @@ const TextSummary = async ({
       <h2 className="text-[1.728rem] leading-tight font-bold tracking-[-0.02em] text-balance">
         {article.title}
       </h2>
-      <ArticleMeta author={articleAuthor(article)} />
+      <ArticleMeta author={article.author} />
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-2">
         <ArticleSubpageActions article={article} currentPage="text-summary" />
       </div>
@@ -69,7 +60,7 @@ const TextSummary = async ({
   );
 
   // A text summary is written from the article text alone.
-  if (!article.scrape?.textContent) {
+  if (!article.hasText) {
     return (
       <div className="m-2 flex flex-col gap-2">
         {navigation}
@@ -96,9 +87,7 @@ const TextSummary = async ({
       <Chat
         // The text summary is in the article's language, so a voice for that
         // language reads it aloud, or else the browser's own voices.
-        speechEngine={
-          getSpeechModelFor(article.language) ? "server" : "browser"
-        }
+        speechEngine={getSpeechModelFor(language) ? "server" : "browser"}
         article={{ id: article.id }}
         header={<div className="border-b pb-6">{heading}</div>}
       />

@@ -7,28 +7,21 @@ import TextSummaryButton from "@/components/article/text-summary-button";
 import ToggleReadLaterButton from "@/components/article/toggle-read-later-button";
 import ToggleStarredButton from "@/components/article/toggle-starred-button";
 import VisitButton from "@/components/article/visit-button";
-import type { Prisma } from "@/generated/prisma/client";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
 import { ClockIcon } from "lucide-react";
-import readingTime from "reading-time";
-
-type Article = Prisma.ArticleGetPayload<{
-  include: { feed: true; scrape: true };
-}>;
-
-type ReadingTime = ReturnType<typeof readingTime>;
 
 interface ArticleCardActionsProps {
-  article: Article;
+  article: CardArticle;
   /** The page rendering this row, so it can suppress its own entry. */
   currentPage?: "text-summary";
   onAfterDismiss?: () => void;
 }
 
-const ReadingTimeLabel = ({ readingTime }: { readingTime: ReadingTime }) => (
+const ReadingTimeLabel = ({ readingTime }: { readingTime: string }) => (
   <span className="text-muted-foreground flex items-center gap-1 text-xs">
     <ClockIcon className="size-3" />
-    {readingTime.text}
+    {readingTime}
   </span>
 );
 
@@ -36,7 +29,7 @@ const IconActions = ({
   article,
   variant,
 }: {
-  article: Article;
+  article: CardArticle;
   variant?: "ghost";
 }) => (
   <>
@@ -55,7 +48,7 @@ const LabelledActions = ({
   currentPage,
   onAfterDismiss,
 }: {
-  article: Article;
+  article: CardArticle;
   className: string;
   currentPage?: ArticleCardActionsProps["currentPage"];
   onAfterDismiss?: () => void;
@@ -67,11 +60,7 @@ const LabelledActions = ({
       onAfterDismiss={onAfterDismiss}
     />
     {currentPage !== "text-summary" && (
-      <TextSummaryButton
-        feedId={article.feedId}
-        articleId={article.id}
-        className={className}
-      />
+      <TextSummaryButton article={article} className={className} />
     )}
     <VisitButton article={article} className={className} />
   </>
@@ -87,17 +76,13 @@ const COMPACT_LABELED_ACTIONS =
   "max-[390px]:has-[>svg]:px-2 max-[390px]:[&_svg]:hidden";
 
 const ArticleCardActions = (props: ArticleCardActionsProps) => {
-  const articleReadingTime = props.article.scrape
-    ? readingTime(props.article.scrape.textContent)
-    : undefined;
+  const { readingTime } = props.article;
 
   return (
     <>
       {/* Mobile: row 1 — reading time left, icon buttons right */}
       <div className="flex w-full items-center gap-2 md:hidden">
-        {articleReadingTime && (
-          <ReadingTimeLabel readingTime={articleReadingTime} />
-        )}
+        {readingTime && <ReadingTimeLabel readingTime={readingTime} />}
         <div className="grow" />
         <IconActions article={props.article} variant="ghost" />
       </div>
@@ -117,9 +102,7 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
 
       {/* Desktop: single row */}
       <div className="hidden md:flex md:w-full md:items-center md:gap-2">
-        {articleReadingTime && (
-          <ReadingTimeLabel readingTime={articleReadingTime} />
-        )}
+        {readingTime && <ReadingTimeLabel readingTime={readingTime} />}
         <div className="grow" />
         <IconActions article={props.article} />
         <LabelledActions

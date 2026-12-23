@@ -1,14 +1,14 @@
 "use client";
 
 import ArticleCardActions from "@/components/article/article-card-actions";
-import { Prisma } from "@/generated/prisma/client";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { useRouter } from "next/navigation";
 
 const ArticleSubpageActions = ({
   article,
   currentPage,
 }: {
-  article: Prisma.ArticleGetPayload<{ include: { feed: true; scrape: true } }>;
+  article: CardArticle;
   currentPage: "text-summary";
 }) => {
   const router = useRouter();

@@ -7,13 +7,13 @@ import SwipeableArticleCard from "@/components/article/swipeable-article-card";
 import { useLiveUpdates } from "@/components/live-updates";
 import { Button } from "@/components/ui/button";
 import type { ArticleStatus } from "@/generated/prisma/client";
-import type { ListedArticle } from "@/lib/repository/articleRepository";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { ArrowUpIcon } from "lucide-react";
 import { Fragment, ReactNode, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
 interface ArticleListProps {
-  articles: ListedArticle[];
+  articles: CardArticle[];
   /**
    * Shown above the first Read Later article, separating it from the unread
    * ones. It sits inside the list rather than splitting the page into two
@@ -41,11 +41,11 @@ interface Selection {
  * while it closes the gap, whichever of them go first.
  */
 interface Swiped {
-  article: ListedArticle;
+  article: CardArticle;
   aboveIds: number[];
 }
 
-const idsOf = (articles: ListedArticle[]) =>
+const idsOf = (articles: CardArticle[]) =>
   articles.map((article) => article.id);
 
 /**
@@ -123,7 +123,7 @@ const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
     visible.map((article, index) => [article.id, index]),
   );
 
-  const keep = (article: ListedArticle, row: number) => {
+  const keep = (article: CardArticle, row: number) => {
     const aboveIds = idsOf(rows.slice(0, row).map((other) => other.article));
     setSwiped((previous) =>
       new Map(previous).set(article.id, { article, aboveIds }),

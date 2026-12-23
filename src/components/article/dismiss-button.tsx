@@ -5,14 +5,14 @@ import {
   undoArticleStatusChange,
 } from "@/app/feed/article-actions";
 import { Button } from "@/components/ui/button";
-import { Article } from "@/generated/prisma/client";
 import { isInInbox } from "@/lib/article";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 /** Dismisses the article and offers an Undo, as the button and a swipe do. */
-export const dismiss = async (article: Article) => {
+export const dismiss = async (article: CardArticle) => {
   const previous = await dismissArticle(article.id);
 
   toast("Article dismissed", {
@@ -28,7 +28,7 @@ export const dismiss = async (article: Article) => {
  * Puts a dismissed or filtered article back in the inbox and offers an Undo,
  * as the button and a swipe do.
  */
-export const restore = async (article: Article) => {
+export const restore = async (article: CardArticle) => {
   const previous = await markArticleAsUnread(article.id);
 
   toast("Article restored to your inbox", {
@@ -45,7 +45,7 @@ const DismissButton = ({
   className,
   onAfterDismiss,
 }: {
-  article: Article;
+  article: CardArticle;
   className?: string;
   onAfterDismiss?: () => void;
 }) => {

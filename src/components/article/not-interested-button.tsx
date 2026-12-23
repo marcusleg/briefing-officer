@@ -15,10 +15,10 @@ import {
 } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Article } from "@/generated/prisma/client";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
 import { sortKeywords } from "@/lib/feedFilters";
+import type { CardArticle } from "@/lib/repository/articleRepository";
 import { cn } from "@/lib/utils";
 import { ThumbsDownIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -54,7 +54,7 @@ interface NotInterested {
  * survives long enough for the reader to teach the filter. Undo revalidates
  * on its own.
  */
-const useNotInterested = (article: Article): NotInterested => {
+const useNotInterested = (article: CardArticle): NotInterested => {
   const [previousStatus, setPreviousStatus] = useState(article.status);
   const [suggestions, setSuggestions] = useState<SuggestionState>({
     status: "generating",
@@ -88,11 +88,11 @@ const useNotInterested = (article: Article): NotInterested => {
     setAdded(next);
 
     if (inserted) {
-      await addFeedFilter(article.feedId, "DISINTEREST", inserted);
+      await addFeedFilter(article.feed.id, "DISINTEREST", inserted);
     }
 
     if (removed) {
-      await removeFeedFilter(article.feedId, "DISINTEREST", removed);
+      await removeFeedFilter(article.feed.id, "DISINTEREST", removed);
     }
   };
 
@@ -222,7 +222,7 @@ const NotInterestedButton = ({
   article,
   variant = "secondary",
 }: {
-  article: Article;
+  article: CardArticle;
   variant?: "secondary" | "ghost";
 }) => {
   const router = useRouter();

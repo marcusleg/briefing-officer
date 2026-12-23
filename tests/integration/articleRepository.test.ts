@@ -6,6 +6,7 @@ import {
   type ArticleView,
   countArticles,
   countArticlesByFeed,
+  getArticle,
   listArticles,
   type PageRequest,
   searchArticles,
@@ -433,15 +434,12 @@ describe("searchArticles", () => {
   });
 
   it("ranks articles matching more of the query's words higher", async () => {
-    await indexed("Volcano", { text: "lava" });
-    await indexed("Volcano", { text: "lava island" });
+    const one = await indexed("Volcano", { text: "lava" });
+    const both = await indexed("Volcano", { text: "lava island" });
 
     const articles = await searchArticles(userId, "volcano  island");
 
-    expect(articles.map((article) => article.scrape?.textContent)).toEqual([
-      "lava island",
-      "lava",
-    ]);
+    expect(articles.map((article) => article.id)).toEqual([both.id, one.id]);
   });
 
   it("finds articles of any status", async () => {
@@ -459,16 +457,6 @@ describe("searchArticles", () => {
     expect(await searchArticles(userId, "volcano")).toEqual([]);
   });
 
-  it("includes the feed, lead and scrape the article card renders", async () => {
-    await indexed("Volcano", { lead: "Lava", text: "Ash" });
-
-    const [article] = await searchArticles(userId, "volcano");
-
-    expect(article.feed.id).toBe(feedId);
-    expect(article.lead?.text).toBe("Lava");
-    expect(article.scrape?.textContent).toBe("Ash");
-  });
-
   it("finds nothing for an empty query", async () => {
     await indexed("Volcano");
 
@@ -476,14 +464,151 @@ describe("searchArticles", () => {
   });
 });
 
-it("includes the feed, lead and scrape the article card renders", async () => {
-  const {
-    articles: [article],
-  } = await listArticles(userId, "inbox");
+describe("the article a card renders", () => {
+  /** Creates the only article of a new feed, starred so every read finds it. */
+  const createOnly = async ({
+    author = null,
+    scrape,
+    lead,
+  }: {
+    author?: string | null;
+    scrape?: { textContent: string; author: string };
+    lead?: string;
+  }) => {
+    const feed = await createFeed({ userId, title: "Volcano Watch" });
+    return prisma.article.create({
+      data: {
+        userId,
+        feedId: feed.id,
+        title: "Volcano erupts",
+        link: "https://example.com/volcano",
+        commentsLink: "https://example.com/volcano/comments",
+        description: "The feed's description",
+        content: "The feed's content",
+        language: "en",
+        publicationDate: day(1),
+        starred: true,
+        filterReason: "Off topic",
+        author,
+        scrape: scrape && { create: scrape },
+        lead: lead === undefined ? undefined : { create: { text: lead } },
+      },
+    });
+  };
 
-  expect(article.feed.userId).toBe(userId);
-  expect(article).toHaveProperty("lead", null);
-  expect(article).toHaveProperty("scrape", null);
+  /** The article as its feed's inbox lists it. */
+  const listed = async (options: Parameters<typeof createOnly>[0]) => {
+    const { feedId } = await createOnly(options);
+    const { articles } = await listArticles(userId, "inbox", {
+      scope: { feedId },
+    });
+    expect(articles).toHaveLength(1);
+    return articles[0];
+  };
+
+  const reads: [
+    string,
+    (article: { id: number; feedId: number }) => Promise<unknown>,
+  ][] = [
+    [
+      "a whole view",
+      async ({ feedId }) =>
+        (await listArticles(userId, "inbox", { scope: { feedId } })).articles,
+    ],
+    [
+      "a paged view",
+      async ({ feedId }) =>
+        (await listArticles(userId, "starred", { scope: { feedId } })).articles,
+    ],
+    ["a search", () => searchArticles(userId, "volcano")],
+    [
+      "a single article",
+      async ({ id }) => [(await getArticle(userId, id))?.article],
+    ],
+  ];
+
+  it.each(reads)(
+    "holds what the card needs and no Article Text, from %s",
+    async (_, read) => {
+      const article = await createOnly({
+        scrape: { textContent: "ash ".repeat(700), author: "Jane Doe" },
+        lead: "A volcano woke up.",
+      });
+      await indexArticle(article.id);
+
+      // Strict, so that a field added to the shape has to be added here.
+      expect(await read(article)).toStrictEqual([
+        {
+          id: article.id,
+          title: "Volcano erupts",
+          link: "https://example.com/volcano",
+          commentsLink: "https://example.com/volcano/comments",
+          publicationDate: day(1),
+          status: "UNREAD",
+          starred: true,
+          filterReason: "Off topic",
+          feed: { id: article.feedId, title: "Volcano Watch" },
+          author: "Jane Doe",
+          lead: "A volcano woke up.",
+          hasText: true,
+          readingTime: "4 min read",
+        },
+      ]);
+    },
+  );
+
+  it("has no lead, text or reading time before it is scraped", async () => {
+    expect(await listed({})).toMatchObject({
+      lead: null,
+      hasText: false,
+      readingTime: null,
+    });
+  });
+
+  it("has a reading time but no text when the scrape found none", async () => {
+    expect(
+      await listed({ scrape: { textContent: "", author: "" } }),
+    ).toMatchObject({ hasText: false, readingTime: "0 min read" });
+  });
+
+  it.each([
+    ["prefers the feed's author", "Jane Doe", "By Someone", "Jane Doe"],
+    ["falls back to the scraped byline", null, "By Someone", "By Someone"],
+    ["ignores a blank feed author", "   ", "By Someone", "By Someone"],
+    ["treats an empty scraped byline as none", null, "", null],
+  ])("%s", async (_, author, byline, shown) => {
+    const article = await listed({
+      author,
+      scrape: { textContent: "Ash", author: byline },
+    });
+
+    expect(article.author).toBe(shown);
+  });
+
+  it("has no author when neither the feed nor a scrape names one", async () => {
+    expect((await listed({})).author).toBeNull();
+  });
+});
+
+describe("getArticle", () => {
+  it("returns the language the article is written in", async () => {
+    const { id } = await createArticle({ userId, feedId });
+    expect((await getArticle(userId, id))?.language).toBeNull();
+
+    await prisma.article.update({ where: { id }, data: { language: "de" } });
+    expect((await getArticle(userId, id))?.language).toBe("de");
+  });
+
+  it("finds neither a missing article nor another reader's", async () => {
+    const other = await createUser();
+    const theirs = await createArticle({
+      userId: other.id,
+      feedId: (await createFeed({ userId: other.id })).id,
+    });
+
+    expect(await getArticle(userId, theirs.id)).toBeNull();
+    expect(await getArticle(userId, 987_654)).toBeNull();
+  });
 });
 
 it("enforces the unique (userId, feedId, link) constraint", async () => {
