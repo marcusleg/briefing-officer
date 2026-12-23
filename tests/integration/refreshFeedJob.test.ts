@@ -1,15 +1,11 @@
-import type { Feed } from "@/generated/prisma/client";
 import prisma from "@/lib/prismaClient";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFeed, createUser } from "../helpers/factories";
 
-vi.mock("@/lib/scraper", () => ({
-  scrapeFeed: vi.fn(),
-  scrapeArticle: vi.fn(),
-}));
+vi.mock("@/lib/readFeed", () => ({ readFeed: vi.fn() }));
 
 import { refreshFeedJob } from "@/lib/jobs/handlers/refreshFeedJob";
-import { scrapeFeed } from "@/lib/scraper";
+import { readFeed, type FeedItem } from "@/lib/readFeed";
 
 let userId: string;
 
@@ -22,15 +18,18 @@ const feedItem = (title: string, link: string) => ({
   author: null,
 });
 
+const servesItems = (items: FeedItem[]) =>
+  vi.mocked(readFeed).mockResolvedValue({ title: "Feed", items });
+
 beforeEach(async () => {
   userId = (await createUser()).id;
-  vi.mocked(scrapeFeed).mockResolvedValue([]);
+  servesItems([]);
 });
 
 describe("refreshFeedJob", () => {
-  it("creates articles returned by the scraper and updates lastFetched", async () => {
+  it("creates articles read from the feed and updates lastFetched", async () => {
     const feed = await createFeed({ userId });
-    vi.mocked(scrapeFeed).mockResolvedValue([
+    servesItems([
       feedItem("First", "https://example.com/1"),
       feedItem("Second", "https://example.com/2"),
     ]);
@@ -47,13 +46,11 @@ describe("refreshFeedJob", () => {
 
   it("enqueues one PROCESS_ARTICLE job per new article and none for known ones", async () => {
     const feed = await createFeed({ userId });
-    vi.mocked(scrapeFeed).mockResolvedValue([
-      feedItem("First", "https://example.com/1"),
-    ]);
+    servesItems([feedItem("First", "https://example.com/1")]);
     await refreshFeedJob(feed.id);
     await prisma.job.deleteMany();
 
-    vi.mocked(scrapeFeed).mockResolvedValue([
+    servesItems([
       feedItem("First", "https://example.com/1"),
       feedItem("Second", "https://example.com/2"),
     ]);
@@ -73,12 +70,10 @@ describe("refreshFeedJob", () => {
 
   it("updates commentsLink on an existing article", async () => {
     const feed = await createFeed({ userId });
-    vi.mocked(scrapeFeed).mockResolvedValue([
-      feedItem("Article", "https://example.com/1"),
-    ]);
+    servesItems([feedItem("Article", "https://example.com/1")]);
     await refreshFeedJob(feed.id);
 
-    vi.mocked(scrapeFeed).mockResolvedValue([
+    servesItems([
       {
         ...feedItem("Article", "https://example.com/1"),
         commentsLink: "https://example.com/1#comments",
@@ -97,12 +92,12 @@ describe("refreshFeedJob", () => {
     const owner = await refreshFeedJob(999_999);
 
     expect(owner).toBeNull();
-    expect(vi.mocked(scrapeFeed)).not.toHaveBeenCalled();
+    expect(vi.mocked(readFeed)).not.toHaveBeenCalled();
   });
 
-  it("propagates a scraper failure and leaves lastFetched unchanged", async () => {
+  it("propagates a failure to read the feed and leaves lastFetched unchanged", async () => {
     const feed = await createFeed({ userId });
-    vi.mocked(scrapeFeed).mockRejectedValue(new Error("unreachable"));
+    vi.mocked(readFeed).mockRejectedValue(new Error("unreachable"));
 
     await expect(refreshFeedJob(feed.id)).rejects.toThrow("unreachable");
 
@@ -112,13 +107,25 @@ describe("refreshFeedJob", () => {
     expect(unchanged.lastFetched.getTime()).toBe(0);
   });
 
-  it("passes the whole feed row to the scraper", async () => {
+  it("fails and leaves lastFetched unchanged when the link serves no feed", async () => {
+    const feed = await createFeed({ userId });
+    vi.mocked(readFeed).mockResolvedValue(null);
+
+    await expect(refreshFeedJob(feed.id)).rejects.toThrow(
+      "Unable to parse feed.",
+    );
+
+    const unchanged = await prisma.feed.findUniqueOrThrow({
+      where: { id: feed.id },
+    });
+    expect(unchanged.lastFetched.getTime()).toBe(0);
+  });
+
+  it("reads the feed at its link", async () => {
     const feed = await createFeed({ userId });
 
     await refreshFeedJob(feed.id);
 
-    const passed = vi.mocked(scrapeFeed).mock.calls[0][0] as Feed;
-    expect(passed.id).toBe(feed.id);
-    expect(passed.link).toBe(feed.link);
+    expect(readFeed).toHaveBeenCalledWith(feed.link);
   });
 });

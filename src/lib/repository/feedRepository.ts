@@ -8,12 +8,11 @@ import {
   checkUrl,
   FETCH_REFUSED_MESSAGE,
   FetchRefusedError,
-  guardedFetch,
 } from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
+import { readFeed } from "@/lib/readFeed";
 import { CategorySchema, FeedSchema } from "@/lib/repository/feedSchema";
 import { compareText } from "@/lib/utils";
-import { parseFeed } from "htmlparser2";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -98,9 +97,9 @@ export const createFeed = async (
 ): Promise<SaveFeedResult> => {
   await ensureOwnCategory(feed.feedCategoryId, userId);
 
-  let fetchedFeed: string;
+  let readResult: Awaited<ReturnType<typeof readFeed>>;
   try {
-    fetchedFeed = await guardedFetch(feed.link).then((res) => res.text());
+    readResult = await readFeed(feed.link);
   } catch (error) {
     if (error instanceof FetchRefusedError) {
       logger.info({ err: error, link: feed.link }, "Refused to add feed.");
@@ -108,15 +107,14 @@ export const createFeed = async (
     }
     throw error;
   }
-  const parsedFeed = parseFeed(fetchedFeed);
 
-  if (!parsedFeed || !parsedFeed.title) {
+  if (!readResult?.title) {
     throw new Error("Invalid feed");
   }
 
   const createdFeed = await prisma.feed.create({
     data: {
-      title: feed.title || parsedFeed.title,
+      title: feed.title || readResult.title,
       link: feed.link,
       autoRefresh: feed.autoRefresh,
       feedCategoryId: feed.feedCategoryId ?? null,
