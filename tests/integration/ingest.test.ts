@@ -1,4 +1,5 @@
 import { substituteLanguageModel } from "@/lib/ai/writer";
+import { FEED_FILTER_REASON } from "@/lib/article";
 import { ingestArticle, ingestFeed } from "@/lib/ingest";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
@@ -502,6 +503,18 @@ describe("ingestArticle", () => {
     expect(found("Listed")).toEqual([article.id]);
   });
 
+  it("stores no language when the model could not establish one", async () => {
+    const article = await listedArticle("/undetermined");
+    writing(lead("und"));
+
+    await ingestArticle(article.id);
+
+    expect(await stored(article.id)).toMatchObject({
+      language: null,
+      lead: { text: "Generated lead." },
+    });
+  });
+
   it("replaces the Lead and its language when it runs again", async () => {
     const article = await listedArticle("/twice");
     writing(lead(), lead("fr", "Un nouveau lead."));
@@ -642,6 +655,19 @@ describe("the filter decision at Ingest", () => {
     expect(filtered.statusChangedAt.getTime()).toBeGreaterThan(
       longAgo.getTime(),
     );
+  });
+
+  it("files an exclusion that came without a reason under the feed's keywords", async () => {
+    await filteredBy("INTEREST", "databases");
+    const article = await listedArticle("/unreasoned");
+    writing(decision(true, " "));
+
+    await ingestArticle(article.id);
+
+    expect(await stored(article.id)).toMatchObject({
+      status: "FILTERED",
+      filterReason: FEED_FILTER_REASON,
+    });
   });
 
   it("files the decision before it stores the Lead, so the inbox never shows an article it is about to drop", async () => {
