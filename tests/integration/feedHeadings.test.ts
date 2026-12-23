@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { elements } from "../helpers/elements";
-import { createCategory, createFeed, createUser } from "../helpers/factories";
+import {
+  createArticle,
+  createCategory,
+  createFeed,
+  createUser,
+} from "../helpers/factories";
 
 vi.mock("@/lib/auth", () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -9,13 +14,12 @@ vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
 
-import DismissOlderButton from "@/app/feed/[feedId]/dismiss-older-button";
 import FeedViewButton from "@/app/feed/[feedId]/feed-view-button";
 import FeedById from "@/app/feed/[feedId]/page";
-import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
-import DismissOlderCategoryButton from "@/app/feed/category/[categoryId]/dismiss-older-button";
 import FeedCategory from "@/app/feed/category/[categoryId]/page";
-import RefreshCategoryButton from "@/app/feed/category/[categoryId]/refresh-category-button";
+import DismissOlderButton from "@/app/feed/dismiss-older-button";
+import RefreshButton from "@/app/feed/refresh-button";
+import type { ArticleStatus } from "@/generated/prisma/client";
 import { auth } from "@/lib/auth";
 
 let userId: string;
@@ -45,7 +49,7 @@ describe("heading actions", () => {
     expect(buttonsOn(page)).toEqual([
       FeedViewButton,
       DismissOlderButton,
-      RefreshFeedButton,
+      RefreshButton,
     ]);
   });
 
@@ -56,9 +60,89 @@ describe("heading actions", () => {
       params: Promise.resolve({ categoryId: String(category.id) }),
     });
 
-    expect(buttonsOn(page)).toEqual([
-      DismissOlderCategoryButton,
-      RefreshCategoryButton,
-    ]);
+    expect(buttonsOn(page)).toEqual([DismissOlderButton, RefreshButton]);
+  });
+});
+
+/** The props of the page's Dismiss older button. */
+const dismissOlderOn = (page: React.ReactNode) =>
+  elements(page).find(({ type }) => type === DismissOlderButton)?.props;
+
+const feedPage = (feedId: number, show?: string) =>
+  FeedById({
+    params: Promise.resolve({ feedId: String(feedId) }),
+    searchParams: Promise.resolve({ show }),
+  });
+
+const categoryPage = (categoryId: number) =>
+  FeedCategory({
+    params: Promise.resolve({ categoryId: String(categoryId) }),
+  });
+
+/** A category with one feed that holds one article of each status. */
+const feedWith = async (...statuses: ArticleStatus[]) => {
+  const category = await createCategory({ userId });
+  const feed = await createFeed({ userId, feedCategoryId: category.id });
+  for (const status of statuses) {
+    await createArticle({ userId, feedId: feed.id, status });
+  }
+  return { feedId: feed.id, categoryId: category.id };
+};
+
+describe("Dismiss older", () => {
+  it.each([undefined, "all"])(
+    "is offered on a feed's %s view when the feed has unread articles",
+    async (show) => {
+      const { feedId } = await feedWith("UNREAD");
+
+      expect(dismissOlderOn(await feedPage(feedId, show))).toMatchObject({
+        disabled: false,
+        scope: { feedId },
+      });
+    },
+  );
+
+  it.each(["read-later", "dismissed", "filtered"])(
+    "is disabled on a feed's %s view",
+    async (show) => {
+      const { feedId } = await feedWith(
+        "UNREAD",
+        "READ_LATER",
+        "DISMISSED",
+        "FILTERED",
+      );
+
+      expect(dismissOlderOn(await feedPage(feedId, show))).toMatchObject({
+        disabled: true,
+      });
+    },
+  );
+
+  it.each([undefined, "all"])(
+    "is disabled on a feed's %s view without unread articles",
+    async (show) => {
+      const { feedId } = await feedWith("READ_LATER", "DISMISSED");
+
+      expect(dismissOlderOn(await feedPage(feedId, show))).toMatchObject({
+        disabled: true,
+      });
+    },
+  );
+
+  it("is offered on a category with unread articles", async () => {
+    const { categoryId } = await feedWith("UNREAD");
+
+    expect(dismissOlderOn(await categoryPage(categoryId))).toMatchObject({
+      disabled: false,
+      scope: { categoryId },
+    });
+  });
+
+  it("is disabled on a category without unread articles", async () => {
+    const { categoryId } = await feedWith("READ_LATER");
+
+    expect(dismissOlderOn(await categoryPage(categoryId))).toMatchObject({
+      disabled: true,
+    });
   });
 });

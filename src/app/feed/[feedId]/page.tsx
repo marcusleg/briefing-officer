@@ -1,19 +1,20 @@
-import DismissOlderButton from "@/app/feed/[feedId]/dismiss-older-button";
 import FeedViewButton from "@/app/feed/[feedId]/feed-view-button";
 import { feedViewFor, feedViewOptions } from "@/app/feed/[feedId]/feed-views";
 import NoDismissedArticles from "@/app/feed/[feedId]/no-dismissed-articles";
 import NoFilteredArticles from "@/app/feed/[feedId]/no-filtered-articles";
 import NoReadLaterArticles from "@/app/feed/[feedId]/no-read-later-articles";
 import NoUnreadArticles from "@/app/feed/[feedId]/no-unread-articles";
-import RefreshFeedButton from "@/app/feed/[feedId]/refresh-feed-button";
+import DismissOlderButton from "@/app/feed/dismiss-older-button";
 import FeedTitle from "@/app/feed/feed-title";
 import ReadLaterHeading from "@/app/feed/read-later-heading";
+import RefreshButton from "@/app/feed/refresh-button";
 import SectionHeading from "@/app/feed/section-heading";
 import ArticleList from "@/components/article/article-list";
 import ArticlePager from "@/components/article/article-pager";
 import TopNavigation from "@/components/navigation/top-navigation";
 import prisma from "@/lib/prismaClient";
 import {
+  countArticles,
   listArticles,
   type PageRequest,
 } from "@/lib/repository/articleRepository";
@@ -49,6 +50,11 @@ const FeedById = async (props: FeedByIdProps) => {
   const unreadCount = articles.filter(
     (article) => article.status === "UNREAD",
   ).length;
+  // Dismiss older acts on unread articles, so only the views that list them
+  // offer it.
+  const canDismiss =
+    (view === "inbox" || view === "all") &&
+    (await countArticles(userId, "unread", { feedId })) > 0;
   const viewLabel = feedViewOptions.find(
     (option) => option.view === view,
   )?.label;
@@ -78,11 +84,8 @@ const FeedById = async (props: FeedByIdProps) => {
 
         <div className="flex flex-row flex-wrap items-center gap-2">
           <FeedViewButton />
-          <DismissOlderButton
-            disabled={view === "filtered" || articles.length === 0}
-            feedId={feedId}
-          />
-          <RefreshFeedButton feedId={feedId} />
+          <DismissOlderButton disabled={!canDismiss} scope={{ feedId }} />
+          <RefreshButton scope={{ feedId }} />
         </div>
       </div>
 
