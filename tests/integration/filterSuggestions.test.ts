@@ -81,7 +81,7 @@ describe("what the model is asked", () => {
     );
   });
 
-  it("leaves a less-than sign in code or math as it is", async () => {
+  it("leaves a less-than sign that starts no tag as it is", async () => {
     const model = answering({ suggestions });
     substituteLanguageModel(model);
     await writeFilterSuggestions({

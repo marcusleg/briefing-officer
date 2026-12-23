@@ -24,7 +24,7 @@ ${entries.map((entry) => `- ${entry}`).join("\n")}
 
 /**
  * Appended only when the feed has at least one keyword, so a feed with neither
- * list produces exactly the prompt it produced before filtering existed.
+ * list gets no filtering instructions.
  *
  * The lists are rendered as structure rather than prose because the free-text
  * profile this replaced had to be read for its polarity first: "everything

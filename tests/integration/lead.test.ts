@@ -84,7 +84,7 @@ describe("what the model is asked", () => {
     );
   });
 
-  it("leaves a less-than sign in code or math as it is", async () => {
+  it("leaves a less-than sign that starts no tag as it is", async () => {
     const text = "for (i = 0; i < n; i++) holds while x <= 5 and y <3.";
     const model = answering(lead);
     substituteLanguageModel(model);
