@@ -1,6 +1,10 @@
 import { substituteLanguageModel } from "@/lib/ai/writer";
 import { FEED_FILTER_REASON } from "@/lib/article";
 import { ingestArticle, ingestFeed } from "@/lib/ingest";
+import { backoffMs, MAX_ATTEMPTS } from "@/lib/jobs/config";
+import { handlers } from "@/lib/jobs/handlers";
+import { enqueueMissingLeads } from "@/lib/jobs/scheduler";
+import { createWorker } from "@/lib/jobs/worker";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
 import * as searchIndex from "@/lib/search/searchIndex";
@@ -454,7 +458,7 @@ describe("ingestArticle", () => {
     ).toMatchObject({ inputTokens: 10, outputTokens: 5 });
   });
 
-  it("writes the Lead from the title alone when the Source can't be scraped", async () => {
+  it("writes the Lead from the title alone when the Source can't be scraped on the last attempt", async () => {
     const article = await createArticle({
       userId,
       feedId,
@@ -464,7 +468,9 @@ describe("ingestArticle", () => {
     });
     const model = writing(lead());
 
-    expect(await ingestArticle(article.id)).toBe(userId);
+    expect(await ingestArticle(article.id, { isLastAttempt: true })).toBe(
+      userId,
+    );
 
     expect(promptOf(model.doGenerateCalls[0])).toContain(
       "<title>Paywalled</title>\n<content>\n\n</content>",
@@ -481,6 +487,46 @@ describe("ingestArticle", () => {
       },
       "Failed to scrape article.",
     );
+  });
+
+  it("fails without writing a Lead when the Source can't be scraped but attempts remain", async () => {
+    await createFeedFilter({ feedId, kind: "INTEREST", text: "databases" });
+    const article = await createArticle({
+      userId,
+      feedId,
+      link: `${baseUrl}/gone`,
+    });
+    const model = writing(decision(true, "Off topic."));
+
+    await expect(ingestArticle(article.id)).rejects.toThrow("status code 404");
+
+    expect(model.doGenerateCalls).toHaveLength(0);
+    expect(await stored(article.id)).toMatchObject({
+      status: "UNREAD",
+      scrape: null,
+      lead: null,
+    });
+  });
+
+  it("writes the Lead from the title at once when the Source is in a denied network", async () => {
+    const article = await listedArticle("/internal", "Internal");
+    const model = writing(lead());
+    vi.stubEnv("FETCH_DENIED_NETWORKS", "127.0.0.0/8");
+
+    try {
+      expect(await ingestArticle(article.id)).toBe(userId);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(requested).toEqual([]);
+    expect(promptOf(model.doGenerateCalls[0])).toContain(
+      "<title>Internal</title>\n<content>\n\n</content>",
+    );
+    expect(await stored(article.id)).toMatchObject({
+      scrape: null,
+      lead: { text: "Generated lead." },
+    });
   });
 
   it("fails when the Lead can't be written, and does not scrape again when it runs again", async () => {
@@ -603,6 +649,105 @@ describe("ingestArticle", () => {
   });
 });
 
+describe("an article whose scrape fails, in the job queue", () => {
+  const worker = createWorker(handlers, { pollIntervalMs: 60 * 60_000 });
+  afterEach(() => worker.stop());
+
+  const jobOf = (articleId: number) =>
+    prisma.job.findUnique({
+      where: {
+        kind_targetId: { kind: "PROCESS_ARTICLE", targetId: articleId },
+      },
+    });
+
+  /** Waits for the job's nth failure and checks when it is due again. */
+  const failsAttempt = async (articleId: number, attempt: number) => {
+    await vi.waitFor(async () =>
+      expect(await jobOf(articleId)).toMatchObject({
+        status: "PENDING",
+        attempts: attempt,
+        lastError: expect.stringContaining("status code 404"),
+      }),
+    );
+    const { runAfter } = (await jobOf(articleId))!;
+    const delay = runAfter.getTime() - Date.now();
+    expect(delay).toBeLessThanOrEqual(backoffMs(attempt));
+    expect(delay).toBeGreaterThan(backoffMs(attempt) - 10_000);
+  };
+
+  /** Runs the waiting job now, as if its backoff had passed. */
+  const passBackoff = async (articleId: number) => {
+    await prisma.job.updateMany({
+      where: { targetId: articleId },
+      data: { runAfter: new Date() },
+    });
+    worker.wake();
+  };
+
+  const isDone = (articleId: number) =>
+    vi.waitFor(async () => expect(await jobOf(articleId)).toBeNull());
+
+  it("gets its Article Text and one Lead written from it when a retry succeeds", async () => {
+    feedLists(item("/flaky", "Flaky"));
+    const model = writing(lead());
+    await ingestFeed(feedId);
+    const { id } = await storedByTitle("Flaky");
+
+    await worker.start();
+    await failsAttempt(id, 1);
+    expect(model.doGenerateCalls).toHaveLength(0);
+
+    // The sweep for missing Leads leaves the waiting job as it is.
+    await enqueueMissingLeads();
+    await failsAttempt(id, 1);
+
+    publish("/flaky", "Flaky", "Flaky in full.");
+    await passBackoff(id);
+    await isDone(id);
+
+    const article = await stored(id);
+    expect(article.scrape?.textContent).toContain("Flaky in full.");
+    expect(article.lead?.text).toBe("Generated lead.");
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(promptOf(model.doGenerateCalls[0])).toContain("Flaky in full.");
+  });
+
+  it("gets its Lead and filter decision from the title after the last attempt, and is not queued again", async () => {
+    await createFeedFilter({ feedId, kind: "INTEREST", text: "databases" });
+    feedLists(item("/gone", "Gone"));
+    const model = writing(decision(true, "Off topic."));
+    await ingestFeed(feedId);
+    const { id } = await storedByTitle("Gone");
+
+    await worker.start();
+    for (let attempt = 1; attempt < MAX_ATTEMPTS; attempt++) {
+      await failsAttempt(id, attempt);
+      expect(model.doGenerateCalls).toHaveLength(0);
+      expect(await stored(id)).toMatchObject({ status: "UNREAD", lead: null });
+      await passBackoff(id);
+    }
+    await isDone(id);
+
+    expect(requested.filter((path) => path === "/gone")).toHaveLength(
+      MAX_ATTEMPTS,
+    );
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(promptOf(model.doGenerateCalls[0])).toContain(
+      "<title>Gone</title>\n<content>\n\n</content>",
+    );
+    expect(await stored(id)).toMatchObject({
+      status: "FILTERED",
+      filterReason: "Off topic.",
+      scrape: null,
+      lead: { text: "Generated lead." },
+    });
+
+    await enqueueMissingLeads();
+    await ingestFeed(feedId);
+    expect(await jobOf(id)).toBeNull();
+  });
+});
+
 describe("the filter decision at Ingest", () => {
   const filteredBy = (kind: "INTEREST" | "DISINTEREST", text: string) =>
     createFeedFilter({ feedId, kind, text });
@@ -647,7 +792,7 @@ describe("the filter decision at Ingest", () => {
     });
     writing(decision(true, "This is a funding round announcement."));
 
-    await ingestArticle(article.id);
+    await ingestArticle(article.id, { isLastAttempt: true });
 
     const filtered = await stored(article.id);
     expect(filtered).toMatchObject({
@@ -713,7 +858,7 @@ describe("the filter decision at Ingest", () => {
     });
     writing(decision(true, "This is a funding round announcement."));
 
-    await ingestArticle(article.id);
+    await ingestArticle(article.id, { isLastAttempt: true });
 
     expect(await stored(article.id)).toMatchObject({
       status: "READ_LATER",

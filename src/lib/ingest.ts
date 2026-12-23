@@ -3,6 +3,7 @@ import { writeLead } from "@/lib/ai/lead";
 import { keywordsOfKind } from "@/lib/feedFilters";
 import { enqueueMany } from "@/lib/jobs/jobRepository";
 import logger from "@/lib/logger";
+import { FetchRefusedError } from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
 import { readFeed } from "@/lib/readFeed";
 import { scrapeArticle } from "@/lib/scraper";
@@ -20,8 +21,11 @@ import { applyFilterDecision } from "@/lib/triage";
  *   already known only gets its comments link and byline brought up to date.
  * - The Source is not scraped again once its Article Text is stored. A run
  *   that finds it, as a retry does, writes the Lead from it.
- * - An article whose Source can't be scraped still gets a Lead, written from
- *   its title alone.
+ * - A scrape that fails also fails the step, so its job is retried, and no Lead
+ *   is written meanwhile: once an article has a Lead, nothing queues it again.
+ * - An article whose Source can't be scraped on the job's last attempt still
+ *   gets a Lead, written from its title alone. So does one whose Source is in
+ *   a denied network, at once: a retry would be refused as well.
  * - A Lead that can't be written fails the step, so its job is retried.
  * - The filter decision is filed before the Lead is stored, so the inbox never
  *   shows an article it is about to drop.
@@ -127,10 +131,12 @@ const skipGoneArticle = (articleId: number) => {
  * decision, stores both with the article's language and adds the article to the
  * search index. Resolves to the id of the Reader whose article it is, or to
  * null when the article no longer exists. Throws when the Lead can't be
- * written.
+ * written, and when the scrape fails in a way that a later attempt may not:
+ * `isLastAttempt` says that there is none, so the Lead is written regardless.
  */
 export const ingestArticle = async (
   articleId: number,
+  { isLastAttempt = false }: { isLastAttempt?: boolean } = {},
 ): Promise<string | null> => {
   const listed = await prisma.article.findUnique({
     where: { id: articleId },
@@ -144,6 +150,7 @@ export const ingestArticle = async (
     return skipGoneArticle(articleId);
   }
 
+  let retryableError: unknown;
   if (!listed.scrape) {
     try {
       await scrapeArticle(articleId, listed.link);
@@ -155,6 +162,9 @@ export const ingestArticle = async (
         },
         "Failed to scrape article.",
       );
+      if (!isLastAttempt && !(error instanceof FetchRefusedError)) {
+        retryableError = error;
+      }
     }
   }
 
@@ -166,6 +176,9 @@ export const ingestArticle = async (
   });
   if (!article) {
     return skipGoneArticle(articleId);
+  }
+  if (retryableError) {
+    throw retryableError;
   }
 
   const { lead, language, exclusionReason } = await writeLead({

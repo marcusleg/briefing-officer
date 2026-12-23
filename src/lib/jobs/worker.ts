@@ -1,6 +1,10 @@
 import { Job, JobKind } from "@/generated/prisma/client";
 import { notifyUser } from "@/lib/events/userEvents";
-import { CONCURRENCY, POLL_INTERVAL_MS } from "@/lib/jobs/config";
+import {
+  CONCURRENCY,
+  isLastAttempt,
+  POLL_INTERVAL_MS,
+} from "@/lib/jobs/config";
 import type { JobHandler } from "@/lib/jobs/handlers";
 import {
   claimDueJobs,
@@ -82,7 +86,9 @@ export const createWorker = (
     const startedAt = Date.now();
     const memoryBefore = memorySnapshot();
     try {
-      const userId = await handlers[job.kind](job.targetId);
+      const userId = await handlers[job.kind](job.targetId, {
+        isLastAttempt: isLastAttempt(job.attempts),
+      });
       await completeJob(job.id);
       if (userId) {
         notifyUser(userId);

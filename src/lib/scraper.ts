@@ -1,6 +1,10 @@
 import { BROWSER_USER_AGENT } from "@/lib/constants";
 import logger from "@/lib/logger";
-import { guardedHttpAgent, guardedHttpsAgent } from "@/lib/network/fetchGuard";
+import {
+  FetchRefusedError,
+  guardedHttpAgent,
+  guardedHttpsAgent,
+} from "@/lib/network/fetchGuard";
 import prisma from "@/lib/prismaClient";
 import { Readability } from "@mozilla/readability";
 import axios from "axios";
@@ -112,13 +116,18 @@ const readBody = async (stream: Readable, maxBytes: number) => {
 };
 
 // With a streamed response, axios rejects an error status without reading its
-// body, which would hold the connection open until the request times out.
+// body, which would hold the connection open until the request times out. It
+// also wraps the guard's refusal, which is thrown as itself so that callers can
+// tell it apart.
 const get = async (url: string) => {
   try {
     return await http.get<Readable>(url);
   } catch (error) {
     if (axios.isAxiosError<Readable>(error)) {
       error.response?.data?.destroy();
+      if (error.cause instanceof FetchRefusedError) {
+        throw error.cause;
+      }
     }
     throw error;
   }
@@ -144,7 +153,8 @@ const fetchAndParseArticle = async (articleLink: string) => {
  * Fetches the article's Source, extracts its Article Text and byline, and
  * stores them. Scraping an article again replaces its text, and its byline when
  * the Source still has one. Throws, and stores nothing, when the Source can't be
- * fetched or yields no text.
+ * fetched or yields no text: a FetchRefusedError when it leads into a denied
+ * network.
  */
 export const scrapeArticle = async (articleId: number, articleLink: string) => {
   const parsedArticle = await fetchAndParseArticle(articleLink);

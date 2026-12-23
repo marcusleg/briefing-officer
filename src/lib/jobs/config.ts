@@ -18,6 +18,9 @@ export const CONCURRENCY: Record<JobKind, number> = {
   FETCH_FEED_ICON: 2,
 };
 
+/** Whether a job with `failures` failures so far has one attempt left. */
+export const isLastAttempt = (failures: number) => failures + 1 >= MAX_ATTEMPTS;
+
 /** Delay before the next attempt after `failures` failures so far (>= 1). */
 export const backoffMs = (failures: number) =>
   BASE_BACKOFF_MS * 2 ** (failures - 1);

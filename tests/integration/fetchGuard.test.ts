@@ -212,7 +212,7 @@ describe("Scraping", () => {
   it("fails at a redirect hop to a denied address", async () => {
     await expect(
       scrapeArticle(1, redirectTo(`http://127.0.0.2:${port}/article`)),
-    ).rejects.toThrow("denied network 127.0.0.2/32");
+    ).rejects.toThrow(FetchRefusedError);
     expect(requested).toEqual([expect.stringMatching(/^\/redirect/)]);
   });
 
