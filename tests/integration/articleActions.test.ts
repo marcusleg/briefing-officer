@@ -10,6 +10,7 @@ import {
 } from "@/app/feed/article-actions";
 import prisma from "@/lib/prismaClient";
 import { getUserId } from "@/lib/repository/userRepository";
+import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createArticle,
@@ -70,6 +71,23 @@ describe("article actions", () => {
 
     await unstarArticle(article.id);
     expect((await reload(article.id)).starred).toBe(false);
+  });
+
+  it("refreshes the same lists for a star as for a status change", async () => {
+    const article = await createArticle({ userId, feedId });
+    const refreshedBy = async (
+      act: (articleId: number) => Promise<unknown>,
+    ) => {
+      vi.mocked(revalidatePath).mockClear();
+      await act(article.id);
+      return vi.mocked(revalidatePath).mock.calls;
+    };
+
+    const byStatusChange = await refreshedBy(dismissArticle);
+
+    expect(byStatusChange).toEqual([["/feed", "layout"]]);
+    expect(await refreshedBy(starArticle)).toEqual(byStatusChange);
+    expect(await refreshedBy(unstarArticle)).toEqual(byStatusChange);
   });
 });
 
