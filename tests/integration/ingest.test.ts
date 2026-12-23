@@ -30,7 +30,10 @@ import { answer, answering, promptOf } from "../helpers/languageModel";
 
 let server: Server;
 let baseUrl: string;
-/** What the site answers on each path. Any other path is a 404. */
+/**
+ * What the site answers on each path. Any other path is a 404, apart from
+ * /unreachable.xml, whose connection the site drops.
+ */
 let served: Map<string, { type: string; body: string }>;
 /** The paths requested, in order. */
 let requested: string[];
@@ -232,8 +235,8 @@ const storedByTitle = (title: string) =>
     include: { lead: true, scrape: true },
   });
 
-const lastFetched = async () =>
-  (await prisma.feed.findUniqueOrThrow({ where: { id: feedId } })).lastFetched;
+const lastFetched = async (id = feedId) =>
+  (await prisma.feed.findUniqueOrThrow({ where: { id } })).lastFetched;
 
 const found = (...terms: string[]) =>
   searchIndex
@@ -392,10 +395,7 @@ describe("ingestFeed", () => {
 
     await expect(ingestFeed(unreachable.id)).rejects.toThrow();
 
-    const { lastFetched } = await prisma.feed.findUniqueOrThrow({
-      where: { id: unreachable.id },
-    });
-    expect(lastFetched.getTime()).toBe(0);
+    expect((await lastFetched(unreachable.id)).getTime()).toBe(0);
   });
 
   it("fails and keeps the last fetch time when the link serves no feed", async () => {
