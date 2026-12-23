@@ -218,9 +218,15 @@ describe("Scraping", () => {
 
   it("fails at a redirect hop to a name that resolves to a denied address", async () => {
     fakeDns({ "internal.test": ["127.0.0.2"] });
-    await expect(
-      scrapeArticle(1, redirectTo(`http://internal.test:${port}/article`)),
-    ).rejects.toThrow("it resolves to 127.0.0.2");
+    const error = await scrapeArticle(
+      1,
+      redirectTo(`http://internal.test:${port}/article`),
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(FetchRefusedError);
+    expect(error).toHaveProperty(
+      "message",
+      expect.stringContaining("it resolves to 127.0.0.2"),
+    );
     expect(requested).toHaveLength(1);
   });
 

@@ -509,9 +509,16 @@ describe("ingestArticle", () => {
   });
 
   it("writes the Lead from the title at once when the Source is in a denied network", async () => {
-    const article = await listedArticle("/internal", "Internal");
+    // An address no other test connects to: the guard checks new connections,
+    // and one kept alive from an earlier scrape would be reused unchecked.
+    const article = await createArticle({
+      userId,
+      feedId,
+      title: "Internal",
+      link: `${baseUrl.replace("127.0.0.1", "127.0.0.2")}/internal`,
+    });
     const model = writing(lead());
-    vi.stubEnv("FETCH_DENIED_NETWORKS", "127.0.0.0/8");
+    vi.stubEnv("FETCH_DENIED_NETWORKS", "127.0.0.2");
 
     try {
       expect(await ingestArticle(article.id)).toBe(userId);
