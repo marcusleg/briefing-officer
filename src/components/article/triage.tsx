@@ -21,7 +21,7 @@ import { toast } from "sonner";
  */
 
 /** What an article needs to be triaged. */
-type Triaged = Pick<
+type Triageable = Pick<
   CardArticle,
   "id" | "title" | "link" | "status" | "starred"
 >;
@@ -46,7 +46,7 @@ export type TriageChoice = keyof ActionsOf;
 export type TriageAction = NonNullable<ActionsOf[TriageChoice]>;
 
 const ACTION_FOR: {
-  [Choice in TriageChoice]: (article: Triaged) => ActionsOf[Choice];
+  [Choice in TriageChoice]: (article: Triageable) => ActionsOf[Choice];
 } = {
   dismissOrRestore: ({ status }) => (isInInbox(status) ? "dismiss" : "restore"),
   toggleReadLater: ({ status }) =>
@@ -63,7 +63,7 @@ const ACTION_FOR: {
  * beforehand. `null` when the choice has nothing to do.
  */
 export const triageActionFor = <Choice extends TriageChoice>(
-  article: Triaged,
+  article: Triageable,
   choice: Choice,
 ): ActionsOf[Choice] => ACTION_FOR[choice](article);
 
@@ -155,7 +155,7 @@ export const readNowLink = (article: Pick<CardArticle, "link">) =>
   }) as const;
 
 /** Carries out an action and resolves to whether it was carried out. */
-const carryOut = async (article: Triaged, action: TriageAction) => {
+const carryOut = async (article: Triageable, action: TriageAction) => {
   if (action === "readNow") {
     readNow(article);
     return true;
@@ -188,7 +188,7 @@ const carryOut = async (article: Triaged, action: TriageAction) => {
  * failure to stay usable.
  */
 export const triage = async <Choice extends TriageChoice>(
-  article: Triaged,
+  article: Triageable,
   choice: Choice,
 ): Promise<ActionsOf[Choice] | null> => {
   const action = triageActionFor(article, choice);
