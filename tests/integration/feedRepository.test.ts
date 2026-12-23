@@ -113,6 +113,29 @@ describe("feedRepository.createFeed", () => {
   });
 
   it.each([
+    ["isn't a feed", "<!doctype html><title>Not a feed</title>"],
+    [
+      "has no title",
+      `<rss version="2.0"><channel><link>https://example.com</link></channel></rss>`,
+    ],
+  ])("creates nothing when the response %s", async (_, body) => {
+    vi.mocked(guardedFetch).mockResolvedValueOnce(new Response(body));
+
+    await expect(
+      createFeedForReader(userId, {
+        title: "Mine",
+        link: "https://example.com/new.xml",
+        interests: [],
+        disinterests: [],
+        autoRefresh: true,
+      }),
+    ).rejects.toThrow("Invalid feed");
+
+    expect(await prisma.feed.count({ where: { userId } })).toBe(0);
+    expect(await queuedRefreshes()).toEqual([]);
+  });
+
+  it.each([
     "http://127.0.0.1/feed.xml",
     "http://10.1.2.3/feed.xml",
     "http://192.168.1.5/feed.xml",

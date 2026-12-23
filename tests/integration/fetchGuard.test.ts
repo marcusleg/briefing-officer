@@ -1,10 +1,10 @@
-import type { Feed } from "@/generated/prisma/client";
 import {
   checkUrl,
   FetchRefusedError,
   guardedFetch,
 } from "@/lib/network/fetchGuard";
-import { scrapeArticle, scrapeFeed } from "@/lib/scraper";
+import { readFeed } from "@/lib/readFeed";
+import { scrapeArticle } from "@/lib/scraper";
 import dns, { type LookupAddress } from "node:dns";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -187,19 +187,16 @@ describe("guardedFetch", () => {
   });
 });
 
-describe("Feed refresh", () => {
+describe("Reading a feed", () => {
   it("fails with the reason for a denied feed link", async () => {
-    await expect(
-      scrapeFeed({ id: 1, link: `http://127.0.0.2:${port}/feed.xml` } as Feed),
-    ).rejects.toThrow("denied network 127.0.0.2/32");
+    await expect(readFeed(`http://127.0.0.2:${port}/feed.xml`)).rejects.toThrow(
+      "denied network 127.0.0.2/32",
+    );
   });
 
   it("fails at a redirect hop to a denied address", async () => {
     await expect(
-      scrapeFeed({
-        id: 1,
-        link: redirectTo(`http://127.0.0.2:${port}/feed.xml`),
-      } as Feed),
+      readFeed(redirectTo(`http://127.0.0.2:${port}/feed.xml`)),
     ).rejects.toThrow(FetchRefusedError);
   });
 });

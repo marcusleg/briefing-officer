@@ -1,7 +1,7 @@
 import { enqueueMany } from "@/lib/jobs/jobRepository";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prismaClient";
-import { scrapeFeed } from "@/lib/scraper";
+import { readFeed } from "@/lib/readFeed";
 
 /**
  * Fetches the feed, upserts its items, and queues one PROCESS_ARTICLE job per
@@ -17,7 +17,14 @@ export const refreshFeedJob = async (feedId: number) => {
 
   logger.debug({ feedId, feedTitle: feed.title }, "Refreshing feed.");
 
-  const feedItems = await scrapeFeed(feed);
+  const readResult = await readFeed(feed.link);
+  if (!readResult) {
+    logger.error(
+      { feed: { id: feed.id, title: feed.title, link: feed.link } },
+      "Unable to parse feed.",
+    );
+    throw new Error("Unable to parse feed.");
+  }
 
   const existingLinks = new Set(
     (
@@ -29,7 +36,7 @@ export const refreshFeedJob = async (feedId: number) => {
   );
 
   const upserts = await Promise.allSettled(
-    feedItems.map((item) =>
+    readResult.items.map((item) =>
       prisma.article.upsert({
         where: {
           userId_feedId_link: {
