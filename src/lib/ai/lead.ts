@@ -4,6 +4,7 @@
  * model's verdict on whether the article belongs in the reader's inbox.
  */
 
+import { inert } from "@/lib/ai/inert";
 import { writeObject } from "@/lib/ai/writer";
 import { FEED_FILTER_REASON } from "@/lib/article";
 import { normalizeLanguage } from "@/lib/language";
@@ -112,9 +113,9 @@ Do not copy the article's opening lines verbatim. No headings, no filler.
 First determine the language the article is written in and report it as a two-letter ISO 639-1 code, for example "de" for German. If the language cannot be established, report "und". Write the lead in the language you reported.${relevanceDirective(interests, disinterests)}
 
 <article>
-<title>${title}</title>
+<title>${inert(title)}</title>
 <content>
-${textContent}
+${inert(textContent)}
 </content>
 </article>`;
 
