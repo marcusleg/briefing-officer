@@ -1,6 +1,10 @@
 import { FeedFilterKind, Prisma } from "@/generated/prisma/client";
 import { isDatabaseId } from "@/lib/databaseId";
-import { dedupeKeywords, sortKeywords } from "@/lib/feedFilters";
+import {
+  dedupeKeywords,
+  keywordsOfKind,
+  sortKeywords,
+} from "@/lib/feedFilters";
 import { enqueue, enqueueMany } from "@/lib/jobs/jobRepository";
 import { wakeWorker } from "@/lib/jobs/worker";
 import logger from "@/lib/logger";
@@ -346,12 +350,9 @@ export const getFeedFilters = async (userId: string, feedId: number) => {
     orderBy: { createdAt: "asc" },
   });
 
-  const textsOfKind = (kind: FeedFilterKind) =>
-    filters.filter((filter) => filter.kind === kind).map((f) => f.text);
-
   return {
-    interests: sortKeywords(textsOfKind("INTEREST")),
-    disinterests: sortKeywords(textsOfKind("DISINTEREST")),
+    interests: sortKeywords(keywordsOfKind(filters, "INTEREST")),
+    disinterests: sortKeywords(keywordsOfKind(filters, "DISINTEREST")),
   };
 };
 
