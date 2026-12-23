@@ -64,11 +64,12 @@ and as _Restore_ otherwise.
 
 On the client, the buttons, the hotkeys and the swipes only say what the reader
 chose. The client triage module, `src/components/article/triage.tsx`, does the
-rest for every action above except Not interested and the AI filter: it picks
-the action that fits the article's status (Dismiss or Restore, saving for later
-or removing), calls the server action, shows the toast with its Undo, and shows
-an error toast when the server refuses. So an action behaves the same whichever
-input chose it.
+rest for Dismiss, Restore, Read later, Star and Read now. It picks the action
+that fits the article: Dismiss or Restore, and saving for later or removing, by
+its `status`; starring or unstarring by `starred`. For those that write, it
+calls the server action, shows the toast with its Undo, and shows an error
+toast when the server refuses. Read now only opens the source. So an action
+behaves the same whichever input chose it.
 
 Undo does not apply an inverse. Each action returns the status the article held
 before, as the server found it, and undo hands that back, so undoing a dismiss
