@@ -1,7 +1,10 @@
 import { deleteCategory, deleteFeed } from "@/app/feed/actions";
 import ManageFeeds from "@/app/feed/manage/page";
 import type { Feed, FeedCategory } from "@/generated/prisma/client";
-import { listFeedsByCategory } from "@/lib/repository/feedRepository";
+import {
+  type FeedGroup,
+  listFeedsByCategory,
+} from "@/lib/repository/feedRepository";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
@@ -62,15 +65,13 @@ const makeFeed = (overrides: Partial<Feed>) => ({
   ...overrides,
 });
 
-type Groups = Awaited<ReturnType<typeof listFeedsByCategory>>;
-
-const renderPage = async (groups: Groups) => {
+const renderPage = async (groups: FeedGroup[]) => {
   vi.mocked(listFeedsByCategory).mockResolvedValue(groups);
   render(await ManageFeeds());
   return userEvent.setup();
 };
 
-const groups: Groups = [
+const groups: FeedGroup[] = [
   { category: { ...category, id: 4, name: "Art" }, feeds: [] },
   { category, feeds: [makeFeed({ feedCategoryId: 3 })] },
   {
