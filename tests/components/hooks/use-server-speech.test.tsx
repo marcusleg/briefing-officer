@@ -110,7 +110,6 @@ describe("useServerSpeech", () => {
     await respond(speech, "One.");
     expect(speech.audio().src).toBe("blob:One.");
     expect(result.current.activeIndex).toBe(0);
-    expect(result.current.speaking).toBe(true);
 
     await respond(speech, "Two.");
     await finish(speech);
@@ -138,12 +137,11 @@ describe("useServerSpeech", () => {
     await respond(speech, "One.");
     await finish(speech);
 
-    expect(result.current.speaking).toBe(false);
     expect(result.current.buffering).toBe(false);
     expect(result.current.activeIndex).toBeUndefined();
 
     act(() => result.current.enqueue("Two."));
-    expect(result.current.speaking).toBe(true);
+    expect(result.current.buffering).toBe(true);
     await respond(speech, "Two.");
 
     expect(speech.audio().src).toBe("blob:Two.");
@@ -179,28 +177,17 @@ describe("useServerSpeech", () => {
     expect(speech.requested().slice(2)).toEqual(["Three.", "Four."]);
   });
 
-  it("reports a pause, not an error, when the browser blocks autoplay", async () => {
-    const { speech, result } = startPlayback(["One."]);
-    FakeAudio.rejectNextPlay = "NotAllowedError";
-
-    await respond(speech, "One.");
-
-    expect(result.current.paused).toBe(true);
-    expect(result.current.error).toBe(false);
-  });
-
   it("stops at a sentence that could not be synthesized and retries it when played again", async () => {
     const { speech, result } = startPlayback(["One.", "Two."]);
 
     await fail(speech, "One.");
 
-    expect(result.current.error).toBe(true);
-    expect(result.current.paused).toBe(true);
+    expect(result.current.failed).toBe(true);
     expect(result.current.buffering).toBe(false);
     expect(FakeAudio.instances).toHaveLength(0);
 
     act(() => result.current.playFrom(0));
-    expect(result.current.error).toBe(false);
+    expect(result.current.failed).toBe(false);
     expect(speech.requested().filter((text) => text === "One.")).toHaveLength(
       2,
     );
@@ -208,6 +195,18 @@ describe("useServerSpeech", () => {
     await respond(speech, "One.");
     expect(speech.audio().src).toBe("blob:One.");
     expect(result.current.activeIndex).toBe(0);
+  });
+
+  it("does not fail when the browser blocks a clip after others were heard", async () => {
+    const { speech, result } = startPlayback(["One.", "Two."]);
+    await respond(speech, "One.");
+    await respond(speech, "Two.");
+
+    FakeAudio.rejectNextPlay = "NotAllowedError";
+    await finish(speech);
+
+    expect(result.current.failed).toBe(false);
+    expect(result.current.ended).toBe(false);
   });
 
   it("aborts requests, stops audio and revokes clips on unmount", async () => {
@@ -227,8 +226,7 @@ describe("useServerSpeech", () => {
 
     act(() => speech.audio().breakClip());
 
-    expect(result.current.error).toBe(true);
-    expect(result.current.paused).toBe(true);
+    expect(result.current.failed).toBe(true);
   });
 
   it("ignores media events from a clip it has moved away from", async () => {

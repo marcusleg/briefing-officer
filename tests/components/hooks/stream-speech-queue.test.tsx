@@ -72,7 +72,6 @@ describe("StreamSpeechQueue", () => {
     expect(state().buffering).toBe(false);
     expect(speech.audio().paused).toBe(false);
     expect(state().activeIndex).toBe(0);
-    expect(state().speaking).toBe(true);
   });
 
   it("highlights the sentence at the playback position", async () => {
@@ -127,8 +126,7 @@ describe("StreamSpeechQueue", () => {
 
     speech.audio().playToEnd();
 
-    expect(state().speaking).toBe(false);
-    expect(state().paused).toBe(false);
+    expect(state().ended).toBe(true);
     expect(state().activeIndex).toBeUndefined();
   });
 
@@ -149,7 +147,6 @@ describe("StreamSpeechQueue", () => {
 
     speech.audio().playToEnd();
     expect(speech.audio().paused).toBe(false);
-    expect(state().speaking).toBe(true);
     expect(state().buffering).toBe(true);
 
     queue.enqueue("Two.");
@@ -166,10 +163,10 @@ describe("StreamSpeechQueue", () => {
     await respond(speech, "One.");
     queue.finish();
     speech.audio().playToEnd();
-    expect(state().speaking).toBe(false);
+    expect(state().ended).toBe(true);
 
     queue.enqueue("Two.");
-    expect(state().speaking).toBe(true);
+    expect(state().ended).toBe(false);
     await respond(speech, "Two.");
 
     expect(speech.appended()).toEqual(["One.", "Two."]);
@@ -202,20 +199,22 @@ describe("StreamSpeechQueue", () => {
 
     expect(speech.audio().currentTime).toBe(0);
     expect(speech.audio().paused).toBe(false);
-    expect(state().speaking).toBe(true);
+    expect(state().ended).toBe(false);
     expect(speech.fetch).toHaveBeenCalledTimes(2);
     expect(speech.createObjectURL).toHaveBeenCalledOnce();
   });
 
-  it("follows a pause and play from outside the page", async () => {
-    const { speech, state } = await startPlayback(["One.", "Two."]);
+  it("stays paused from outside the page when a clip arrives, until played again", async () => {
+    const { speech, state } = await startPlayback(["One.", "Two.", "Three."]);
     await respond(speech, "One.");
 
     speech.audio().pause();
-    expect(state().paused).toBe(true);
+    await respond(speech, "Two.");
+    expect(speech.audio().paused).toBe(true);
 
     await speech.audio().play();
-    expect(state().paused).toBe(false);
+    speech.audio().advanceTo(1.5);
+    expect(state().activeIndex).toBe(1);
   });
 
   it("replays from the start when played from outside the page after the end", async () => {
@@ -224,15 +223,14 @@ describe("StreamSpeechQueue", () => {
     await respond(speech, "One.");
     await respond(speech, "Two.");
     speech.audio().playToEnd();
-    expect(state().speaking).toBe(false);
+    expect(state().ended).toBe(true);
 
     await speech.audio().play();
 
     expect(speech.audio().currentTime).toBe(0);
     expect(state()).toMatchObject({
       activeIndex: 0,
-      paused: false,
-      speaking: true,
+      ended: false,
     });
 
     speech.audio().advanceTo(1.5);
@@ -244,15 +242,14 @@ describe("StreamSpeechQueue", () => {
     await respond(speech, "One.");
     await fail(speech, "Two.");
     speech.audio().playToEnd();
-    expect(state().error).toBe(true);
+    expect(state().failed).toBe(true);
 
     await speech.audio().play();
 
     expect(speech.audio().paused).toBe(true);
     expect(state()).toMatchObject({
       buffering: false,
-      error: true,
-      paused: true,
+      failed: true,
     });
   });
 
@@ -266,18 +263,9 @@ describe("StreamSpeechQueue", () => {
     // An "ended" event queued before the replay arrives after it.
     speech.audio().dispatchEvent(new Event("ended"));
 
-    expect(state().speaking).toBe(true);
+    expect(state().ended).toBe(false);
     speech.audio().advanceTo(0.5);
     expect(state().activeIndex).toBe(0);
-  });
-
-  it("reports a pause, not an error, when the browser blocks autoplay", async () => {
-    const { speech, state } = await startPlayback(["One."]);
-    FakeStreamAudio.rejectNextPlay = "NotAllowedError";
-
-    await respond(speech, "One.");
-    expect(state().paused).toBe(true);
-    expect(state().error).toBe(false);
   });
 
   it("stops at a sentence that could not be synthesized and retries it", async () => {
@@ -286,15 +274,15 @@ describe("StreamSpeechQueue", () => {
     await fail(speech, "Two.");
 
     // Playback goes on until it reaches the missing sentence.
-    expect(state().error).toBe(false);
+    expect(state().failed).toBe(false);
     expect(speech.source().endOfStream).toHaveBeenCalledOnce();
 
     speech.audio().playToEnd();
-    expect(state().error).toBe(true);
-    expect(state().paused).toBe(true);
+    expect(state().failed).toBe(true);
+    expect(speech.audio().paused).toBe(true);
 
     queue.playFrom(1);
-    expect(state().error).toBe(false);
+    expect(state().failed).toBe(false);
     expect(speech.requested().filter((text) => text === "Two.")).toHaveLength(
       2,
     );
@@ -312,7 +300,7 @@ describe("StreamSpeechQueue", () => {
     speech.audio().playToEnd();
 
     await fail(speech, "Two.");
-    expect(state().error).toBe(true);
+    expect(state().failed).toBe(true);
 
     queue.playFrom(1);
     await respond(speech, "Two.");
@@ -327,7 +315,7 @@ describe("StreamSpeechQueue", () => {
 
     await fail(speech, "One.");
 
-    expect(state().error).toBe(true);
+    expect(state().failed).toBe(true);
     expect(state().buffering).toBe(false);
   });
 
@@ -342,7 +330,7 @@ describe("StreamSpeechQueue", () => {
     speech.audio().advanceTo(1.5);
 
     speech.audio().breakStream();
-    expect(state().error).toBe(true);
+    expect(state().failed).toBe(true);
 
     queue.playFrom(1);
     await flush();
@@ -372,7 +360,7 @@ describe("StreamSpeechQueue", () => {
 
     await respond(speech, "One.");
 
-    expect(queue.getSnapshot().error).toBe(true);
+    expect(queue.getSnapshot().failed).toBe(true);
   });
 
   it("aborts requests and releases the stream when disposed", async () => {

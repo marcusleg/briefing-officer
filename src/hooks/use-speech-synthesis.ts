@@ -2,10 +2,6 @@ import type { SpeechControls } from "@/hooks/speech-controls";
 import { DEFAULT_LANGUAGE } from "@/lib/language";
 import * as React from "react";
 
-// The engine plays whatever it was handed and needs no word that the text is
-// complete.
-const finish = () => {};
-
 // `speechSynthesis` is a single global shared by every instance of this hook,
 // so exactly one of them may own it at a time. Module scope rather than a ref
 // because the point is coordination *between* instances during the overlap a
@@ -51,7 +47,9 @@ export const hasVoiceFor = (language: string) =>
 export function useSpeechSynthesis(language: string | null): SpeechControls {
   const [supported, setSupported] = React.useState(false);
   const [voiceAvailable, setVoiceAvailable] = React.useState(false);
-  const [speaking, setSpeaking] = React.useState(false);
+  const [ended, setEnded] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const [heard, setHeard] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState<number | undefined>(
     undefined,
   );
@@ -60,15 +58,21 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
   // from an arbitrary point.
   const sentences = React.useRef<string[]>([]);
 
-  // "ranDry" means playback stopped because handleDone reached the last
-  // retained sentence, as opposed to a deliberate playFrom(). Lets enqueue()
-  // tell "the stream stalled, resume for the new arrival" apart from "playback
-  // was never started".
+  // "ranDry" means playback has no retained sentence left to speak. Lets
+  // enqueue() tell "the stream stalled, resume for the new arrival" apart from
+  // "playback was never started".
   const playback = React.useRef<Playback>("idle");
+  // Set once the whole text has been enqueued.
+  const finished = React.useRef(false);
   const setPlayback = React.useCallback((next: Playback) => {
     playback.current = next;
-    setSpeaking(next === "playing");
+    setEnded(finished.current && next === "ranDry");
   }, []);
+
+  const finish = React.useCallback(() => {
+    finished.current = true;
+    setPlayback(playback.current);
+  }, [setPlayback]);
 
   // Identifies this instance for the engine-ownership check below. Stable for
   // the lifetime of the instance, so it survives Strict Mode's remount.
@@ -130,6 +134,7 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
       utterance.onstart = () => {
         if (generation.current !== forGeneration) return;
         setActiveIndex(index);
+        setHeard(true);
       };
 
       const handleDone = () => {
@@ -144,7 +149,24 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
       };
 
       utterance.onend = handleDone;
-      utterance.onerror = handleDone;
+      utterance.onerror = (event) => {
+        // The browser blocks speech until the reader interacts with the page.
+        // It rejects every sentence handed over with this one too, and their
+        // errors no longer count.
+        if (
+          event.error === "not-allowed" &&
+          generation.current === forGeneration
+        ) {
+          generation.current += 1;
+          setPlayback("idle");
+          setActiveIndex(undefined);
+          setFailed(true);
+          return;
+        }
+        // Any other error costs only this sentence: the engine goes on with
+        // the next.
+        handleDone();
+      };
 
       engine.speak(utterance);
     },
@@ -164,9 +186,11 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
       // something called resume().
       engine.resume();
 
-      setPlayback("playing");
+      setPlayback(index < sentences.current.length ? "playing" : "ranDry");
+      setFailed(false);
       // Set once the engine confirms the sentence has started, in onstart.
       setActiveIndex(undefined);
+      setHeard(false);
 
       for (
         let position = index;
@@ -223,17 +247,14 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
 
   return {
     activeIndex,
-    // The browser engine has no network round trip to wait on, and reports no
-    // failures it could recover from.
+    // The browser engine has no network round trip to wait on.
     buffering: false,
+    ended,
     enqueue,
-    error: false,
+    failed,
     finish,
-    // speechSynthesis reports neither a pause from outside the page nor a
-    // blocked start.
-    paused: false,
+    heard,
     playFrom,
-    speaking,
     supported,
     voiceAvailable,
   };

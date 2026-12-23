@@ -12,6 +12,7 @@ import { SquareIcon, Volume2Icon } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -58,71 +59,39 @@ const useReading = (
   onFailure: () => void,
   onHeard?: () => void,
 ) => {
-  const { activeIndex, enqueue, error, finish, paused, playFrom, speaking } =
-    speech;
+  const { ended, enqueue, failed, finish, heard, playFrom } = speech;
   // How many of the sentences the engine has. Strict Mode remounts with the
   // hook's sentences retained, so the replay only restarts playback instead of
   // queuing every sentence a second time.
   const queued = useRef(0);
-  const finished = useRef(false);
-  // Playback is idle before it starts, and between sentences that arrive
-  // late, which is not the same as having ended.
-  const started = useRef(false);
-  // Whether any of the answer has been heard yet.
-  const heard = useRef(false);
-  const ended = useRef(false);
 
   useEffect(() => {
-    if (sentences.length > queued.current) {
-      sentences.slice(queued.current).forEach(enqueue);
-      queued.current = sentences.length;
-      // An engine that ran out of sentences resumes for them, which this
-      // render has not seen yet, so its idleness no longer means the end.
-      if (!speaking) started.current = false;
-    }
-    if (complete && !finished.current) {
-      finished.current = true;
-      finish();
-    }
-  }, [sentences, complete, speaking, enqueue, finish]);
+    sentences.slice(queued.current).forEach(enqueue);
+    queued.current = Math.max(queued.current, sentences.length);
+    if (complete) finish();
+  }, [sentences, complete, enqueue, finish]);
 
   useEffect(() => {
     playFrom(0);
   }, [playFrom]);
 
-  useEffect(() => {
-    if (ended.current) return;
-    if (activeIndex !== undefined && !heard.current) {
-      heard.current = true;
-      onHeard?.();
-    }
+  // Effect events, so a caller passing new callbacks on a render is not told
+  // the same thing again.
+  const reportHeard = useEffectEvent(() => onHeard?.());
+  const reportEnd = useEffectEvent(onEnd);
+  const reportFailed = useEffectEvent(onFailure);
 
-    // Reading never pauses playback. A pause before anything was heard means
-    // the browser blocked it, such as autoplay without a user gesture. Nothing
-    // would resume it, so reading ends like it does on an error. A later pause
-    // came from outside the page, such as a headset button, which can also
-    // resume it.
-    if (error || (paused && !heard.current)) {
-      ended.current = true;
-      onFailure();
-    } else if (paused) {
-      return;
-    } else if (speaking) {
-      started.current = true;
-    } else if (started.current && complete) {
-      ended.current = true;
-      onEnd();
-    }
-  }, [
-    activeIndex,
-    error,
-    paused,
-    speaking,
-    complete,
-    onEnd,
-    onFailure,
-    onHeard,
-  ]);
+  useEffect(() => {
+    if (heard) reportHeard();
+  }, [heard]);
+
+  useEffect(() => {
+    if (failed) reportFailed();
+  }, [failed]);
+
+  useEffect(() => {
+    if (ended) reportEnd();
+  }, [ended]);
 };
 
 interface ChatSpeechProps {

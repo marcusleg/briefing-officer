@@ -107,6 +107,9 @@ export class StreamSpeechQueue implements SpeechQueue {
   private starved = false;
   // Set once the whole text has been enqueued.
   private finished = false;
+  // True while the element is held: paused from outside the page, blocked by
+  // the browser or stopped by a failure. Clips do not start it meanwhile.
+  private paused = false;
   private element: HTMLAudioElement | undefined;
   private snapshot = INITIAL_SERVER_SPEECH_SNAPSHOT;
   private listeners = new Set<() => void>();
@@ -141,7 +144,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     if (this.playback === "ranDry") {
       this.playback = "playing";
       this.position = this.appendedEnd();
-      this.update({ buffering: true, speaking: true });
+      this.update({ buffering: true });
     }
 
     if (this.playback === "playing") {
@@ -151,6 +154,7 @@ export class StreamSpeechQueue implements SpeechQueue {
 
   finish = () => {
     this.finished = true;
+    this.update();
     this.endIfComplete();
   };
 
@@ -168,18 +172,14 @@ export class StreamSpeechQueue implements SpeechQueue {
 
     this.playback = "playing";
     this.position = index;
-    this.update({
-      activeIndex: undefined,
-      error: false,
-      paused: false,
-      speaking: true,
-    });
+    this.paused = false;
+    this.update({ activeIndex: undefined, failed: false, heard: false });
 
     if (index >= this.window.length) {
       this.playback = "ranDry";
       this.target = undefined;
       this.starved = true;
-      this.update({ buffering: false, speaking: false });
+      this.update({ buffering: false });
       return;
     }
 
@@ -212,11 +212,13 @@ export class StreamSpeechQueue implements SpeechQueue {
     this.window.clear();
     this.closeStream();
 
-    this.update({ activeIndex: undefined, buffering: false, speaking: false });
+    this.update({ activeIndex: undefined, buffering: false });
   };
 
-  private update(patch: Partial<ServerSpeechSnapshot>) {
-    this.snapshot = { ...this.snapshot, ...patch };
+  /** Publishes the patch, and whether reading has ended as `playback` has it. */
+  private update(patch: Partial<Omit<ServerSpeechSnapshot, "ended">> = {}) {
+    const ended = this.finished && this.playback === "ranDry";
+    this.snapshot = { ...this.snapshot, ...patch, ended };
     for (const listener of this.listeners) listener();
   }
 
@@ -329,7 +331,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     if (index === undefined) return;
 
     if (index !== this.snapshot.activeIndex || this.snapshot.buffering) {
-      this.update({ activeIndex: index, buffering: false });
+      this.update({ activeIndex: index, buffering: false, heard: true });
     }
     if (index !== this.position) {
       this.position = index;
@@ -340,7 +342,7 @@ export class StreamSpeechQueue implements SpeechQueue {
   // Only shows the spinner. Browsers do not reliably report running out of
   // data, so the end of what can be played is signaled by ending the stream.
   private handleWaiting = () => {
-    if (!this.isCurrent() || this.snapshot.error) return;
+    if (!this.isCurrent() || this.snapshot.failed) return;
     const end = this.stream!.bounds.at(-1)?.end ?? 0;
     if (
       this.target === undefined &&
@@ -371,11 +373,7 @@ export class StreamSpeechQueue implements SpeechQueue {
       this.fail();
     } else if (next >= this.window.length) {
       this.playback = "ranDry";
-      this.update({
-        activeIndex: undefined,
-        buffering: false,
-        speaking: false,
-      });
+      this.update({ activeIndex: undefined, buffering: false });
     } else {
       this.update({ buffering: true });
     }
@@ -414,11 +412,9 @@ export class StreamSpeechQueue implements SpeechQueue {
       this.isCurrent() &&
       this.element!.paused &&
       // Reaching the end pauses the element too, which handleEnded handles.
-      !this.element!.ended &&
-      !this.snapshot.paused &&
-      !this.snapshot.error
+      !this.element!.ended
     ) {
-      this.update({ paused: true });
+      this.paused = true;
     }
   };
 
@@ -427,30 +423,23 @@ export class StreamSpeechQueue implements SpeechQueue {
 
     // Playing an element that has ended starts it over, so the text
     // replays from its first sentence.
-    if (this.playback === "ranDry" && !this.snapshot.error) {
+    if (this.playback === "ranDry") {
       this.playback = "playing";
       this.position = this.stream!.base;
       this.target = undefined;
       this.starved = false;
-      this.update({
-        activeIndex: undefined,
-        buffering: false,
-        paused: false,
-        speaking: true,
-      });
+      this.paused = false;
+      this.update({ activeIndex: undefined, buffering: false });
       return;
     }
 
-    // The stream holds no more than what played before the failure, so the
-    // element is held until playFrom() starts over.
-    if (this.snapshot.error) {
+    // A failure holds the element until playFrom() starts over.
+    if (this.snapshot.failed) {
       this.element!.pause();
       return;
     }
 
-    if (this.playback === "playing" && this.snapshot.paused) {
-      this.update({ paused: false });
-    }
+    this.paused = false;
   };
 
   // Audio the browser cannot decode stops playback like a failed request.
@@ -467,7 +456,6 @@ export class StreamSpeechQueue implements SpeechQueue {
     }
     if (this.playback !== "idle") {
       this.playback = "playing";
-      this.update({ speaking: true });
       this.fail();
     }
   }
@@ -477,17 +465,21 @@ export class StreamSpeechQueue implements SpeechQueue {
       .play()
       .catch((error: unknown) => {
         // Autoplay is blocked until the reader interacts with the page, as on
-        // a reload. That is reported as a pause rather than an error. An AbortError is play() being interrupted by a newer src or
-        // a pause, which needs nothing.
+        // a reload. Once something was heard, a block only pauses the element,
+        // which can be played again from outside the page. An AbortError is
+        // play() being interrupted by a newer src or a pause, which needs
+        // nothing.
         if (error instanceof DOMException && error.name === "NotAllowedError") {
-          this.update({ paused: true });
+          if (this.snapshot.heard) this.paused = true;
+          else this.fail();
         }
       });
   }
 
   private fail() {
     this.element?.pause();
-    this.update({ buffering: false, error: true, paused: true });
+    this.paused = true;
+    this.update({ buffering: false, failed: true });
   }
 
   private appendNext() {
@@ -566,7 +558,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     if (
       this.playback === "playing" &&
       this.target === undefined &&
-      !this.snapshot.paused &&
+      !this.paused &&
       this.element?.paused
     ) {
       this.startElement();
