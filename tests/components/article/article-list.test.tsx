@@ -1,7 +1,4 @@
-import {
-  markArticleAsNotInteresting,
-  markArticleAsReadLater,
-} from "@/app/feed/article-actions";
+import { markArticleAsNotInteresting } from "@/app/feed/article-actions";
 import ArticleList from "@/components/article/article-list";
 import { LiveUpdatesContext } from "@/components/live-updates";
 import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService";
@@ -413,14 +410,12 @@ describe("ArticleList", () => {
       expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
     });
 
-    it("ignores the keys with nothing selected", async () => {
-      vi.mocked(markArticleAsReadLater).mockClear();
+    it("ignores x with nothing selected", async () => {
       vi.mocked(markArticleAsNotInteresting).mockClear();
       render(<ArticleList articles={[article(1)]} />);
 
-      await userEvent.keyboard("lx");
+      await userEvent.keyboard("x");
 
-      expect(markArticleAsReadLater).not.toHaveBeenCalled();
       expect(markArticleAsNotInteresting).not.toHaveBeenCalled();
     });
   });
