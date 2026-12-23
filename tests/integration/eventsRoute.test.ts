@@ -1,12 +1,12 @@
 import { notifyUser } from "@/lib/events/userEvents";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: vi.fn() } },
+vi.mock("@/lib/repository/userRepository", () => ({
+  getSession: vi.fn(),
 }));
 
 import { GET } from "@/app/api/events/route";
-import { auth } from "@/lib/auth";
+import { signIn, signOut } from "../helpers/reader";
 
 const readChunk = async (reader: ReadableStreamDefaultReader<Uint8Array>) => {
   const { value, done } = await reader.read();
@@ -16,17 +16,16 @@ const readChunk = async (reader: ReadableStreamDefaultReader<Uint8Array>) => {
 
 describe("GET /api/events", () => {
   it("rejects requests without a session", async () => {
-    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    signOut();
 
     const response = await GET(new Request("http://localhost/api/events"));
 
     expect(response.status).toBe(401);
+    expect(await response.text()).toBe("");
   });
 
   it("streams a change event for the signed-in user only", async () => {
-    vi.mocked(auth.api.getSession).mockResolvedValue({
-      user: { id: "alice" },
-    } as never);
+    signIn("alice");
     const controller = new AbortController();
     const response = await GET(
       new Request("http://localhost/api/events", {

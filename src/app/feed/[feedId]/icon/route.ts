@@ -1,6 +1,5 @@
-import { auth } from "@/lib/auth";
 import { getFeedIcon } from "@/lib/repository/feedRepository";
-import { headers } from "next/headers";
+import { getRouteReader } from "@/lib/routeReader";
 
 /**
  * Serves a feed's icon to the reader who owns the feed. Icons come from
@@ -13,15 +12,12 @@ export const GET = async (
   _request: Request,
   { params }: { params: Promise<{ feedId: string }> },
 ) => {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return new Response(null, { status: 401 });
+  const { userId, refusal } = await getRouteReader(null);
+  if (refusal) {
+    return refusal;
   }
 
-  const icon = await getFeedIcon(
-    session.user.id,
-    Number((await params).feedId),
-  );
+  const icon = await getFeedIcon(userId, Number((await params).feedId));
   if (!icon) {
     return new Response(null, { status: 404 });
   }

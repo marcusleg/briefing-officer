@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: vi.fn() } },
-}));
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue(new Headers()),
+vi.mock("@/lib/repository/userRepository", () => ({
+  getSession: vi.fn(),
 }));
 // The configured AI_REASONING_EFFORT, which a test may change.
 const configured = vi.hoisted(() => ({
@@ -20,10 +17,10 @@ vi.mock("@/lib/ai/reasoningEffort", async (importOriginal) => ({
 import { POST } from "@/app/api/spoken-language/route";
 import type { ReasoningEffort } from "@/lib/ai/reasoningEffort";
 import { substituteLanguageModel } from "@/lib/ai/writer";
-import { auth } from "@/lib/auth";
 import { MockLanguageModelV4 } from "ai/test";
 import { createUser } from "../helpers/factories";
 import { answering, promptOf } from "../helpers/languageModel";
+import { signIn, signOut } from "../helpers/reader";
 
 const languageRequest = (body: unknown) =>
   new Request("http://localhost/api/spoken-language", {
@@ -33,10 +30,7 @@ const languageRequest = (body: unknown) =>
   });
 
 beforeEach(async () => {
-  const reader = await createUser();
-  vi.mocked(auth.api.getSession).mockResolvedValue({
-    user: { id: reader.id },
-  } as never);
+  signIn((await createUser()).id);
 });
 
 afterEach(() => {
@@ -119,11 +113,15 @@ describe("POST /api/spoken-language", () => {
   it("returns 401 without a session and never calls the model", async () => {
     const model = answering({ language: "de" });
     substituteLanguageModel(model);
-    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    signOut();
 
     const response = await POST(languageRequest({ text: "Hmm." }));
 
     expect(response.status).toBe(401);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
+    expect(await response.text()).toBe("Sign in to use Voice Mode.");
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 });

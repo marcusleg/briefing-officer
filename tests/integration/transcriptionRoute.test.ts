@@ -1,18 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: vi.fn() } },
-}));
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue(new Headers()),
+vi.mock("@/lib/repository/userRepository", () => ({
+  getSession: vi.fn(),
 }));
 
 import { POST } from "@/app/api/transcription/route";
 import { substituteLanguageModel } from "@/lib/ai/writer";
-import { auth } from "@/lib/auth";
 import logger from "@/lib/logger";
 import { createUser } from "../helpers/factories";
 import { answering } from "../helpers/languageModel";
+import { signIn, signOut } from "../helpers/reader";
 
 const SAMPLE_RATE = 16000;
 
@@ -82,10 +79,7 @@ beforeEach(async () => {
     });
   stubService();
 
-  const reader = await createUser();
-  vi.mocked(auth.api.getSession).mockResolvedValue({
-    user: { id: reader.id },
-  } as never);
+  signIn((await createUser()).id);
 });
 
 afterEach(() => {
@@ -233,11 +227,15 @@ describe("POST /api/transcription", () => {
   });
 
   it("returns 401 without a session", async () => {
-    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    signOut();
 
     const response = await POST(transcriptionRequest(wav(2)));
 
     expect(response.status).toBe(401);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
+    expect(await response.text()).toBe("Sign in to use Voice Mode.");
     expect(received).toBeUndefined();
   });
 

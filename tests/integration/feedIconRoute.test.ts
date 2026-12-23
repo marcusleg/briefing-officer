@@ -2,15 +2,12 @@ import prisma from "@/lib/prismaClient";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFeed, createUser } from "../helpers/factories";
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: vi.fn() } },
-}));
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue(new Headers()),
+vi.mock("@/lib/repository/userRepository", () => ({
+  getSession: vi.fn(),
 }));
 
 import { GET } from "@/app/feed/[feedId]/icon/route";
-import { auth } from "@/lib/auth";
+import { signIn, signOut } from "../helpers/reader";
 
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
 
@@ -18,11 +15,6 @@ const request = (feedId: number | string) =>
   GET(new Request(`http://localhost/feed/${feedId}/icon`), {
     params: Promise.resolve({ feedId: String(feedId) }),
   });
-
-const signIn = (userId: string) =>
-  vi
-    .mocked(auth.api.getSession)
-    .mockResolvedValue({ user: { id: userId } } as never);
 
 let userId: string;
 let feedId: number;
@@ -57,9 +49,12 @@ describe("GET /feed/[feedId]/icon", () => {
   });
 
   it("returns 401 without a session", async () => {
-    vi.mocked(auth.api.getSession).mockResolvedValue(null as never);
+    signOut();
 
-    expect((await request(feedId)).status).toBe(401);
+    const response = await request(feedId);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toBeNull();
   });
 
   it("returns 404 for another reader's feed", async () => {
