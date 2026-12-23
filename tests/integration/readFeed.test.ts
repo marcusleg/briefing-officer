@@ -204,6 +204,20 @@ describe("readFeed", () => {
     ]);
   });
 
+  it("takes the alternate link of an Atom entry that lists another first", async () => {
+    const [item] = await readItems(
+      atom(
+        atomEntry("<author><name>Jane Doe</name></author>").replace(
+          '<link href="https://example.com/1"/>',
+          '<link href="https://example.com/1/replies" rel="replies"/>\n    <link href="https://example.com/1"/>',
+        ),
+      ),
+    );
+
+    expect(item.link).toBe("https://example.com/1");
+    expect(item.author).toBe("Jane Doe");
+  });
+
   it("matches an Atom link carrying stray whitespace to its author", async () => {
     const [item] = await readItems(
       atom(

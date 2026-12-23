@@ -51,6 +51,21 @@ const firstChildText = (children: AnyNode[], tagName: string) => {
   return element ? elementText(element) || null : null;
 };
 
+// RFC 4287 also writes the alternate relation as this IANA URI.
+const ATOM_ALTERNATE = "http://www.iana.org/assignments/relation/alternate";
+
+// The article an Atom entry points to: the first <link> whose rel is absent,
+// "alternate" or the IANA URI spelling it, else the first <link>. An entry
+// commonly lists another relation, such as its replies, ahead of the article.
+const atomLink = (children: AnyNode[]) => {
+  const links = childElements(children, "link");
+  const alternate = links.find(
+    ({ attribs: { rel } }) =>
+      !rel || rel === "alternate" || rel === ATOM_ALTERNATE,
+  );
+  return (alternate ?? links[0])?.attribs.href;
+};
+
 const extractAuthor = (children: AnyNode[]) => {
   // dc:creator carries a display name, whereas RSS 2.0 specifies <author> as an
   // email address, so a creator is the better label whenever both are present.
@@ -100,11 +115,11 @@ const extractItemMetadata = (feedSource: string) => {
     { commentsLink: string | null; author: string | null }
   >();
   for (const item of items) {
-    // Atom puts the target in the href attribute of a self-closing <link>.
-    // htmlparser2 takes the first one regardless of its rel, so do the same.
+    // RSS puts the target in the <link>'s text, Atom in the href attribute of
+    // a self-closing <link>. Pick the same href htmlparser2 does, or the key
+    // never matches the item it belongs to.
     const link =
-      firstChildText(item.children, "link") ??
-      childElements(item.children, "link")[0]?.attribs.href;
+      firstChildText(item.children, "link") ?? atomLink(item.children);
     if (!link) continue;
 
     metadataByItemLink.set(collapseWhitespace(link), {
