@@ -1,4 +1,3 @@
-import { compareText } from "@/lib/utils";
 import type { AnyNode, Element } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 
@@ -30,7 +29,7 @@ export interface OpmlExportFeed {
 }
 
 export interface OpmlExportCategory {
-  /** null groups the uncategorised feeds, which are emitted at body level. */
+  /** null groups the uncategorized feeds, which are emitted at body level. */
   name: string | null;
   feeds: OpmlExportFeed[];
 }
@@ -145,18 +144,15 @@ const escapeXml = (value: string) =>
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
     .replace(/[&<>"']/g, (character) => XML_ESCAPES[character]);
 
-const byTitle = (a: OpmlExportFeed, b: OpmlExportFeed) =>
-  compareText(a.title, b.title);
-
 const feedOutline = (feed: OpmlExportFeed, indent: string) => {
   const title = escapeXml(feed.title);
   return `${indent}<outline text="${title}" title="${title}" type="rss" xmlUrl="${escapeXml(feed.xmlUrl)}"/>`;
 };
 
 /**
- * Serialises by hand: the output is small and regular, and a builder library
- * is not worth a dependency. Uncategorised feeds come first, then categories
- * sorted by name, each with its feeds sorted by title — the sidebar's order.
+ * Serializes by hand: the output is small and regular, and a builder library
+ * is not worth a dependency. Uncategorized feeds come first, as in the
+ * sidebar; otherwise categories and feeds keep the order they are given in.
  * Categories without feeds are left out; an empty folder would only make
  * another reader create an empty category.
  */
@@ -165,17 +161,14 @@ export const buildOpml = (
   categories: OpmlExportCategory[],
   createdAt: Date = new Date(),
 ): string => {
-  const uncategorised = categories
+  const uncategorized = categories
     .filter((category) => category.name === null)
-    .flatMap((category) => category.feeds)
-    .sort(byTitle);
+    .flatMap((category) => category.feeds);
 
-  const named = categories
-    .filter(
-      (category): category is OpmlExportCategory & { name: string } =>
-        category.name !== null && category.feeds.length > 0,
-    )
-    .sort((a, b) => compareText(a.name, b.name));
+  const named = categories.filter(
+    (category): category is OpmlExportCategory & { name: string } =>
+      category.name !== null && category.feeds.length > 0,
+  );
 
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -185,14 +178,12 @@ export const buildOpml = (
     `    <dateCreated>${createdAt.toUTCString()}</dateCreated>`,
     "  </head>",
     "  <body>",
-    ...uncategorised.map((feed) => feedOutline(feed, "    ")),
+    ...uncategorized.map((feed) => feedOutline(feed, "    ")),
     ...named.flatMap((category) => {
       const name = escapeXml(category.name);
       return [
         `    <outline text="${name}" title="${name}">`,
-        ...[...category.feeds]
-          .sort(byTitle)
-          .map((feed) => feedOutline(feed, "      ")),
+        ...category.feeds.map((feed) => feedOutline(feed, "      ")),
         "    </outline>",
       ];
     }),

@@ -3,7 +3,6 @@ import {
   ARTICLE_TEXT_LIMIT,
   changeArticleStatusForUser,
   getArticleForUser,
-  getFeedGroupsForUser,
   getOpenedArticleForUser,
   searchArticlesForUser,
   type SearchArticlesInput,
@@ -322,45 +321,6 @@ describe("searchArticlesForUser limited to feeds and categories", () => {
     expect(
       await searchArticlesForUser(userId, input({ terms: [" "] })),
     ).toEqual({ error: "Give search terms, a feed or a category." });
-  });
-});
-
-describe("getFeedGroupsForUser", () => {
-  it("groups the reader's feeds by category, categories first", async () => {
-    const otherUserId = (await createUser()).id;
-    await createFeed({ userId: otherUserId, title: "Not Mine" });
-    const linux = await createCategory({ userId, name: "Linux" });
-    const audio = await createCategory({ userId, name: "Audio" });
-    const phoronix = await createFeed({
-      userId,
-      title: "Phoronix",
-      feedCategoryId: linux.id,
-    });
-    const lwn = await createFeed({
-      userId,
-      title: "LWN",
-      feedCategoryId: linux.id,
-    });
-    const podcast = await createFeed({
-      userId,
-      title: "Podcast",
-      feedCategoryId: audio.id,
-    });
-
-    expect(await getFeedGroupsForUser(userId)).toEqual([
-      {
-        category: { id: audio.id, name: "Audio" },
-        feeds: [{ id: podcast.id, title: "Podcast" }],
-      },
-      {
-        category: { id: linux.id, name: "Linux" },
-        feeds: [
-          { id: lwn.id, title: "LWN" },
-          { id: phoronix.id, title: "Phoronix" },
-        ],
-      },
-      { feeds: [{ id: feedId, title: "Markets Daily" }] },
-    ]);
   });
 });
 

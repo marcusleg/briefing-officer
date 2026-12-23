@@ -1,7 +1,4 @@
-import {
-  getFeedGroupsForUser,
-  getOpenedArticleForUser,
-} from "@/lib/ai/chat/articleTools";
+import { getOpenedArticleForUser } from "@/lib/ai/chat/articleTools";
 import { historyForModel } from "@/lib/ai/chat/conversation";
 import { createChatTools, type ChatUIMessage } from "@/lib/ai/chat/tools";
 import { buildChatSystemPrompt } from "@/lib/ai/prompts";
@@ -13,6 +10,7 @@ import {
 import { NoLanguageModelError, streamToReader } from "@/lib/ai/writer";
 import { isArticleId } from "@/lib/articleId";
 import { auth } from "@/lib/auth";
+import { listFeedsByCategory } from "@/lib/repository/feedRepository";
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
@@ -106,7 +104,7 @@ export async function POST(request: Request) {
         instructions: buildChatSystemPrompt({
           today: new Date(),
           article,
-          feeds: await getFeedGroupsForUser(userId),
+          feeds: await listFeedsByCategory(userId),
           voice,
         }),
         messages: await convertToModelMessages(

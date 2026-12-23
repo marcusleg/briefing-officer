@@ -1,5 +1,5 @@
 import { articlePath } from "@/lib/ai/chat/articlePath";
-import type { FeedGroup, OpenedArticle } from "@/lib/ai/chat/articleTools";
+import type { OpenedArticle } from "@/lib/ai/chat/articleTools";
 import { statusChangesInPrompt, toolNames } from "@/lib/ai/chat/toolRegistry";
 import { languageDisplayName } from "@/lib/language";
 
@@ -10,6 +10,12 @@ import { languageDisplayName } from "@/lib/language";
  */
 const languageDirective = (language: string | null) =>
   `Write entirely in ${languageDisplayName(language)}.`;
+
+/** What the chat's instructions tell of the feeds in one category, or in none. */
+interface ChatFeedGroup {
+  category: { id: number; name: string } | null;
+  feeds: { id: number; title: string }[];
+}
 
 /**
  * Instructions for the article chat. Today's date lets relative ranges ("this
@@ -23,7 +29,7 @@ export const buildChatSystemPrompt = ({
 }: {
   today: Date;
   /** The reader's feeds, which questions name and searches are limited to. */
-  feeds?: FeedGroup[];
+  feeds?: ChatFeedGroup[];
   /** The article the chat was opened on, if any. */
   article?: OpenedArticle;
   /** The question was asked aloud in Voice Mode, and its answer is read aloud. */
@@ -84,7 +90,7 @@ export const MAX_FEEDS_IN_PROMPT = 200;
  * question means and limit a search to it. Feed titles come from the feeds,
  * so they are made inert.
  */
-const feedsBlock = (groups: FeedGroup[]) => {
+const feedsBlock = (groups: ChatFeedGroup[]) => {
   const total = groups.reduce((sum, group) => sum + group.feeds.length, 0);
   if (total === 0) {
     return "";

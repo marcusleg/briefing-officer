@@ -290,6 +290,9 @@ export const listFeedsByCategory = async (userId: string) => {
   ];
 };
 
+/** The reader's feeds in one category, or those in none. */
+export type FeedGroup = Awaited<ReturnType<typeof listFeedsByCategory>>[number];
+
 export const createCategory = async (
   userId: string,
   category: CategorySchema,

@@ -4,7 +4,12 @@ import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createArticle, createFeed, createUser } from "../helpers/factories";
+import {
+  createArticle,
+  createCategory,
+  createFeed,
+  createUser,
+} from "../helpers/factories";
 
 vi.mock("@/lib/auth", () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -476,24 +481,64 @@ describe("POST /api/chat", () => {
   });
 });
 
-describe("POST /api/chat with the voice flag", () => {
-  const answer = () =>
-    new MockLanguageModelV4({
-      modelId: "mock-model",
-      doStream: [
-        streamOf([
-          { type: "text-start", id: "t1" },
-          { type: "text-delta", id: "t1", delta: "Alphabet grew." },
-          { type: "text-end", id: "t1" },
-          {
-            type: "finish",
-            finishReason: { unified: "stop", raw: undefined },
-            usage,
-          },
-        ]),
-      ],
-    });
+/** A model that answers one question in one sentence. */
+const answer = () =>
+  new MockLanguageModelV4({
+    modelId: "mock-model",
+    doStream: [
+      streamOf([
+        { type: "text-start", id: "t1" },
+        { type: "text-delta", id: "t1", delta: "Alphabet grew." },
+        { type: "text-end", id: "t1" },
+        {
+          type: "finish",
+          finishReason: { unified: "stop", raw: undefined },
+          usage,
+        },
+      ]),
+    ],
+  });
 
+describe("POST /api/chat and the reader's feeds", () => {
+  it("lists them in the instructions regardless of case, uncategorized last", async () => {
+    const zoo = await createCategory({ userId, name: "Zoo" });
+    const art = await createCategory({ userId, name: "art" });
+    await createCategory({ userId, name: "Empty" });
+    const gamma = await createFeed({
+      userId,
+      title: "Gamma",
+      feedCategoryId: zoo.id,
+    });
+    const beta = await createFeed({
+      userId,
+      title: "beta",
+      feedCategoryId: zoo.id,
+    });
+    const easel = await createFeed({
+      userId,
+      title: "Easel",
+      feedCategoryId: art.id,
+    });
+    const loose = await createFeed({ userId, title: "Loose" });
+    const model = answer();
+    substituteLanguageModel(model);
+
+    const response = await POST(chatRequest(question("Alphabet news?")));
+    await response.text();
+
+    const [instructions] = model.doStreamCalls[0].prompt;
+    expect(instructions.content).toContain(
+      [
+        `- art (category ${art.id}): Easel (feed ${easel.id})`,
+        `- Zoo (category ${zoo.id}): beta (feed ${beta.id}), Gamma (feed ${gamma.id})`,
+        `- No category: Loose (feed ${loose.id})`,
+        "</feeds>",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("POST /api/chat with the voice flag", () => {
   it("asks for an answer written to be heard", async () => {
     const model = answer();
     substituteLanguageModel(model);
