@@ -6,7 +6,6 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { countArticles } from "@/lib/repository/articleRepository";
-import { getNumberOfUnreadArticles } from "@/lib/repository/statsRepository";
 import { getUserId } from "@/lib/repository/userRepository";
 import {
   BookmarkIcon,
@@ -21,7 +20,7 @@ import {
 const MainNavigation = async () => {
   const userId = await getUserId();
   const [numberOfUnreadArticles, numberOfReadLaterArticles] = await Promise.all(
-    [getNumberOfUnreadArticles(userId), countArticles(userId, "readLater")],
+    [countArticles(userId, "unread"), countArticles(userId, "readLater")],
   );
 
   const links = [
