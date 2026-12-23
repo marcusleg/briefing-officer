@@ -1,11 +1,11 @@
 import type { SpeechControls } from "@/hooks/speech-controls";
+import { ServerSpeechQueue } from "@/lib/server-speech-queue";
 import {
   type AudioElementListener,
   INITIAL_SERVER_SPEECH_SNAPSHOT,
-  ServerSpeechQueue,
   type SpeechQueue,
   type SpeechSubject,
-} from "@/lib/server-speech-queue";
+} from "@/lib/speech-queue";
 import { findStreamFormat, StreamSpeechQueue } from "@/lib/stream-speech-queue";
 import * as React from "react";
 

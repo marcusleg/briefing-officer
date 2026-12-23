@@ -72,15 +72,7 @@ export interface FakeSpeechRequest {
  * object-URL stubs. Each request stays pending until the test calls
  * `respond()` or `fail()` on it. Call `vi.unstubAllGlobals()` afterwards.
  */
-export const installServerSpeech = ({
-  ignoreAbort = false,
-}: {
-  /**
-   * Models a response that was already in hand when the request was aborted:
-   * the fetch does not reject on abort and can still be answered.
-   */
-  ignoreAbort?: boolean;
-} = {}) => {
+export const installServerSpeech = () => {
   FakeAudio.instances = [];
   FakeAudio.rejectNextPlay = undefined;
   const requests: FakeSpeechRequest[] = [];
@@ -93,11 +85,9 @@ export const installServerSpeech = ({
           text: string;
         };
         const signal = init.signal as AbortSignal;
-        if (!ignoreAbort) {
-          signal.addEventListener("abort", () =>
-            reject(new DOMException("The request was aborted", "AbortError")),
-          );
-        }
+        signal.addEventListener("abort", () =>
+          reject(new DOMException("The request was aborted", "AbortError")),
+        );
 
         const request: FakeSpeechRequest = {
           ...body,

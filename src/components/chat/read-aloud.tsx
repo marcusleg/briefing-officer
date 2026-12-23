@@ -7,7 +7,7 @@ import { useServerSpeech } from "@/hooks/use-server-speech";
 import { hasVoiceFor, useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { completeSentences, spokenSentences } from "@/lib/chat-speech-text";
 import { DEFAULT_LANGUAGE } from "@/lib/language";
-import type { AudioElementListener } from "@/lib/server-speech-queue";
+import type { AudioElementListener } from "@/lib/speech-queue";
 import { SquareIcon, Volume2Icon } from "lucide-react";
 import {
   useCallback,
