@@ -207,6 +207,11 @@ describe.each([
 });
 
 describe("Not Interested", () => {
+  const listTwo = () =>
+    render(
+      <ArticleList articles={[article, { ...article, id: 2, title: "Two" }]} />,
+    );
+
   it("is not offered for a filtered article, from the button or x", async () => {
     list({ ...article, status: "FILTERED" });
 
@@ -245,9 +250,7 @@ describe("Not Interested", () => {
   });
 
   it("moves on to another article without a refresh that would drop it", async () => {
-    render(
-      <ArticleList articles={[article, { ...article, id: 2, title: "Two" }]} />,
-    );
+    listTwo();
     await pressX();
     await chip("USB driver development");
 
@@ -263,6 +266,29 @@ describe("Not Interested", () => {
 
     await expectClosed();
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("undoes to the status held before the first marking on coming back to an article", async () => {
+    vi.mocked(markArticleAsNotInteresting)
+      .mockResolvedValueOnce("READ_LATER")
+      .mockResolvedValueOnce("UNREAD")
+      .mockResolvedValueOnce("FILTERED");
+    listTwo();
+    await pressX();
+    await pressX();
+    await userEvent.keyboard("px");
+    expect(vi.mocked(markArticleAsNotInteresting).mock.calls).toEqual([
+      [1],
+      [2],
+      [1],
+    ]);
+
+    await userEvent.click(await chip("Undo"));
+
+    expect(undoArticleStatusChange).toHaveBeenCalledExactlyOnceWith(
+      1,
+      "READ_LATER",
+    );
   });
 
   it("keeps the suggestions open when the server refuses the undo", async () => {

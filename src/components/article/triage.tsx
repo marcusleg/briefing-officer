@@ -15,7 +15,7 @@ import { suggestFilterKeywords } from "@/lib/ai/services/filterSuggestionService
 import { isInInbox } from "@/lib/article";
 import type { CardArticle } from "@/lib/repository/articleRepository";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 /**
@@ -265,7 +265,9 @@ let closeLastOpened = () => {};
 export const useNotInterested = (article: CardArticle): NotInterested => {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [previousStatus, setPreviousStatus] = useState(article.status);
+  // What Undo gives back. A promise, so an Undo clicked before the server has
+  // reported the status waits for it.
+  const previousStatus = useRef(Promise.resolve(article.status));
   const [suggestions, setSuggestions] = useState<KeywordSuggestions>({
     status: "generating",
   });
@@ -281,13 +283,20 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
     closeLastOpened();
     closeLastOpened = () => setOpen(false);
     setOpen(true);
-    // Holds until the server reports the status, for an Undo clicked sooner.
-    setPreviousStatus(article.status);
     setSuggestions({ status: "generating" });
     setAdded([]);
 
+    const marking = markArticleAsNotInteresting(article.id);
+    // The list may not show yet that the article was marked before. The server
+    // then reports it filtered, and what it held before that marking stands.
+    const earlier = previousStatus.current;
+    previousStatus.current = marking.then(
+      (status) => (status === "FILTERED" ? earlier : status),
+      () => earlier,
+    );
+
     try {
-      setPreviousStatus(await markArticleAsNotInteresting(article.id));
+      await marking;
     } catch {
       toast.error("An error occurred marking the article as not interested.");
       close();
@@ -315,8 +324,8 @@ export const useNotInterested = (article: CardArticle): NotInterested => {
     },
     close,
     undo: async () => {
-      const undone = await undo(() =>
-        undoArticleStatusChange(article.id, previousStatus),
+      const undone = await undo(async () =>
+        undoArticleStatusChange(article.id, await previousStatus.current),
       );
       if (undone) setOpen(false);
     },
