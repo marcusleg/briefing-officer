@@ -28,7 +28,7 @@ export const normalizeLanguage = (
     return null;
   }
 
-  // A well-formed but unrecognised tag echoes itself back.
+  // A well-formed but unknown tag echoes itself back.
   return languageNames.of(code) === code ? null : code;
 };
 

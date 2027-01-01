@@ -28,11 +28,8 @@ export type StatusChange =
   | { status: Exclude<ArticleStatus, "FILTERED"> };
 
 export interface TriageOutcome {
-  /** Articles whose status changed, with the status each held before. */
   changed: { id: number; previousStatus: ArticleStatus }[];
-  /** Articles that already had the target status. */
   alreadyInStatus: number[];
-  /** Ids that are missing or belong to another reader. */
   notFound: number[];
 }
 
@@ -123,7 +120,6 @@ const transition = async (
   return outcome;
 };
 
-/** Changes the status of many of a reader's articles and reports how each fared. */
 export const changeArticleStatus = async (
   userId: string,
   articleIds: number[],
@@ -179,9 +175,7 @@ export const undoStatusChange = async (
 
 /**
  * Files the AI's decision that an article does not belong in the reader's
- * inbox. Only an UNREAD article is filtered: one the reader already saved,
- * dismissed or filtered keeps its status and its time. Returns whether the
- * article was filtered.
+ * inbox. Only an UNREAD article is filtered. Returns whether it was.
  */
 export const applyFilterDecision = async (
   userId: string,
@@ -197,8 +191,7 @@ export const applyFilterDecision = async (
 
 /**
  * Dismisses the reader's UNREAD articles in one feed or category published at
- * or before `publishedBefore`. Articles saved for later stay. Returns how many
- * were dismissed.
+ * or before `publishedBefore`. Returns how many.
  */
 export const dismissUnreadPublishedBefore = async (
   userId: string,

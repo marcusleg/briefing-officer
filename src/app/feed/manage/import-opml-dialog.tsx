@@ -32,10 +32,7 @@ const summarize = (result: Extract<OpmlImportResult, { ok: true }>) =>
   `Skipped ${result.skipped} you already had. ` +
   `${count(result.categoriesCreated, "category", "categories")} created.`;
 
-/**
- * Titles of entries the import left out, under a heading. Renders nothing when
- * there are none.
- */
+/** Titles of entries the import left out, under a heading. */
 const SkippedFeeds = ({
   heading,
   titles,
@@ -63,9 +60,8 @@ const ImportOpmlDialog = ({ open, onOpenChange }: ImportOpmlDialogProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<OpmlImportResult | null>(null);
-  // Identifies the current import so a dismissed dialog can ignore a result
-  // that resolves after the reader has already walked away, rather than
-  // showing a stale summary the next time the dialog opens.
+  // Identifies the current import, so a dismissed dialog ignores a result that
+  // resolves later instead of showing a stale summary when it next opens.
   const requestRef = useRef(0);
 
   const handleOpenChange = (nextOpen: boolean) => {

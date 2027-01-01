@@ -10,8 +10,7 @@ export type ReasoningEffort = NonNullable<
 >;
 
 // A record rather than an array so the type checker fails here if the SDK ever
-// adds or removes a level: every key of the union must be present, and nothing
-// else may be.
+// adds or removes a level.
 const reasoningEfforts: Record<ReasoningEffort, true> = {
   "provider-default": true,
   none: true,
@@ -28,8 +27,7 @@ const isReasoningEffort = (value: string): value is ReasoningEffort =>
 
 /**
  * An unknown level falls back to the provider default instead of stopping the
- * server, as an unknown LOG_LEVEL does — but with a warning, so a typo does
- * not silently leave the effort where it was.
+ * server, with a warning so a typo does not go unnoticed.
  */
 export const parseReasoningEffort = (
   value: string | undefined,

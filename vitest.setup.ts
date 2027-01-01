@@ -11,12 +11,11 @@ mkdirSync(tmpDir, { recursive: true });
 const dbPath = resolve(tmpDir, `test-${workerId}.db`);
 process.env.DATABASE_URL = `file:${dbPath}`;
 
-// 1b. The schema push in step 3 is a data-loss command, which the Prisma CLI
-//     refuses to run for an AI agent without recorded consent. The consent is
-//     safe to record here and nowhere else: DATABASE_URL was just repointed at
-//     a throwaway per-worker file under the git-ignored .tmp/, so the push can
-//     only ever destroy a database this file created. Never widen this to a
-//     shell profile or .env, where it would also cover the real database.
+// 1b. The Prisma CLI refuses to run the data-loss schema push in step 3 for
+//     an AI agent without recorded consent. Recording it here is safe:
+//     DATABASE_URL now points at a throwaway per-worker file, so the push can
+//     only destroy a database this file created. Never set it in a shell
+//     profile or .env, where it would also cover the real database.
 process.env.PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION =
   "You can set PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION. The database we have locally is not important.";
 

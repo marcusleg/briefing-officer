@@ -43,15 +43,11 @@ const sampleOf = (event: PointerEvent): Sample => ({
 });
 
 interface SwipeOptions {
-  /** Whether a press may start a drag now. */
   canStart: () => boolean;
   onStart: () => void;
   /** Paints the drag so far, at most once per animation frame. */
   onDrag: (drag: Drag) => void;
-  /**
-   * The finger lifted: the drag is over. `drag` holds the speed at release,
-   * for the card to carry on from.
-   */
+  /** The finger lifted. `drag` holds the speed at release. */
   onRelease: (drag: Drag) => void;
   /** The browser took the finger, to scroll for instance. */
   onCancel: () => void;

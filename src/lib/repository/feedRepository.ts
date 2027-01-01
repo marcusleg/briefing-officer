@@ -90,7 +90,6 @@ const ensureOwnCategory = async (
   categoryId: number | null | undefined,
   userId: string,
 ) => {
-  // Filing a feed under no category needs no check.
   if (categoryId === undefined || categoryId === null) {
     return;
   }
@@ -144,9 +143,8 @@ export const createFeed = async (
     },
   });
 
-  // DEFAULT_DISINTERESTS is no longer merged in here: the form prefills them
-  // into feed.disinterests so the reader can delete one before the feed
-  // exists. Merging them here too would put a removed default right back.
+  // The form prefills DEFAULT_DISINTERESTS into feed.disinterests so the
+  // reader can delete one. Merging them here would put it right back.
   await prisma.feedFilter.createMany({
     data: filterRows(createdFeed.id, feed.interests, feed.disinterests),
   });
@@ -354,12 +352,10 @@ export const deleteCategory = async (userId: string, categoryId: number) => {
   await ensureOwnCategory(categoryId, userId);
 
   await prisma.$transaction([
-    // First, update all feeds in this category to have no category
     prisma.feed.updateMany({
       where: { feedCategoryId: categoryId },
       data: { feedCategoryId: null },
     }),
-    // Then delete the category
     prisma.feedCategory.delete({
       where: { id: categoryId, userId },
     }),
@@ -390,10 +386,9 @@ export const getFeedFilters = async (userId: string, feedId: number) => {
  *
  * The upsert's `where` only catches an exact-text match; SQLite's unique
  * index is case-sensitive, and Prisma's SQLite connector does not support
- * `mode: "insensitive"`. So a case-insensitive match against this feed's
- * existing rows of the same kind is checked in JavaScript first — matching
- * how `dedupeKeywords` in feedFilters.ts already treats "Politics" and
- * "politics" as the same entry elsewhere in this feature.
+ * `mode: "insensitive"`. So a case-insensitive match is checked in JavaScript
+ * first, as `dedupeKeywords` in feedFilters.ts treats "Politics" and
+ * "politics" as the same entry.
  *
  * Revalidates nothing: `useNotInterested` in `@/components/article/triage` says
  * when the lists refresh.

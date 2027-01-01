@@ -29,7 +29,6 @@ import { toast } from "sonner";
  * {@link useNotInterested}.
  */
 
-/** What an article needs to be triaged. */
 type Triageable = Pick<
   CardArticle,
   "id" | "title" | "link" | "status" | "starred"
@@ -49,7 +48,6 @@ interface ActionsOf {
   readNow: "readNow";
 }
 
-/** What the reader chose, whichever input they used. */
 export type TriageChoice = keyof ActionsOf;
 
 export type TriageAction = NonNullable<ActionsOf[TriageChoice]>;
@@ -67,9 +65,8 @@ const ACTION_FOR: {
 };
 
 /**
- * The action a choice is for the article as it stands, which is what
- * {@link triage} would carry out: an input uses it to name that action
- * beforehand. `null` when the choice has nothing to do.
+ * The action {@link triage} would carry out for a choice, so an input can name
+ * it beforehand. `null` when the choice has nothing to do.
  */
 export const triageActionFor = <Choice extends TriageChoice>(
   article: Triageable,
@@ -78,7 +75,7 @@ export const triageActionFor = <Choice extends TriageChoice>(
 
 /** What an action that changes the article on the server takes and says. */
 interface Change {
-  /** Changes the article on the server; resolves to what undoes the change. */
+  /** Resolves to what undoes the change. */
   run: (articleId: number) => Promise<() => Promise<void>>;
   /** The toast's title once the server has made the change. */
   done: string;
@@ -191,10 +188,9 @@ const carryOut = async (article: Triageable, action: TriageAction) => {
 };
 
 /**
- * Carries out what the reader chose and tells them how it went: a toast with
- * an Undo once the server has made the change, an error toast when it
- * refuses. Read Now opens the source at once, before anything is awaited, so
- * the browser still ties the new tab to the reader's key press or tap.
+ * Carries out what the reader chose and tells them how it went. Read Now opens
+ * the source at once, before anything is awaited, so the browser still ties
+ * the new tab to the reader's key press or tap.
  *
  * Resolves to the action carried out, or to `null` when there was nothing to
  * do or the server refused. Never rejects, so an input need not handle a
@@ -267,13 +263,11 @@ const hide = (opening: Opening | null) => {
  * Not Interested for the article a card or a page shows. Call it once there
  * and hand the result to every input, so they share one set of suggestions.
  *
- * When the article lists refresh: not when the article is marked, nor when a
- * keyword is added or removed, but once the suggestions close. A refresh drops
+ * The article lists refresh only once the suggestions close: a refresh drops
  * the filtered article from the inbox, and its card would take the open
- * suggestions with it. The server actions behind these steps therefore
- * revalidate nothing, and closing refreshes instead. Undo is the exception: its
- * server action revalidates the lists, so it closes the suggestions without
- * another refresh.
+ * suggestions with it. So the server actions for marking and for adding or
+ * removing a keyword revalidate nothing. Undo's does, so it closes the
+ * suggestions without another refresh.
  *
  * Only one article's suggestions are open at a time. A click outside them has
  * closed them already, but `x` on another article has not, so marking that one

@@ -139,7 +139,6 @@ export const installServerSpeech = () => {
     fetch,
     requests,
     requested: () => requests.map((request) => request.text),
-    /** The most recently created audio element. */
     audio: () => FakeAudio.instances.at(-1)!,
     createObjectURL,
     revokeObjectURL,

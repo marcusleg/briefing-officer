@@ -18,9 +18,8 @@ export type FeedItem = {
    * entry's link as its alternate link where earlier versions took the entry's
    * first <link> at any depth, whatever its rel. Null unless the two differ.
    *
-   * An entry points another relation at an unrelated article often enough —
-   * rel="related" and rel="via" are for exactly that — so this alone does not
-   * identify the article: Ingest moves one only when its title matches too.
+   * This alone does not identify the article: Ingest moves one only when its
+   * title matches too.
    */
   formerLink: string | null;
 };
@@ -40,17 +39,15 @@ export type ReadFeed = {
 const collapseWhitespace = (value: string) => value.replace(/\s+/g, " ").trim();
 
 // Metadata read from the second parse, and the lookup keys both sides are
-// matched on, go through this: the parser leaves the punctuation publishers
-// write as numeric references 128 to 159 as invisible control characters. The
-// title and description are mapped where they are reported, while `link` and
-// `formerLink` are reported as the feed writes them.
+// matched on, go through this. The title and description are mapped where they
+// are reported, while `link` and `formerLink` are reported as the feed writes
+// them.
 const feedText = (value: string) =>
   collapseWhitespace(restoreWindows1252(value));
 
-// Reduces an element to the plain text it stands for. textContent() decodes
-// entities but returns CDATA verbatim, and publishers use CDATA to embed
-// markup — typically a link wrapped around the author's name — so a value that
-// still looks like markup is parsed once more.
+// textContent() decodes entities but returns CDATA verbatim, and publishers
+// use CDATA to embed markup, typically a link around the author's name. So a
+// value that still looks like markup is parsed once more.
 const elementText = (element: AnyNode): string => {
   const text = feedText(DomUtils.textContent(element));
   if (!text.includes("<")) return text;

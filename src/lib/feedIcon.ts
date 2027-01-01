@@ -13,7 +13,6 @@ const MAX_ICON_BYTES = 256 * 1024;
 const MAX_DOCUMENT_BYTES = 512 * 1024;
 const TIMEOUT_MS = 10_000;
 
-/** Image types an icon lookup accepts. */
 const ICON_TYPES = new Set([
   "image/avif",
   "image/gif",

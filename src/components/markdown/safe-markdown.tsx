@@ -173,7 +173,6 @@ export type SafeMarkdownProps = Pick<
   "children" | "className" | "isAnimating"
 > & {
   components?: Omit<Components, "a" | "img">;
-  /** What becomes of each link the model wrote; see `NewTabHref`. */
   newTabHref?: NewTabHref;
 };
 

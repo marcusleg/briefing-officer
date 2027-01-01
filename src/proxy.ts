@@ -15,10 +15,9 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-// Every page under /feed requires a session, so the whole subtree is matched
-// rather than enumerated. An enumeration leaves each new route unprotected
-// until someone remembers to add it. /settings, /chat and /admin are matched
-// for the same reason.
+// Every page under /feed, /settings, /chat and /admin requires a session, so
+// each subtree is matched whole: an enumeration leaves every new route
+// unprotected until someone adds it.
 //
 // The proxy asks Better Auth whether the session is valid, so a reader whose
 // session has ended (signed out from another browser, expired, or account

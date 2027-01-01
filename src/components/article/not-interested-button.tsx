@@ -16,10 +16,7 @@ import { sortKeywords } from "@/lib/feedFilters";
 import { cn } from "@/lib/utils";
 import { ThumbsDownIcon } from "lucide-react";
 
-/**
- * What the popover and the bottom sheet show: Undo, the AI's suggestions and
- * a field to add a keyword of one's own.
- */
+/** What the popover and the bottom sheet show. */
 const NotInterestedSuggestions = ({
   notInterested: { suggestions, added, undo, changeKeywords },
   className,

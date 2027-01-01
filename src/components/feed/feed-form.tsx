@@ -53,7 +53,7 @@ const FeedForm = ({ editFeed, onSubmitComplete }: FeedFormProps) => {
           link: "",
           interests: [],
           // Shown, not just written server-side, so the reader can remove one
-          // before the feed exists — createFeed no longer adds these itself.
+          // before the feed exists. createFeed adds none itself.
           disinterests: [...DEFAULT_DISINTERESTS],
           feedCategoryId: undefined,
           autoRefresh: true,
@@ -63,8 +63,7 @@ const FeedForm = ({ editFeed, onSubmitComplete }: FeedFormProps) => {
   const [submitting, setSubmitting] = useState(false);
   // Gates submit on edit only: updateFeed replaces the whole filter set, and
   // submitting before getFeedFilters below has landed would overwrite a
-  // feed's keywords with the empty arrays the form still holds. Creating a
-  // new feed has nothing to load, so it starts (and stays) true for that case.
+  // feed's keywords with the empty arrays the form still holds.
   const [filtersLoaded, setFiltersLoaded] = useState(!editFeed);
 
   const interests = useWatch({ control: form.control, name: "interests" });
@@ -97,11 +96,9 @@ const FeedForm = ({ editFeed, onSubmitComplete }: FeedFormProps) => {
         form.setValue("disinterests", disinterests);
       })
       .catch((error) => {
-        // Same handling as getCategories below: not an error the reader
-        // has to act on. Letting the reader proceed (rather than leaving
-        // submit disabled forever) risks losing filters they can't see yet,
-        // but that is still better than a form stuck disabled with no
-        // explanation.
+        // Not an error the reader has to act on. Letting them proceed risks
+        // losing filters they can't see yet, but that beats a form stuck
+        // disabled with no explanation.
         console.error("Failed to fetch feed filters:", error);
       })
       .finally(() => {

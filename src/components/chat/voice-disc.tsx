@@ -31,7 +31,6 @@ const ICONS = {
 const prefersReducedMotion = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** Grows the element with `loudness`, read once a frame, while mounted. */
 const useGrowWithLoudness = (
   element: React.RefObject<HTMLDivElement | null>,
   loudness: (() => number) | undefined,

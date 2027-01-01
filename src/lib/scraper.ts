@@ -48,7 +48,7 @@ type ParsedArticle = {
 
 // JSDOM does not run scripts or load subresources unless told to, and only
 // Readability's plain text is kept, so the page needs no sanitizing first.
-// Decoded as UTF-8 regardless of the declared charset, as before PDF support.
+// Decoded as UTF-8 regardless of the declared charset.
 const parseHtml = (body: Uint8Array): ParsedArticle => {
   const document = new JSDOM(new TextDecoder().decode(body));
   return new Readability(document.window.document).parse();

@@ -34,7 +34,6 @@ const FAILURE_MESSAGES: Record<VoiceListenerFailure, string> = {
 const reportFailure = (message: string) =>
   toast.error(message, { id: "chat-voice-mode" });
 
-/** The button next to Send that turns Voice Mode on. */
 export const VoiceModeButton = ({
   ref,
   disabled,
@@ -204,7 +203,6 @@ export const VoiceMode = ({
         : undefined;
 
   return (
-    // Covers the conversation and the prompt, which stay mounted beneath it.
     <div className="bg-page absolute inset-0 z-10 flex items-center justify-center">
       {/* The disc sits at the center; the status and End hang below it
           without pushing it up. */}

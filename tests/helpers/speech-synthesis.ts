@@ -19,14 +19,13 @@ export class FakeUtterance {
 }
 
 /**
- * Installs a fake speech engine on the global object and returns it so tests
- * can assert against its calls. Pass an empty array to simulate a browser with
- * no voices installed. Call `vi.unstubAllGlobals()` afterwards.
+ * Installs a fake speech engine and returns it so tests can assert against its
+ * calls. Pass an empty array for a browser with no voices installed. Call
+ * `vi.unstubAllGlobals()` afterwards.
  *
  * `spoken()` returns the live queue: the utterances handed to `speak()` and not
- * since discarded by `cancel()`, which is what the real engine would play back
- * to back. `allSpoken()` returns every utterance ever queued, cancelled ones
- * included, for the rare test that needs to look behind a cancel.
+ * since discarded by `cancel()`. `allSpoken()` returns every utterance ever
+ * queued, canceled ones included.
  */
 export const installSpeechEngine = (
   voices: unknown[] = [{ name: "Test Voice", lang: "en-US" }],

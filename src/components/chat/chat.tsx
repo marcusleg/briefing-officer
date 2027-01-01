@@ -304,7 +304,6 @@ const Chat = ({
     void sendMessage({ text }, { body: { voice: false } });
   };
 
-  // Files never get attached (see above), and the route takes text only.
   const handleSubmit = ({ text }: PromptInputMessage) => {
     send(text);
   };

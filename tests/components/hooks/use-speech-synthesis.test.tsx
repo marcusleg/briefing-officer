@@ -74,8 +74,8 @@ describe("useSpeechSynthesis", () => {
 
     act(() => result.current.enqueue("Two."));
 
-    // The engine queues utterances FIFO, so appending is enough — a restart
-    // would replay "One." from the beginning.
+    // The engine queues utterances FIFO, so appending is enough. A restart
+    // would replay "One.".
     expect(spokenText(engine)).toEqual(["One.", "Two."]);
     expect(engine.cancel).toHaveBeenCalledOnce();
   });

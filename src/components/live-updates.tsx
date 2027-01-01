@@ -14,7 +14,7 @@ import {
 
 const REFRESH_THROTTLE_MS = 2_000;
 
-/** How long after the reader presses Refresh new articles merge in on their own. */
+/** How long after a Refresh press new articles merge in on their own. */
 export const USER_REFRESH_WINDOW_MS = 5 * 60_000;
 
 interface LiveUpdatesContextValue {

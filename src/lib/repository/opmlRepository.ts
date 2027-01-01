@@ -36,13 +36,11 @@ const readUpload = async (formData: FormData): Promise<string | null> => {
 };
 
 /**
- * Inserts feed rows the way createFeed leaves them — lastFetched at epoch,
- * auto refresh on, default disinterests seeded — but does not fetch anything
- * first. A file may list a hundred feeds, and fetching each one before the
- * dialog can close would take minutes. A refresh job is queued per feed for
- * the background worker instead; a URL that turns out not to be a feed fails
- * its refresh job and sits empty, the same as a feed that dies after
- * subscription does today.
+ * Inserts the feeds without fetching them first: a file may list a hundred
+ * feeds, and fetching each before the dialog can close would take minutes. A
+ * refresh job is queued per feed instead; a URL that turns out not to be a
+ * feed fails its refresh job and sits empty, like a feed that dies after
+ * subscription.
  */
 export const importOpml = async (
   userId: string,
@@ -72,11 +70,10 @@ export const importOpml = async (
   ]);
 
   // The schema forbids the same link twice per user, and the file is not a
-  // source of truth for feeds the reader has already configured — a match is
-  // skipped whole, title and category included. A URL listed twice in the
-  // file is checked against seenInFile first so only its first occurrence can
-  // count as skipped; the repeat is dropped silently, whether or not the
-  // reader already subscribes to it.
+  // source of truth for feeds the reader already has, so a match is skipped
+  // whole, title and category included. A URL repeated in the file is dropped
+  // silently: seenInFile is checked first, so only its first occurrence can
+  // count as skipped.
   const alreadySubscribed = new Set(feeds.map((feed) => feed.link));
   const seenInFile = new Set<string>();
   const unusable: string[] = [];

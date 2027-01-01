@@ -61,13 +61,9 @@ type CardArticleRow = Prisma.ArticleGetPayload<{
 }>;
 
 /**
- * The author declared in the feed wins: the publisher stated it deliberately,
- * whereas Readability infers its byline from the article page and regularly
- * picks up a section name, a "share" link, or nothing at all. The scraped
- * byline is only a fallback for feeds that carry no author.
- *
- * The scraper stores "" when Readability finds no byline, so empty strings are
- * treated the same as a missing value.
+ * The feed's author wins: Readability infers its byline from the page and
+ * often picks up a section name or a "share" link. The scraper stores "" for
+ * no byline.
  */
 const displayAuthor = ({ author, scrape }: CardArticleRow): string | null =>
   author?.trim() || scrape?.author.trim() || null;
@@ -107,10 +103,8 @@ interface PagedView {
   sortBy: "publicationDate" | "statusChangedAt";
 }
 
-/** How many articles one page of a paged view lists. */
 const PAGE_SIZE = 50;
 
-/** How many results a search lists. */
 const SEARCH_LIMIT = 50;
 
 const unread: Segment = {
@@ -143,8 +137,6 @@ const wholeViews = {
  * Filtered and History are ordered by when the article got there. Filtered
  * holds both the AI's and the reader's filter decisions: to the reader they
  * are one pile of articles that did not make the cut.
- *
- * All is every article whatever its status.
  */
 const pagedViews = {
   starred: { where: { starred: true }, sortBy: "publicationDate" },
@@ -268,7 +260,6 @@ const listWhole = async (
   return lists.flat().map(toCardArticle);
 };
 
-/** Toward older articles, or toward newer ones. */
 type Direction = "older" | "newer";
 
 const listPage = async (
@@ -410,9 +401,8 @@ export const countArticlesByFeed = async (
 
 /**
  * The reader's articles of any status that match a search query in their
- * title, lead or text, best match first, as ranked by the search index. Each
- * word of the query is a search term; an article matching more of them ranks
- * higher.
+ * title, lead or text, best match first. Each word of the query is a search
+ * term; an article matching more of them ranks higher.
  */
 export const searchArticles = async (
   userId: string,

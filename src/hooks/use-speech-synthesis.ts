@@ -3,24 +3,21 @@ import { DEFAULT_LANGUAGE } from "@/lib/language";
 import * as React from "react";
 
 // `speechSynthesis` is a single global shared by every instance of this hook,
-// so exactly one of them may own it at a time. Module scope rather than a ref
-// because the point is coordination *between* instances during the overlap a
-// client-side navigation creates.
+// so one of them owns it at a time. Module scope rather than a ref because
+// instances overlap during a client-side navigation.
 let engineOwner: symbol | undefined;
 
 type Playback = "idle" | "playing" | "ranDry";
 
-// Centralizes the "does this environment even have the API" check so no
-// caller can forget it: the reader's mount effect calls playFrom(0)
-// unconditionally, before the `supported` flag can gate anything.
+// Undefined where the API is missing. The reader's mount effect calls
+// playFrom(0) before the `supported` flag can gate anything.
 const speechEngine = () =>
   typeof window !== "undefined" && "speechSynthesis" in window
     ? window.speechSynthesis
     : undefined;
 
-// Engines disagree on the separator. Browsers report the BCP-47 form
-// ("de-DE"), while some Linux speech backends surface a POSIX locale
-// ("de_DE") instead.
+// Browsers report the BCP-47 form ("de-DE"), while some Linux speech backends
+// surface a POSIX locale ("de_DE").
 const findVoice = (language: string) =>
   speechEngine()
     ?.getVoices()
@@ -29,7 +26,6 @@ const findVoice = (language: string) =>
         candidate.lang?.toLowerCase().split(/[-_]/)[0] === language,
     );
 
-/** Whether the browser has a voice that speaks `language`. */
 export const hasVoiceFor = (language: string) =>
   findVoice(language) !== undefined;
 
@@ -40,9 +36,6 @@ export const hasVoiceFor = (language: string) =>
  * engine plays them back to back, so text can start speaking while the rest of
  * it is still arriving. Short utterances also stay well under the
  * roughly 15 second cut-off Chrome applies to a single long one.
- *
- * Only one audio surface is mounted at a time, but a client-side navigation
- * briefly overlaps two, so the module-level owner token above arbitrates.
  */
 export function useSpeechSynthesis(language: string | null): SpeechControls {
   const [supported, setSupported] = React.useState(false);
@@ -54,13 +47,11 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
     undefined,
   );
 
-  // Every sentence handed to enqueue(), retained so playFrom() can re-speak
-  // from an arbitrary point.
+  // Every sentence enqueued, kept so playFrom() can speak from any of them.
   const sentences = React.useRef<string[]>([]);
 
-  // "ranDry" means playback has no retained sentence left to speak. Lets
-  // enqueue() tell "the stream stalled, resume for the new arrival" apart from
-  // "playback was never started".
+  // "ranDry" means playback has no retained sentence left to speak, so
+  // enqueue() resumes it. From "idle" it does not.
   const playback = React.useRef<Playback>("idle");
   // Set once the whole text has been enqueued.
   const finished = React.useRef(false);
@@ -74,8 +65,7 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
     setPlayback(playback.current);
   }, [setPlayback]);
 
-  // Identifies this instance for the engine-ownership check below. Stable for
-  // the lifetime of the instance, so it survives Strict Mode's remount.
+  // Identifies this instance as engine owner, across Strict Mode's remount.
   const [ownerToken] = React.useState(() => Symbol("speech-engine-owner"));
 
   // Resolved once here so every utterance and the voice lookup agree on it.
@@ -208,16 +198,12 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
       const index = sentences.current.length;
       sentences.current = [...sentences.current, sentence];
 
-      // While playing, hand the sentence straight to the engine — it appends to
-      // its own FIFO queue, so playback continues rather than restarting.
+      // While playing, the engine appends the sentence to its own FIFO queue.
       if (playback.current === "playing") {
         speakSentence(index, generation.current);
         return;
       }
 
-      // Playback previously stopped only because it ran out of retained
-      // sentences. The stream has caught up, so resume for the sentence that
-      // just arrived.
       if (playback.current === "ranDry") {
         setPlayback("playing");
         speakSentence(index, generation.current);
@@ -226,15 +212,11 @@ export function useSpeechSynthesis(language: string | null): SpeechControls {
     [speakSentence, setPlayback],
   );
 
-  // Stop playback when the page goes away — but only while this instance is
-  // still the engine's owner.
-  //
-  // Router navigations commit inside a transition, so the outgoing page's
-  // cleanup can run *after* the incoming page has mounted and queued its
-  // first utterance. Cancelling unconditionally then silences the new page's
-  // opening line while everything it streams later survives, because those
-  // arrive well after the stale cleanup. Claiming ownership on mount and
-  // checking it on cleanup fixes the ordering rather than racing it.
+  // Stops playback when the page goes away, but only while this instance still
+  // owns the engine. Router navigations commit inside a transition, so the
+  // outgoing page's cleanup can run after the incoming page has mounted and
+  // queued its first utterance. Canceling unconditionally would silence the
+  // new page's opening line.
   React.useEffect(() => {
     engineOwner = ownerToken;
 

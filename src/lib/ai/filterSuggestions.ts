@@ -8,8 +8,8 @@ import { inert } from "@/lib/ai/inert";
 import { writeObject } from "@/lib/ai/writer";
 import { z } from "zod";
 
-// No system prompt: the lead's system prompt casts the model as a news editor writing
-// previews, which is the wrong role for naming topics to exclude.
+// No system prompt: the lead's casts the model as a news editor writing
+// previews, the wrong role for naming topics to exclude.
 const suggestionSchema = z.object({
   suggestions: z
     .array(z.string())
@@ -28,13 +28,11 @@ const suggestionSchema = z.object({
  * Fed the stored lead rather than the scraped article. Naming what a piece is
  * about needs eighty words, and the ingest call already paid for the long read.
  *
- * Existing interests are fed alongside the existing disinterests so the model
- * never proposes a disinterest that contradicts a topic the reader already
- * said they want from this feed. A broad suggestion is the likeliest way to
- * collide with one: "operating system internals" would swallow an interest of
- * "Linux kernel development" just as surely as proposing that phrase
- * verbatim, so the instruction covers both an exact match and a broader topic
- * that would obviously subsume one.
+ * Existing interests are fed alongside the disinterests so the model never
+ * proposes a disinterest that contradicts one. A broad suggestion is the
+ * likeliest to collide: "operating system internals" would swallow an
+ * interest of "Linux kernel development", so the instruction covers both an
+ * exact match and a broader topic that subsumes one.
  */
 const buildFilterSuggestionPrompt = (
   title: string,
@@ -98,15 +96,12 @@ export const writeFilterSuggestions = async ({
   existingDisinterests,
   existingInterests,
 }: {
-  /** The reader the suggestions are written for. */
   userId: string;
   articleId: number;
   title: string;
   /** The article's lead, or its feed description when it has none. */
   leadOrDescription: string;
-  /** The feed's disinterest filters. */
   existingDisinterests: string[];
-  /** The feed's interest filters. */
   existingInterests: string[];
 }): Promise<string[]> => {
   const { suggestions } = await writeObject({

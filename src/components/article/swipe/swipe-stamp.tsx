@@ -5,7 +5,6 @@ import { BookOpenIcon, CheckIcon, Undo2Icon } from "lucide-react";
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-/** What the stamp says for each action a swipe can aim at. */
 const STAMPS = {
   dismiss: { label: "Dismiss", Icon: CheckIcon },
   restore: { label: "Restore", Icon: Undo2Icon },
@@ -16,7 +15,6 @@ type StampAction = keyof typeof STAMPS;
 
 /** What a release now would do, as far as the drag has got. */
 interface StampAim {
-  /** The action aimed at, if any. */
   action: StampAction | null;
   /** 0 at rest, 1 once a release would commit on distance alone. */
   progress: number;

@@ -22,7 +22,6 @@ const deferred = () => {
 
 const idle = { pollIntervalMs: 60 * 60_000 };
 
-/** The same handler for every job kind. */
 const forEveryKind = (handler: JobHandler) =>
   Object.fromEntries(
     Object.values(JobKind).map((kind) => [kind, handler]),

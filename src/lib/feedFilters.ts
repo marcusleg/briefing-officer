@@ -1,9 +1,8 @@
 import type { FeedFilterKind } from "@/generated/prisma/client";
 
 /**
- * Seeded into every new feed's disinterest list. Written as data rather than
- * enforced in code so the reader can delete them — a default that cannot be
- * removed is a policy, and this one is only a good guess.
+ * Seeded into every new feed's disinterest list, as data rather than enforced
+ * in code, so the reader can delete them: they are only a good guess.
  */
 export const DEFAULT_DISINTERESTS = [
   "advertisements",
@@ -18,14 +17,13 @@ export const keywordsOfKind = (
   filters.filter((filter) => filter.kind === kind).map((filter) => filter.text);
 
 /**
- * Entries arrive from three places — seeded defaults, the "not interested"
- * popover, and the feed form — so duplicates are a matter of time. The
- * database's unique constraint is the backstop; this is the pass that lets
- * `createMany` be used at all, since Prisma's SQLite connector does not
- * support `skipDuplicates`.
+ * Entries arrive from seeded defaults, the "not interested" popover and the
+ * feed form, so duplicates are a matter of time. This pass lets `createMany`
+ * be used at all: Prisma's SQLite connector does not support `skipDuplicates`.
+ * The database's unique constraint is the backstop.
  *
- * Comparison is case-insensitive but the first spelling is what gets stored:
- * the reader typed it that way, and the model reads it either way.
+ * Comparison is case-insensitive, and the first spelling is stored: the reader
+ * typed it that way, and the model reads it either way.
  */
 export const dedupeKeywords = (entries: string[]): string[] => {
   const seen = new Set<string>();
@@ -44,13 +42,12 @@ export const dedupeKeywords = (entries: string[]): string[] => {
 };
 
 /**
- * A keyword list is a set the reader scans, not a history of when each entry
- * was added — insertion order carries no meaning, and it makes a particular
- * entry hard to find once the list grows. Sorting alphabetically gives the
- * reader a fixed place to look.
+ * Insertion order means nothing to a reader scanning a keyword list, and makes
+ * an entry hard to find once the list grows. Alphabetical order gives a fixed
+ * place to look.
  *
- * Case-insensitive and locale-aware, so "Zebra" sorts next to "apple" rather
- * than before it. Returns a new array; the input is left untouched.
+ * Case-insensitive and locale-aware, so "Zebra" sorts after "apple", not
+ * before it. Returns a new array.
  */
 export const sortKeywords = (entries: string[]): string[] =>
   [...entries].sort((a, b) =>
@@ -60,10 +57,9 @@ export const sortKeywords = (entries: string[]): string[] =>
 /**
  * The two lists in one sentence, shown under the fields that produce them.
  *
- * It exists because the mode is derived rather than selected: adding a first
- * interest entry silently narrows the feed from everything to only that, which
- * is the one sharp edge in having no mode control. A sentence the reader reads
- * before saving turns that from a surprise into a choice.
+ * The mode is derived rather than selected: a first interest entry silently
+ * narrows the feed from everything to only that. Reading this sentence before
+ * saving turns that from a surprise into a choice.
  */
 export const describeFilters = (
   interests: string[],

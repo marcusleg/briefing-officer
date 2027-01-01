@@ -9,9 +9,8 @@ interface FeedIconProps {
 }
 
 /**
- * The feed's icon, or a newspaper when it has none. The check
- * time in the URL changes whenever the icon may have, so the browser can keep
- * each version cached. A paused feed's icon is dimmed.
+ * The check time in the icon's URL changes whenever the icon may have, so the
+ * browser can keep each version cached.
  */
 const FeedIcon = ({
   feedId,

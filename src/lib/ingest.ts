@@ -78,22 +78,18 @@ export const ingestFeed = async (feedId: number): Promise<string | null> => {
     ).map((article) => [article.link, article.title]),
   );
 
-  // An article stored under the link htmlparser2 read an entry by before 12 is
-  // that entry's article, so move it to the link read now. Without this the
-  // upsert below does not recognize it and stores the entry a second time,
-  // leaving the Reader's triage on the first copy and billing a Lead for the
-  // second.
+  // Moves an article stored under an entry's former link to the link read
+  // now. Otherwise the upsert below stores the entry a second time, leaving the
+  // Reader's triage on the first copy and billing a Lead for the second.
   //
-  // The former link alone does not say it is the same article: an entry points
+  // The former link alone does not identify the article: an entry points
   // rel="related" or rel="via" at another article on purpose, and that article
-  // may be stored. The title has to match as well. A title the publisher
-  // edited meanwhile fails the test, which stores the entry again -- the
-  // behavior without the move at all.
+  // may be stored. So the title has to match too. One the publisher edited
+  // meanwhile fails the test, and the entry is stored again.
   //
   // The stored title is read through the Windows-1252 mapping so that a title
   // holding the control characters themselves still matches, as one stored by
-  // a build of this application that had the parser upgrade but not the
-  // mapping does.
+  // a build that had the parser upgrade but not the mapping does.
   for (const item of readResult.items) {
     if (!item.formerLink || titleByKnownLink.has(item.link)) continue;
 

@@ -62,9 +62,8 @@ export async function POST(request: Request) {
     return textResponse("Invalid speech request.", 400);
   }
 
-  // Text about an article is read in the stored article's language, never in
-  // one the client names. Whichever language applies, a voice reads it only
-  // when it was configured for it.
+  // Whichever language applies, a voice reads it only when it was configured
+  // for it.
   let language: string | null;
   if (body.articleId === undefined) {
     language = body.language;

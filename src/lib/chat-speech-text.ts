@@ -18,7 +18,6 @@ const parser = unified()
 
 const segmenters = new Map<string, Intl.Segmenter>();
 
-/** Splits text into sentences by the rules of `language`. */
 const segmenterFor = (language: string) => {
   let segmenter = segmenters.get(language);
   if (!segmenter) {
@@ -240,7 +239,7 @@ const stableChildren = (markdown: string, block: Block) => {
 /**
  * Whether a list item whose only paragraph is still being written could yet
  * turn out to be a citation, because what has settled so far is only links
- * and punctuation. The settled counterpart of `isCitation`.
+ * and punctuation.
  */
 const mayBecomeCitation = (
   item: ListItem | undefined,

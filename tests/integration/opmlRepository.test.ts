@@ -83,9 +83,8 @@ describe("opmlRepository.importOpml", () => {
       where: { userId },
       include: { FeedCategory: true },
     });
-    // Sorted here rather than via Prisma's `orderBy`: SQLite's default
-    // collation is case-sensitive (byte order), which would put "LWN" before
-    // "Loose" — not the alphabetical order a reader expects.
+    // Sorted here, not via Prisma's `orderBy`: SQLite's default collation is
+    // byte order, which would put "LWN" before "Loose".
     expect(
       feeds
         .map(

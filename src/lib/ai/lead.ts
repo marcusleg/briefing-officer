@@ -23,14 +23,9 @@ ${entries.map((entry) => `- ${entry}`).join("\n")}
 `;
 
 /**
- * Appended only when the feed has at least one keyword, so a feed with neither
- * list gets no filtering instructions.
- *
- * The lists are rendered as structure rather than prose because the free-text
- * profile this replaced had to be read for its polarity first: "everything
- * except X" and "only X" lived in the same field and were told apart by
- * wording, which a model got backwards. Two named lists cannot be misread for
- * each other.
+ * The lists are rendered as structure, not prose: in free text "everything
+ * except X" and "only X" are told apart by wording, which a model gets
+ * backwards. Two named lists cannot be misread for each other.
  *
  * Clause 2 is the load-bearing one. A reader may write a broad interest with a
  * narrow exception ("kernel development" but not "USB drivers") or a broad
@@ -38,8 +33,8 @@ ${entries.map((entry) => `- ${entry}`).join("\n")}
  * Faroe Islands"). No fixed precedence between the lists satisfies both;
  * specificity satisfies both.
  *
- * Clause 4 is the only thing that produces "only…" behavior. There is no mode
- * flag anywhere — a non-empty interest list is the mode.
+ * Clause 4 is the only thing that produces "only…" behavior: a non-empty
+ * interest list is the mode.
  */
 const relevanceDirective = (interests: string[], disinterests: string[]) => {
   if (interests.length === 0 && disinterests.length === 0) {
@@ -79,17 +74,16 @@ same language as the lead.`;
 
 /**
  * The lead is meant to be sufficient on its own, so it reports the news rather
- * than describing the article. Asking for "what the article covers" produced
- * "The article covers…" openings in over a quarter of leads.
+ * than describing the article. Asking for "what the article covers" produces
+ * "The article covers…" openings.
  *
- * Attribution examples name who someone is, never their role in the text. An
- * earlier "the author argues…" example was copied into every opinion piece,
- * and most blog posts carry no byline the model could put in its place, so
- * the prompt offers a description ("the developer of Conversations") instead.
+ * Attribution examples name who someone is, never their role in the text: a
+ * "the author argues…" example gets copied into every opinion piece, and most
+ * blog posts carry no byline the model could put in its place.
  *
  * Significance is asked for only as facts the article states. Asking for "why
- * it is significant or timely" read as a mandatory closing sentence, and with
- * nothing in the source to fill it the model wrote one that fits any article:
+ * it is significant or timely" reads as a mandatory closing sentence, and with
+ * nothing in the source to fill it the model writes one that fits any article:
  * "The development is timely for Linux users." The every-sentence-carries-a-
  * fact test rules that out in any language, where a list of banned words would
  * need translating.
@@ -119,16 +113,13 @@ ${inert(textContent)}
 </content>
 </article>`;
 
-// `language` is declared before `lead` deliberately. Structured output is
-// generated field by field, so the model commits to a language and then writes
-// the lead in it, rather than reporting one after the fact.
+// `language` is declared before `lead`: structured output is generated field
+// by field, so the model commits to a language and then writes the lead in it.
 //
 // "und" is the registered code for "undetermined". It is described explicitly
-// because it is the one permitted value that is not an ISO 639-1 code —
-// "two letters, or this one three-letter word" otherwise reads as a
-// contradiction and invites "un" or "unknown" instead. Nothing special-cases
-// it downstream: normalizeLanguage rejects it on length, like any other
-// unusable value.
+// because it is the one permitted value that is not an ISO 639-1 code, which
+// otherwise invites "un" or "unknown". Nothing special-cases it downstream:
+// normalizeLanguage rejects it on length, like any other unusable value.
 const leadSchema = z.object({
   language: z
     .string()
@@ -141,16 +132,14 @@ const leadSchema = z.object({
 });
 
 // `exclusionReason` precedes `excludeArticle` for the same reason `language`
-// precedes `lead`: structured output is generated field by field, so the model
-// reasons and then commits. A boolean declared first would be a guess the
-// reasoning is written to justify.
+// precedes `lead`: the model reasons and then commits. A boolean declared
+// first would be a guess the reasoning is written to justify.
 //
 // The boolean is named for exclusion, not for matching. Structured output is
 // steered by key names as much as by the prompt, and a name like
-// `matchesInterests` inverts against the common "everything except X" profile:
-// an article about none of the named topics is not a "match", so the model
-// sets false and the article is filtered. Naming the decision after the
-// action it triggers removes that trap.
+// `matchesInterests` inverts for a feed with only disinterests: an article
+// about none of them is not a "match", so the model sets false and the
+// article is filtered.
 const filteringLeadSchema = leadSchema.extend({
   exclusionReason: z
     .string()
@@ -185,15 +174,12 @@ export const writeLead = async ({
   interests,
   disinterests,
 }: {
-  /** The reader the lead is written for. */
   userId: string;
   articleId: number;
   title: string;
   /** The article text, or "" when it could not be scraped. */
   text: string;
-  /** The feed's interest filters. */
   interests: string[];
-  /** The feed's disinterest filters. */
   disinterests: string[];
 }): Promise<WrittenLead> => {
   const generation = {

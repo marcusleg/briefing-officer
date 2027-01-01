@@ -84,7 +84,7 @@ const getDaysInDateRange = (from: Date, to: Date) => {
 
 /**
  * The UTC span covering every day in `dates`, as a Prisma date filter. Callers
- * must rule out an empty `dates` first — there is no span to build then.
+ * must rule out an empty `dates` first.
  */
 const utcRangeOf = (dates: string[]) => ({
   gte: `${dates[0]}T00:00:00.000Z`,
@@ -173,7 +173,6 @@ const getStatusChangesPerFeedPerDay = async (
   );
 };
 
-/** Articles the reader dismissed. */
 export const getDismissedArticlesPerDay = async (
   userId: string,
   from: Date,
@@ -181,9 +180,8 @@ export const getDismissedArticlesPerDay = async (
 ) => getStatusChangesPerFeedPerDay(userId, "DISMISSED", from, to);
 
 /**
- * Articles that never made it to the reader — whether the model filtered them
- * against the feed's keywords or the reader rejected them by hand. This matches
- * what the Filtered view lists.
+ * Articles the model filtered against the feed's keywords or the reader
+ * rejected by hand: what the Filtered view lists.
  */
 export const getFilteredArticlesPerDay = async (
   userId: string,

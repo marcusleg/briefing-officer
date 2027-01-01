@@ -12,8 +12,7 @@ import * as React from "react";
 const getServerSnapshot = () => INITIAL_SERVER_SPEECH_SNAPSHOT;
 
 /**
- * Reads text through the TTS service behind /api/speech: text about an
- * article, or text of its own, such as a chat answer, in the language given.
+ * Reads text through the TTS service behind /api/speech.
  *
  * Where Media Source Extensions can play MP3, the clips form one continuous
  * stream, which keeps playing in the background. Elsewhere they play one after
@@ -21,8 +20,7 @@ const getServerSnapshot = () => INITIAL_SERVER_SPEECH_SNAPSHOT;
  *
  * The queue is bound to the subject it was created for. Each instance owns its
  * own <audio> element, so the overlap a client-side navigation creates needs no
- * coordination between pages. `onAudioElement` learns of that element once it
- * is created, such as to measure what it plays.
+ * coordination between pages.
  */
 export function useServerSpeech(
   subject: SpeechSubject,

@@ -22,17 +22,16 @@ export interface StackedBarData {
 interface StackedBarChartProps {
   title: string;
   description: string;
-  /** A label and a color per key. Callers build their own, so that charts
-   *  sharing a series — the same feed in two of them — can share one map. */
+  /** A label and a color per key. Callers build it, so that charts showing
+   *  the same feed can share one map. */
   config: ChartConfig;
   data?: StackedBarData;
   footer?: ReactNode;
 }
 
 /**
- * One bar per day, stacked by whatever the caller keys its rows on. Shared by
- * every daily chart on the dashboard — they differ only in their copy, their
- * series and their config.
+ * One bar per day, stacked by whatever the caller keys its rows on. The
+ * dashboard's daily charts differ only in their copy, series and config.
  */
 const StackedBarChart = ({
   title,

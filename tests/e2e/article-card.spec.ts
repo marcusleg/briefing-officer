@@ -2,23 +2,10 @@ import prisma from "@/lib/prismaClient";
 import { expect, test } from "./fixtures";
 
 /**
- * Regression test for the article card overflowing the viewport on mobile.
- *
- * Reported symptom: on a phone the whole article card renders wider than the
- * screen, so every line (title and body) is clipped at the right edge and the
- * page scrolls horizontally. The bug does not manifest on desktop because the
- * wider screen hides the overflow.
- *
- * Root cause: AI-generated leads can contain non-breaking spaces (e.g. around a
- * comma-separated list of function names). With non-breaking spaces that whole
- * run becomes a single, very wide, otherwise-unbreakable token. The description
- * paragraph could not break it, so its intrinsic min-content grew far past the
- * viewport and dragged the card (and the surrounding flex layout) past the
- * screen edge.
- *
- * ` ` below is a NARROW NO-BREAK SPACE, reproducing the leads seen in
- * production. The fix (`wrap-anywhere` / overflow-wrap: anywhere on the
- * description) lets the run break so the card stays within the viewport.
+ * AI-generated leads can contain non-breaking spaces (e.g. around a
+ * comma-separated list of function names), which make the whole run a single,
+ * very wide, unbreakable token. Unless the description can break it
+ * (`wrap-anywhere`), it drags the card past the screen edge on a phone.
  */
 
 const NNBSP = " "; // narrow no-break space, as emitted by the AI lead
@@ -35,7 +22,7 @@ const LEAD_WITH_NONBREAKING_RUN =
 
 test.describe("article card", () => {
   test.describe("mobile", () => {
-    // A common phone viewport (iPhone 12/13/14 width) — the bug is visible here.
+    // A common phone viewport (iPhone 12/13/14 width).
     test.use({ viewport: { width: 390, height: 844 } });
 
     test("does not overflow the viewport", async ({ page }) => {
@@ -53,12 +40,10 @@ test.describe("article card", () => {
 
       const viewportWidth = page.viewportSize()!.width;
 
-      // The card must not extend past the right edge of the viewport.
       const box = await card.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth + 1);
 
-      // And the page must not be horizontally scrollable.
       const horizontalOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );

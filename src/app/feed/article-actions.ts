@@ -66,7 +66,6 @@ export const markArticleAsNotInteresting = async (articleId: number) =>
     filterReason: READER_FILTER_REASON,
   });
 
-/** Undo: takes the status one of the actions above returned. */
 export const undoArticleStatusChange = async (
   articleId: number,
   previousStatus: ArticleStatus,
