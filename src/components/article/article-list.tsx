@@ -24,10 +24,8 @@ interface ArticleListProps {
 }
 
 /**
- * The highlighted article, the row it currently occupies, and its status at
- * the time it was highlighted. The status is kept alongside the row so a
- * status change (moving into or out of Read Later) can be told apart from
- * merely shifting position.
+ * The highlighted article, the row it occupies, and its status when it was
+ * highlighted.
  */
 interface Selection {
   id: number;
@@ -156,13 +154,10 @@ const ArticleList = ({ articles, readLaterHeading }: ArticleListProps) => {
       visible[selectedIndex].status === selection.status;
 
     if (!sameArticleSameStatus) {
-      // The selected article left the list (usually dismissed), or it's
-      // still there but its status changed — it moved between unread and
-      // Read Later. Either way, treat it as if it left its row: hand the
-      // highlight to whatever article now occupies that row, so "n" carries
-      // on from there instead of dragging the reader's place in triage down
-      // into the other group along with the article. Nothing left to
-      // highlight clears the selection.
+      // The selected article left the list, or moved between unread and Read
+      // Later. Either way the highlight goes to the article now on its row, so
+      // "n" carries on from there instead of following the article into the
+      // other group. Nothing left to highlight clears the selection.
       selectAt(Math.min(selection.index, visible.length - 1));
     } else if (selectedIndex !== selection.index) {
       // The same article, same status, sits on a different row now, because

@@ -1,6 +1,5 @@
 /**
- * Plays text through a TTS service behind /api/speech as one
- * continuous stream.
+ * Plays text through a TTS service behind /api/speech as one continuous stream.
  *
  * Sentences are synthesized one at a time, as in `ServerSpeechQueue`, but each
  * clip is appended to a single MediaSource instead of becoming its own source.
@@ -33,7 +32,7 @@ const END_TOLERANCE_SECONDS = 0.1;
 export interface StreamFormat {
   /** The SourceBuffer's MIME type. */
   type: string;
-  /** Returns a converter for one stream, from MP3 clips to the segments to append. */
+  /** A converter for one stream, from MP3 clips to the segments to append. */
   segmenter: () => (clip: Uint8Array) => Uint8Array[];
 }
 
@@ -215,7 +214,7 @@ export class StreamSpeechQueue implements SpeechQueue {
     this.update({ activeIndex: undefined, buffering: false });
   };
 
-  /** Publishes the patch, with `ended` worked out from `finished` and `playback`. */
+  /** Publishes the patch and works out `ended`. */
   private update(patch: Partial<Omit<ServerSpeechSnapshot, "ended">> = {}) {
     const ended = this.finished && this.playback === "ranDry";
     this.snapshot = { ...this.snapshot, ...patch, ended };
@@ -293,7 +292,6 @@ export class StreamSpeechQueue implements SpeechQueue {
     URL.revokeObjectURL(stream.url);
   }
 
-  /** Whether the element still plays the current stream. */
   private playsStream() {
     return this.stream !== undefined && this.element?.src === this.stream.url;
   }

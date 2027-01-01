@@ -2,7 +2,7 @@ import { DEFAULT_LANGUAGE } from "@/lib/language";
 import { loudnessOf } from "@/lib/loudness";
 import type { MicVAD } from "@ricky0123/vad-web";
 
-/** The longest question Voice Mode records and /api/transcription accepts, in seconds. */
+/** The longest question Voice Mode records and /api/transcription accepts. */
 export const MAX_RECORDING_SECONDS = 60;
 
 /** Without a word for this long, Voice Mode ends. */
@@ -109,7 +109,7 @@ const transcribe = async (
 
 /**
  * The language `text` is in, or English when the request fails or takes
- * longer than `LANGUAGE_TIMEOUT_MS`. Aborting `signal` stops the request.
+ * longer than `LANGUAGE_TIMEOUT_MS`.
  */
 const requestSpokenLanguage = async (text: string, signal: AbortSignal) => {
   // AbortSignal.any is newer than some browsers the app supports, so the
@@ -149,7 +149,6 @@ export class VoiceListener {
   #speechTimer: ReturnType<typeof setTimeout> | undefined;
   #request: AbortController | undefined;
   #closed = false;
-  // How loud the reader is speaking, while they are.
   #loudness = 0;
   #hearing = false;
 
@@ -190,10 +189,7 @@ export class VoiceListener {
     this.#waitForSpeech();
   }
 
-  /**
-   * How loud the reader is speaking right now, from 0 to 1, and 0 whenever no
-   * speech is being heard.
-   */
+  /** The reader's loudness from 0 to 1, and 0 while no speech is heard. */
   loudness = () => (this.#hearing ? this.#loudness : 0);
 
   /** Stops recording and any transcription, and releases the mic. */

@@ -41,7 +41,6 @@ interface EmptyState {
 interface EmptyStateContext {
   /** The feed the view is narrowed to, if it is. */
   feed?: { title: string };
-  /** How many Read Later articles the page lists below the empty state. */
   readLaterCount: number;
 }
 
@@ -152,7 +151,6 @@ interface EmptyArticleViewProps {
   readLaterCount: number;
 }
 
-/** Takes the place of a view's articles when there are none. */
 const EmptyArticleView = async ({
   view,
   feedId,

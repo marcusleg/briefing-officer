@@ -53,7 +53,7 @@ describe("ArticleCardActions", () => {
     render(<Actions article={article} />);
 
     // Both the mobile (md:hidden) and desktop (hidden md:flex) layouts render
-    // into the DOM simultaneously; CSS, not JS, decides which is visible.
+    // into the DOM; CSS decides which is visible.
     const links = screen.getAllByRole("link", { name: /text summary/i });
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute("href", "/feed/7/article/1/text-summary");

@@ -5,13 +5,9 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-/** How long the button shows that the answer was copied. */
 const COPIED_FOR_MS = 2000;
 
-/**
- * The button that copies a chat answer's Markdown to the clipboard, so
- * pasting it elsewhere keeps its headings, lists and links.
- */
+/** Copies the answer's Markdown, so a paste keeps headings, lists and links. */
 export const CopyAnswer = ({ text }: { text: string }) => {
   const [copied, setCopied] = useState(false);
   const reset = useRef<ReturnType<typeof setTimeout>>(undefined);

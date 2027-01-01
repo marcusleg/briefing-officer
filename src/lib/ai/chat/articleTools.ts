@@ -127,7 +127,6 @@ const resolveScope = async (
 const startOfDay = (date: string) => new Date(`${date}T00:00:00.000Z`);
 const endOfDay = (date: string) => new Date(`${date}T23:59:59.999Z`);
 
-/** The newest (or oldest) articles of the given feeds, without search words. */
 const latestArticles = async (
   userId: string,
   feedIds: number[],
@@ -152,7 +151,6 @@ const latestArticles = async (
   return articles.map(toChatArticle);
 };
 
-/** The articles matching the search words, best first. */
 const matchingArticles = async (
   userId: string,
   terms: string[],

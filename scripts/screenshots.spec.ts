@@ -15,7 +15,6 @@ test("capture screenshots", async ({ browser }) => {
   // Four shots, each waiting for the charts to finish animating.
   test.setTimeout(120000);
 
-  // Authenticate and save storage state
   const apiContext = await request.newContext({ baseURL: BASE_URL });
   const signInResponse = await apiContext.post("/api/auth/sign-in/email", {
     data: { email: "user@example.com", password: "password" },
@@ -28,7 +27,6 @@ test("capture screenshots", async ({ browser }) => {
   const storageState = await apiContext.storageState();
   await apiContext.dispose();
 
-  // Capture one screenshot per viewport × theme combination
   for (const viewport of VIEWPORTS) {
     for (const theme of THEMES) {
       const context = await browser.newContext({
@@ -36,7 +34,7 @@ test("capture screenshots", async ({ browser }) => {
         viewport: { width: viewport.width, height: viewport.height },
       });
 
-      // Set theme in localStorage before page load so next-themes applies it at hydration
+      // Set before page load, so next-themes applies it at hydration.
       await context.addInitScript((themeValue) => {
         localStorage.setItem("theme", themeValue);
       }, theme);

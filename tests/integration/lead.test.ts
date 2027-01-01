@@ -167,10 +167,9 @@ describe("what the model is asked", () => {
     expect(prompt).not.toContain("<reader_interests>");
   });
 
-  // Specificity, not list precedence, is what settles a conflict. Both of the
-  // examples that motivated the rule pull in opposite directions under any
-  // fixed precedence, so this instruction is the whole design in one sentence
-  // and a reword must not lose it.
+  // Specificity, not list precedence, settles a conflict: under any fixed
+  // precedence, one of the two directions goes wrong. This instruction is the
+  // whole design in one sentence, and a reword must not lose it.
   it("tells the model that the narrower entry wins, whichever list it is in", async () => {
     const { prompt } = await ask({
       interests: ["politics"],

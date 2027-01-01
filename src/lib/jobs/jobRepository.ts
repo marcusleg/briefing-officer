@@ -7,9 +7,9 @@ const isUniqueViolation = (error: unknown) =>
   error.code === "P2002";
 
 /**
- * Creates the row if it is missing. A unique-constraint violation means a row
- * appeared between the caller's check and this insert, which is the same
- * outcome as finding it, so it is swallowed.
+ * A unique-constraint violation means a row appeared between the caller's
+ * check and this insert, which is the same outcome as finding it, so it is
+ * swallowed.
  */
 const createIfAbsent = async (kind: JobKind, targetId: number) => {
   try {

@@ -22,10 +22,9 @@ export interface PaletteEntry {
  * A color per entry, in `CHART_COLORS` order and wrapping around once the
  * colors run out.
  *
- * Key and label are separate on purpose: the key is the series' identity (a
- * feed id, say) and has to be unique, while the label is display text two
- * series may well share. The tooltip and legend render `label`, so the key
- * never has to be readable.
+ * The key is the series' identity (a feed id, say) and has to be unique; the
+ * label is display text two series may share. The tooltip and legend render
+ * `label`, so the key never has to be readable.
  *
  * Colors follow the order of `entries`, so callers that want a series to keep
  * its color across several charts pass the same entries to each of them.
@@ -43,8 +42,7 @@ export function buildPalette(entries: PaletteEntry[]): ChartConfig {
  *
  * Built once from the reader's whole feed list rather than per chart from the
  * feeds that happen to have rows there: a feed absent from one chart would
- * otherwise shift the color of every feed after it, and the same feed would
- * read as a different color in each chart of the row.
+ * otherwise shift the color of every feed after it.
  */
 export function buildFeedPalette(
   feeds: { id: number; title: string }[],

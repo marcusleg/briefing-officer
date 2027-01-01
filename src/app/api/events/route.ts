@@ -56,7 +56,7 @@ export const GET = async (request: Request) => {
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
       // Nginx buffers event streams by default, which would hold every event
-      // back until the next heartbeat. This header turns that off per response.
+      // back until the next heartbeat.
       "X-Accel-Buffering": "no",
     },
   });

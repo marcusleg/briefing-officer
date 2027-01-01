@@ -1,11 +1,10 @@
 /**
- * Plays text sentence by sentence through a TTS service behind
- * /api/speech.
+ * Plays text sentence by sentence through a TTS service behind /api/speech.
  *
- * Sentences arrive one at a time while the text is still arriving.
- * Each is synthesized separately and the clips play back to back through one
- * <audio> element, so reading starts after one round trip rather than
- * after the whole text. `SpeechRequestWindow` requests them ahead of the voice.
+ * Each sentence is synthesized separately and the clips play back to back
+ * through one <audio> element, so reading starts after one round trip rather
+ * than after the whole text. `SpeechRequestWindow` requests them ahead of the
+ * voice.
  *
  * Every clip ends the element's playback before the next one starts, and
  * mobile browsers can suspend a page in the background at that moment, so
@@ -117,7 +116,7 @@ export class ServerSpeechQueue implements SpeechQueue {
     this.update({ activeIndex: undefined, buffering: false });
   };
 
-  /** Publishes the patch, with `ended` worked out from `finished` and `playback`. */
+  /** Publishes the patch and works out `ended`. */
   private update(patch: Partial<Omit<ServerSpeechSnapshot, "ended">> = {}) {
     const ended = this.finished && this.playback === "ranDry";
     this.snapshot = { ...this.snapshot, ...patch, ended };

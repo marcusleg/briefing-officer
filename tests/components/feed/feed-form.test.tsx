@@ -18,9 +18,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// FeedForm relies on DialogClose from Radix, which throws if rendered outside
-// a Dialog — this mirrors how the app always mounts it, inside
-// add-feed-form-dialog-trigger.tsx / edit-feed-dialog.tsx.
+// FeedForm relies on DialogClose, which throws outside a Dialog. The app
+// always mounts it in one.
 const renderForm = (editFeed?: Feed, onSubmitComplete = vi.fn()) =>
   render(
     <Dialog open>
@@ -58,9 +57,8 @@ describe("FeedForm", () => {
 
   it("does not prefill the default disinterests when editing an existing feed", async () => {
     vi.mocked(getCategories).mockResolvedValue([]);
-    // The edited feed has no disinterests of its own — proving the empty
-    // list on screen came from getFeedFilters, not from the defaults the
-    // new-feed branch prefills.
+    // The edited feed has no disinterests of its own, so the empty list on
+    // screen comes from getFeedFilters, not from the prefilled defaults.
     vi.mocked(getFeedFilters).mockResolvedValue({
       interests: [],
       disinterests: [],
@@ -68,10 +66,9 @@ describe("FeedForm", () => {
 
     renderForm(makeFeed());
 
-    // Wait for the async getFeedFilters load to land before asserting
-    // absence, so the check isn't just faster than the effect. The submit
-    // button stays disabled (see feed-form.tsx's filtersLoaded gate) until
-    // that load has finished.
+    // Wait for getFeedFilters to load before asserting absence, so the check
+    // isn't just faster than the effect. The submit button stays disabled
+    // until then (feed-form.tsx's filtersLoaded gate).
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Update" })).not.toBeDisabled(),
     );

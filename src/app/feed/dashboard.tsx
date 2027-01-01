@@ -65,10 +65,9 @@ const Dashboard = () => {
     };
   }, [selectedRange]);
 
-  // One color per feed for the whole row of charts. Deriving it per chart from
-  // that chart's own series would give the same feed a different color in each
-  // of them, since a feed with no rows drops out of one chart's series but not
-  // another's.
+  // One color per feed for the whole row of charts. Derived from each chart's
+  // own series, a feed's color would differ between them, since a feed with no
+  // rows drops out of one chart's series but not another's.
   const feedConfig = useMemo(
     () => buildFeedPalette(dashboard?.feeds ?? []),
     [dashboard?.feeds],

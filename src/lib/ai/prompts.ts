@@ -5,9 +5,8 @@ import { inert } from "@/lib/ai/inert";
 import { languageDisplayName } from "@/lib/language";
 
 /**
- * The instruction that makes the output language deliberate rather than
- * inferred. Stated even when the language is English: the point is that every
- * generation is told what to write in, not that non-English is special-cased.
+ * Makes the output language deliberate rather than inferred. Stated even for
+ * English: every generation is told what to write in.
  */
 const languageDirective = (language: string | null) =>
   `Write entirely in ${languageDisplayName(language)}.`;
@@ -18,10 +17,7 @@ interface ChatFeedGroup {
   feeds: { id: number; title: string }[];
 }
 
-/**
- * Instructions for the article chat. Today's date lets relative ranges ("this
- * year", "last week") resolve.
- */
+/** Today's date lets relative ranges ("this year", "last week") resolve. */
 export const buildChatSystemPrompt = ({
   today,
   article,
@@ -31,7 +27,6 @@ export const buildChatSystemPrompt = ({
   today: Date;
   /** The reader's feeds, which questions name and searches are limited to. */
   feeds?: ChatFeedGroup[];
-  /** The article the chat was opened on, if any. */
   article?: OpenedArticle;
   /** The question was asked aloud in Voice Mode, and its answer is read aloud. */
   voice?: boolean;
@@ -66,7 +61,6 @@ ${citationRule}
 </rules>${feedsBlock(feeds)}${voice ? SPOKEN_ANSWER_BLOCK : ""}${article ? currentArticleBlock(article) : ""}`;
 };
 
-/** Shapes an answer to be heard. */
 const SPOKEN_ANSWER_BLOCK = `
 
 <spoken_answer>

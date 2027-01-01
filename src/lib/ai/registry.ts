@@ -14,7 +14,7 @@ export class NoLanguageModelError extends Error {
   }
 }
 
-/** Reads the provider settings on every call, so they always reflect the current config. */
+/** Reads the provider settings on every call, to reflect the current config. */
 export const getFirstConfiguredLanguageModel = async () => {
   const factory = await Promise.all(languageModels.map((factory) => factory()));
   const firstConfiguredFactory = factory.find(

@@ -38,9 +38,7 @@ export interface DatedArticle {
  * than being skipped. Days are the UTC calendar days used everywhere else in
  * the stats layer.
  *
- * Callers pick which date an article is filed under — its publication date, or
- * the moment it was dismissed or filtered — by mapping it into `at`.
- *
+ * Callers pick which date an article is filed under by mapping it into `at`.
  * Articles of a feed missing from `knownFeedIds` are dropped.
  */
 export function shapeArticlesPerFeedPerDay(

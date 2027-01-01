@@ -13,10 +13,7 @@ export interface Sample {
 export interface Drag {
   /** How far right the card has been dragged; negative to the left. */
   dx: number;
-  /**
-   * Pixels per millisecond to the right over the last
-   * {@link VELOCITY_WINDOW_MS}.
-   */
+  /** Pixels per millisecond to the right; see {@link velocityOf}. */
   vx: number;
   width: number;
 }

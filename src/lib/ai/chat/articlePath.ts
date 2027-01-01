@@ -22,7 +22,6 @@ export const articleIdFromPath = (href: string): number | undefined => {
 
 const CITED_PATH = /\/feed\/\d+\/article\/(\d+)\/text-summary/g;
 
-/** The ids of the articles a chat answer's text cites. */
 export const citedArticleIds = (text: string): number[] => [
   ...new Set(
     [...text.matchAll(CITED_PATH)]

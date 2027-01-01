@@ -182,7 +182,6 @@ const describeSearch = (input: SearchInput | undefined, scope: string[] = []) =>
     .filter(Boolean)
     .join(" · ");
 
-/** The categories and feeds a finished search was limited to. */
 const searchScope = (output: SearchArticlesOutput) =>
   "scope" in output && Array.isArray(output.scope)
     ? output.scope.filter((name) => typeof name === "string")
@@ -267,11 +266,9 @@ export const toolNames = Object.fromEntries(
 export const isChatToolName = (name: string): name is ChatToolName =>
   Object.hasOwn(chatTools, name);
 
-/** How the status-change card words a change to `status`. */
 export const statusChangeWording = (status: ChatStatusTarget) =>
   statusTargets[status].card;
 
-/** The status changes the chat offers, as the system prompt lists them. */
 export const statusChangesInPrompt = (() => {
   const changes = CHAT_STATUS_TARGETS.map(
     (status) => statusTargets[status].inPrompt,

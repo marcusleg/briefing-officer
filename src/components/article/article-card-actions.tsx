@@ -90,7 +90,7 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
 
   return (
     <>
-      {/* Mobile: row 1 — reading time left, icon buttons right */}
+      {/* Mobile, row 1: reading time and icon buttons. */}
       <div className="flex w-full items-center gap-2 md:hidden">
         {readingTime && <ReadingTimeLabel readingTime={readingTime} />}
         <div className="grow" />
@@ -102,7 +102,7 @@ const ArticleCardActions = (props: ArticleCardActionsProps) => {
         />
       </div>
 
-      {/* Mobile: row 2 — full-width labeled buttons */}
+      {/* Mobile, row 2: labeled buttons. */}
       <div className="flex w-full gap-2 md:hidden">
         <LabelledActions
           article={props.article}

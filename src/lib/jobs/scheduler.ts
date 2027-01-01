@@ -38,8 +38,7 @@ export const enqueueDueFeedRefreshes = async (now = new Date()) => {
 /**
  * Queues an icon lookup for every feed that has never had one or whose last
  * lookup is older than the recheck interval. Paused feeds are included: the
- * lookup reads the website, not the feed. A new feed is picked up on the next
- * pass, as are existing feeds the first time this runs.
+ * lookup reads the website, not the feed.
  */
 export const enqueueDueFeedIcons = async (now = new Date()) => {
   const cutoff = new Date(now.getTime() - FEED_ICON_RECHECK_MS);
@@ -63,8 +62,7 @@ export const enqueueDueFeedIcons = async (now = new Date()) => {
  * leads whose job failed for good. Status is deliberately not a filter: the
  * card shows a placeholder for a missing lead on the read-later, history and
  * filtered pages too, so an article the reader moved out of the inbox before
- * its lead landed needs the retry as much as an unread one. Older articles are
- * left alone.
+ * its lead landed needs the retry as much as an unread one.
  */
 export const enqueueMissingLeads = async (now = new Date()) => {
   const since = new Date(now.getTime() - MISSING_LEAD_LOOKBACK_MS);

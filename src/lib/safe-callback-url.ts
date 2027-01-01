@@ -34,7 +34,7 @@ export const safeCallbackURL = (
   }
 
   // Dot-segment removal can turn `/.//evil.com` into `//evil.com`, so the
-  // normalised result must be checked again.
+  // result must be checked again.
   const result = url.pathname + url.search + url.hash;
 
   return isProtocolRelative(result) ? DEFAULT_CALLBACK_URL : result;

@@ -30,7 +30,6 @@ export interface SearchOptions {
   from?: string;
   /** Inclusive, `YYYY-MM-DD` in UTC. */
   to?: string;
-  /** Only articles from these feeds. */
   feedIds?: number[];
   sort: SearchSort;
   limit: number;

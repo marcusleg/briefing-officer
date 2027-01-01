@@ -429,11 +429,9 @@ describe("feed keyword filters", () => {
     // Mirrors the fetch stub in "feedRepository.createFeed" above: createFeed
     // fetches and parses the feed URL before it writes anything.
     //
-    // DEFAULT_DISINTERESTS is no longer merged in by createFeed itself — the
-    // feed form prefills them into the submitted values instead, so the
-    // reader can remove one before the feed exists. This proves createFeed
-    // no longer adds them back: a feed created with only one disinterest, and
-    // none of the defaults, ends up with only that one.
+    // The feed form prefills DEFAULT_DISINTERESTS into the submitted values,
+    // so the reader can remove one before the feed exists. createFeed must
+    // not add them back.
     const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title></channel></rss>`;
     vi.mocked(guardedFetch).mockResolvedValueOnce(new Response(xml));
 

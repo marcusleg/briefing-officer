@@ -49,7 +49,6 @@ const createWindow = (sentenceCount: number) => {
     window,
     requests,
     onSettled,
-    /** Every sentence requested, in order. */
     requested: () => requests.map((request) => request.sentence),
     /** The sentences whose requests are neither answered nor dropped. */
     inFlight: () =>
