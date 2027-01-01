@@ -32,7 +32,10 @@ const END_TOLERANCE_SECONDS = 0.1;
 export interface StreamFormat {
   /** The SourceBuffer's MIME type. */
   type: string;
-  /** A converter for one stream, from MP3 clips to the segments to append. */
+  /**
+   * Returns a converter for one stream, from MP3 clips to the segments to
+   * append.
+   */
   segmenter: () => (clip: Uint8Array) => Uint8Array[];
 }
 

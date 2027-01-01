@@ -24,7 +24,7 @@ import { expect, test } from "./fixtures";
   test(`navigation item ${linkText}`, async ({ page }) => {
     await page.goto("/feed");
 
-    // Not a bare text locator: "Filtered" is also the dashboard chart's title.
+    // Not a bare text locator: "Filtered" is also in a dashboard chart's title.
     await page.getByRole("link", { name: linkText }).click();
 
     await expect(page).toHaveURL(expectedUrl);

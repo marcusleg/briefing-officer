@@ -8,8 +8,8 @@ import { inert } from "@/lib/ai/inert";
 import { writeObject } from "@/lib/ai/writer";
 import { z } from "zod";
 
-// No system prompt: the lead's casts the model as a news editor writing
-// previews, the wrong role for naming topics to exclude.
+// No system prompt: the lead's system prompt casts the model as a news editor
+// writing previews, the wrong role for naming topics to exclude.
 const suggestionSchema = z.object({
   suggestions: z
     .array(z.string())

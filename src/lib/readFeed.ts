@@ -39,9 +39,9 @@ export type ReadFeed = {
 const collapseWhitespace = (value: string) => value.replace(/\s+/g, " ").trim();
 
 // Metadata read from the second parse, and the lookup keys both sides are
-// matched on, go through this. The title and description are mapped where they
-// are reported, while `link` and `formerLink` are reported as the feed writes
-// them.
+// matched on, go through this. The title and description go through
+// `restoreWindows1252` where they are reported, while `link` and `formerLink`
+// are reported as the feed writes them.
 const feedText = (value: string) =>
   collapseWhitespace(restoreWindows1252(value));
 

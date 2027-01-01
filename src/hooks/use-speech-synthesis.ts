@@ -9,8 +9,8 @@ let engineOwner: symbol | undefined;
 
 type Playback = "idle" | "playing" | "ranDry";
 
-// Undefined where the API is missing. The reader's mount effect calls
-// playFrom(0) before the `supported` flag can gate anything.
+// Undefined where the API is missing. The read-aloud component's mount effect
+// calls playFrom(0) before the `supported` flag can gate anything.
 const speechEngine = () =>
   typeof window !== "undefined" && "speechSynthesis" in window
     ? window.speechSynthesis
